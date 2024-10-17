@@ -268,7 +268,8 @@ public class PubmedImportMetadataSourceServiceIT extends AbstractLiveImportInteg
         List<MetadatumDTO> metadatums  = new ArrayList<MetadatumDTO>();
         //define first record
         MetadatumDTO title = createMetadatumDTO("dc","title", null,
-            "Teaching strategies TESTHTMLTAG of clinical reasoning in advanced nursing clinical practice: A scoping review.");
+            "Teaching strategies " +
+                "TESTHTMLTAG of clinical reasoning in advanced nursing clinical practice: A scoping review.");
         MetadatumDTO description1 = createMetadatumDTO("dc", "description", "abstract", "Aim/objective\n" +
             "To report and synthesize TESTHTMLTAG the main strategies for teaching clinical reasoning described " +
             "in the literature in the context of advanced clinical practice and promote new areas of research " +
@@ -281,7 +282,8 @@ public class PubmedImportMetadataSourceServiceIT extends AbstractLiveImportInteg
             "strategies that can enhance the role of clinical reasoning in advanced clinical practice." +
             "" +
             "Design\n" +
-            "A scoping review was TESTHTMLTAG conducted TESTHTMLTAG using the framework developed by Arksey and O'Malley as a research" +
+            "A scoping review was TESTHTMLTAG conducted TESTHTMLTAG " +
+            "using the framework developed by Arksey and O'Malley as a research" +
             " strategy. Consistent with the nature of scoping reviews, a study protocol has been established." +
             "Methods\n" +
             "The studies included and analyzed in this scoping review cover from January" +
