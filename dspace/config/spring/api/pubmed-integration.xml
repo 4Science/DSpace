@@ -232,4 +232,9 @@
         </description>
     </bean>
 
+    <util:list id="fieldsToJoinValuesMap">
+        <value>ArticleTitle</value>
+        <value>AbstractText</value>
+    </util:list>
+
 </beans>

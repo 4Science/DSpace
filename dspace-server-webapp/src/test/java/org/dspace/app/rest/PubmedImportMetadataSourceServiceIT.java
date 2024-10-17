@@ -35,6 +35,7 @@ import org.springframework.beans.factory.annotation.Autowired;
  *
  * @author Francesco Pio Scognamiglio (francescopio.scognamiglio at 4science.com)
  */
+
 public class PubmedImportMetadataSourceServiceIT extends AbstractLiveImportIntegrationTest {
 
     @Autowired
@@ -89,6 +90,33 @@ public class PubmedImportMetadataSourceServiceIT extends AbstractLiveImportInteg
 
             context.restoreAuthSystemState();
             ArrayList<ImportRecord> collection2match = getRecords2();
+            Collection<ImportRecord> recordsImported = pubmedImportMetadataServiceImpl.getRecords("test query", 0, 1);
+            assertEquals(1, recordsImported.size());
+            matchRecords(new ArrayList<ImportRecord>(recordsImported), collection2match);
+        } finally {
+            liveImportClientImpl.setHttpClient(originalHttpClient);
+        }
+    }
+
+    @Test
+    public void pubmedImportMetadataGetRecords3Test() throws Exception {
+        context.turnOffAuthorisationSystem();
+
+        CloseableHttpClient originalHttpClient = liveImportClientImpl.getHttpClient();
+        CloseableHttpClient httpClient = Mockito.mock(CloseableHttpClient.class);
+        try (InputStream fetchFile = getClass().getResourceAsStream("pubmedimport-fetch-test3.xml");
+                InputStream searchFile = getClass().getResourceAsStream("pubmedimport-search-test3.xml")) {
+            liveImportClientImpl.setHttpClient(httpClient);
+
+            CloseableHttpResponse fetchResponse = mockResponse(
+                IOUtils.toString(fetchFile, Charset.defaultCharset()), 200, "OK");
+            CloseableHttpResponse searchResponse = mockResponse(
+                IOUtils.toString(searchFile, Charset.defaultCharset()), 200, "OK");
+
+            when(httpClient.execute(ArgumentMatchers.any())).thenReturn(fetchResponse).thenReturn(searchResponse);
+
+            context.restoreAuthSystemState();
+            ArrayList<ImportRecord> collection2match = getRecords3();
             Collection<ImportRecord> recordsImported = pubmedImportMetadataServiceImpl.getRecords("test query", 0, 1);
             assertEquals(1, recordsImported.size());
             matchRecords(new ArrayList<ImportRecord>(recordsImported), collection2match);
@@ -234,5 +262,98 @@ public class PubmedImportMetadataSourceServiceIT extends AbstractLiveImportInteg
         records.add(record);
         return records;
     }
+
+    private ArrayList<ImportRecord> getRecords3() {
+        ArrayList<ImportRecord> records = new ArrayList<>();
+        List<MetadatumDTO> metadatums  = new ArrayList<MetadatumDTO>();
+        //define first record
+        MetadatumDTO title = createMetadatumDTO("dc","title", null,
+            "Teaching strategies TESTHTMLTAG of clinical reasoning in advanced nursing clinical practice: A scoping review.");
+        MetadatumDTO description1 = createMetadatumDTO("dc", "description", "abstract", "Aim/objective\n" +
+            "To report and synthesize TESTHTMLTAG the main strategies for teaching clinical reasoning described " +
+            "in the literature in the context of advanced clinical practice and promote new areas of research " +
+            "to improve the pedagogical approach to clinical reasoning in Advanced Practice Nursing." +
+            "" +
+            "Background\n" +
+            "Clinical reasoning and clinical thinking are essential elements " +
+            "in the advanced nursing clinical practice decision-making process. The quality improvement of care " +
+            "is related to the development of those skills. Therefore, it is crucial to optimize teaching " +
+            "strategies that can enhance the role of clinical reasoning in advanced clinical practice." +
+            "" +
+            "Design\n" +
+            "A scoping review was TESTHTMLTAG conducted TESTHTMLTAG using the framework developed by Arksey and O'Malley as a research" +
+            " strategy. Consistent with the nature of scoping reviews, a study protocol has been established." +
+            "Methods\n" +
+            "The studies included and analyzed in this scoping review cover from January" +
+            " 2016 to June 2022. Primary studies and secondary revision studies, published in biomedical" +
+            " databases, were selected, including qualitative ones. Electronic databases used were: " +
+            "CINAHL, PubMed, Cochrane Library, Scopus, and OVID. Three authors independently evaluated the " +
+            "articles for titles, abstracts, and full text." +
+            "Results\n" +
+            "1433 articles were examined, applying the eligibility and exclusion" +
+            " criteria 73 studies were assessed for eligibility, and 27 were included in the scoping review." +
+            " The results that emerged from the review were interpreted and grouped into three macro strategies" +
+            " (simulations-based education, art and visual thinking, and other learning approaches)" +
+            " and nineteen educational interventions." +
+            "Conclusions\n" +
+            "Among the different strategies, the simulations are the most used. Despite this, our scoping" +
+            " review reveals that is necessary to use different teaching strategies to stimulate critical " +
+            "thinking, improve diagnostic reasoning, refine clinical judgment, and strengthen decision-making." +
+            " However, it is not possible to demonstrate which methodology is more effective in obtaining the" +
+            " learning outcomes necessary to acquire an adequate level of judgment and critical thinking. " +
+            "Therefore, it will be necessary to relate teaching methodologies with the skills developed." +
+            "");
+        MetadatumDTO identifierOther = createMetadatumDTO("dc", "identifier", "pmid", "36708638");
+        MetadatumDTO author1 = createMetadatumDTO("dc", "contributor", "author", "Giuffrida, Silvia");
+        MetadatumDTO author2 = createMetadatumDTO("dc", "contributor", "author", "Silano, Verdiana");
+        MetadatumDTO author3 = createMetadatumDTO("dc", "contributor", "author", "Ramacciati, Nicola");
+        MetadatumDTO author4 = createMetadatumDTO("dc", "contributor", "author", "Prandi, Cesarina");
+        MetadatumDTO author5 = createMetadatumDTO("dc", "contributor", "author", "Baldon, Alessia");
+        MetadatumDTO author6 = createMetadatumDTO("dc", "contributor", "author", "Bianchi, Monica");
+        MetadatumDTO date = createMetadatumDTO("dc", "date", "issued", "2023-02");
+        MetadatumDTO language = createMetadatumDTO("dc", "language", "iso", "en");
+        MetadatumDTO subject1 = createMetadatumDTO("dc", "subject", null, "Advanced practice nursing");
+        MetadatumDTO subject2 = createMetadatumDTO("dc", "subject", null, "Clinical reasoning");
+        MetadatumDTO subject3 = createMetadatumDTO("dc", "subject", null, "Critical thinking");
+        MetadatumDTO subject4 = createMetadatumDTO("dc", "subject", null, "Educational strategies");
+        MetadatumDTO subject5 = createMetadatumDTO("dc", "subject", null, "Nursing education");
+        MetadatumDTO subject6 = createMetadatumDTO("dc", "subject", null, "Teaching methodology");
+        MetadatumDTO relationIsPartOf = createMetadatumDTO("dc", "relation", "ispartof", "Nurse education in practice");
+        MetadatumDTO relationIssn = createMetadatumDTO("dc", "relation", "issn", "1873-5223");
+        MetadatumDTO relationCitVolume = createMetadatumDTO("oaire", "citation", "volume", "67");
+        MetadatumDTO doiIdentifier = createMetadatumDTO("dc", "identifier", "publisherDOI",
+            "10.1016/j.nepr.2023.103548");
+        MetadatumDTO dcType = createMetadatumDTO("dc", "type", null, "article");
+        MetadatumDTO status = createMetadatumDTO("unibe", "description", "ispublished", "pub");
+
+        metadatums.add(title);
+        metadatums.add(description1);
+        metadatums.add(identifierOther);
+        metadatums.add(author1);
+        metadatums.add(author2);
+        metadatums.add(author3);
+        metadatums.add(author4);
+        metadatums.add(author5);
+        metadatums.add(author6);
+        metadatums.add(date);
+        metadatums.add(language);
+        metadatums.add(subject1);
+        metadatums.add(subject2);
+        metadatums.add(subject3);
+        metadatums.add(subject4);
+        metadatums.add(subject5);
+        metadatums.add(subject6);
+        metadatums.add(relationIsPartOf);
+        metadatums.add(relationIssn);
+        metadatums.add(relationCitVolume);
+        metadatums.add(doiIdentifier);
+        metadatums.add(dcType);
+        metadatums.add(status);
+        ImportRecord record = new ImportRecord(metadatums);
+
+        records.add(record);
+        return records;
+    }
+
 
 }

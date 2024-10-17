@@ -8,6 +8,7 @@
 
 package org.dspace.importer.external.pubmed.service;
 
+import javax.annotation.Resource;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -34,6 +35,7 @@ import org.dspace.importer.external.liveimportclient.service.LiveImportClient;
 import org.dspace.importer.external.service.AbstractImportMetadataSourceService;
 import org.dspace.importer.external.service.components.FileSource;
 import org.dspace.importer.external.service.components.QuerySource;
+import org.jdom2.Content;
 import org.jdom2.Document;
 import org.jdom2.Element;
 import org.jdom2.JDOMException;
@@ -62,6 +64,9 @@ public class PubmedImportMetadataSourceServiceImpl extends AbstractImportMetadat
 
     @Autowired
     private LiveImportClient liveImportClient;
+
+    @Resource(name = "fieldsToJoinValuesMap")
+    private List<String> fieldsToJoinValuesMap;
 
     /**
      * Set the file extensions supported by this metadata service
@@ -365,11 +370,39 @@ public class PubmedImportMetadataSourceServiceImpl extends AbstractImportMetadat
             XPathExpression<Element> xpath =
                 XPathFactory.instance().compile("//PubmedArticle", Filters.element());
 
-            List<Element> recordsList = xpath.evaluate(root);
-            return recordsList;
+            return joinFieldsWithInnerHtml(xpath.evaluate(root));
         } catch (JDOMException | IOException e) {
             return List.of();
         }
+    }
+
+    private List<Element> joinFieldsWithInnerHtml(List<Element> root) {
+        for (Element element : root) {
+            for (String field : fieldsToJoinValuesMap) {
+                XPathExpression<Element> xpath =
+                    XPathFactory.instance().compile("//" + field, Filters.element());
+                List<Element> records = xpath.evaluate(element);
+                for (Element record : records) {
+                    if (record.getContent().size() > 1) {
+                        updateField(record);
+                    }
+                }
+            }
+        }
+        return root;
+    }
+
+    private void updateField(Element record) {
+        StringBuilder result = new StringBuilder();
+        for (Content content: record.getContent()) {
+            if (content.getCType().name().equalsIgnoreCase("Element")) {
+                Element element = (Element) content;
+                result.append(element.getContent().get(0).getValue());
+            } else {
+                result.append(content.getValue());
+            }
+        }
+        record.setText(result.toString());
     }
 
     private class GetRecord implements Callable<ImportRecord> {
