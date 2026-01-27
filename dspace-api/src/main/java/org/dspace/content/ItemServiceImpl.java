@@ -2073,6 +2073,7 @@ prevent the generation of resource policy entry values with null dspace_object a
         }
 
         if (context.getCurrentUser() != null
+            && !authorizeService.isAdmin(context)
             && context.getCurrentUser().equals(item.getSubmitter())) {
             userAuthorized = configurationService.getPropertyAsType(
                 "versioning.submitterCanCreateNewVersion", false);
