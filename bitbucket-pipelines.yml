@@ -48,6 +48,16 @@ definitions:
           - *setEnv
           - cp -rf target/local-repo/** ~/.m2/repository/
           - mvn -T 1C test -B -pl dspace-api,dspace-server-webapp,dspace-services,dspace-oai -P-assembly -nsu -ntp -Dmaven.main.skip -DuseIncrementalCompilation=false -Dtest.argLine="-XX:MaxMetaspaceSize=2g -Xmx2g -XX:+UseG1GC -XX:MaxGCPauseMillis=1000 -XX:+HeapDumpOnOutOfMemoryError -XX:+UseStringDeduplication -XX:+UseCompressedOops -XX:+UnlockExperimentalVMOptions -XX:+UseContainerSupport" -DskipUnitTests=false $MAVEN_ARGS
+        test_reports:
+          junit:
+            - dspace-api/target/surefire-reports/*.xml
+            - dspace-services/target/surefire-reports/*.xml
+            - dspace-oai/target/surefire-reports/*.xml
+            - dspace-server-webapp/target/surefire-reports/*.xml
+            - dspace-api/target/failsafe-reports/*.xml
+            - dspace-services/target/failsafe-reports/*.xml
+            - dspace-oai/target/failsafe-reports/*.xml
+            - dspace-server-webapp/target/failsafe-reports/*.xml
         artifacts:
           upload:
             - name: "Unit Test Reports"
