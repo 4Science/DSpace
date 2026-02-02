@@ -177,10 +177,14 @@ definitions:
             - name: "Slow Integration Test Reports"
               type: test-reports
               paths:
+                - dspace-server-webapp/target/surefire-reports/*.xml
+                - dspace-server-webapp/target/failsafe-reports/*.xml
+            - name: "Slow Integration Test: output details"
+              type: scoped
+              paths:
                 - dspace-server-webapp/target/surefire-reports/*-output.txt
                 - dspace-server-webapp/target/failsafe-reports/*-output.txt
-                - dspace-server-webapp/target/surefire-reports/*.xml
-                - dspace-server-webapp/target/failsafe-reports/*.txt
+              capture-on: failed
             - name: "Crash files"
               type: scoped
               paths:
