@@ -51,7 +51,7 @@ definitions:
         artifacts:
           upload:
             - name: "Unit Test Reports"
-              type: "test-report"
+              type: test-reports
               paths:
                 - dspace-api/target/surefire-reports/*-output.txt
                 - dspace-server-webapp/target/surefire-reports/*-output.txt
@@ -89,7 +89,7 @@ definitions:
         artifacts:
           upload:
             - name: "DSpace-api: Integration Test Reports"
-              type: "test-report"
+              type: test-reports
               paths:
                 - dspace-api/target/surefire-reports/*-output.txt
                 - dspace-api/target/failsafe-reports/*-output.txt
@@ -124,7 +124,7 @@ definitions:
         artifacts:
           upload:
             - name: "Dspace-Webapp: Integration Test Reports"
-              type: "test-report"
+              type: test-reports
               paths:
                 - dspace-server-webapp/target/surefire-reports/*-output.txt
                 - dspace-server-webapp/target/failsafe-reports/*-output.txt
@@ -155,7 +155,7 @@ definitions:
         artifacts:
           upload:
             - name: "Slow Integration Test Reports"
-              type: "test-report"
+              type: test-reports
               paths:
                 - dspace-server-webapp/target/surefire-reports/*-output.txt
                 - dspace-server-webapp/target/failsafe-reports/*-output.txt
