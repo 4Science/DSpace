@@ -53,6 +53,17 @@ definitions:
             - name: "Unit Test Reports"
               type: test-reports
               paths:
+                - dspace-api/target/surefire-reports/*.xml
+                - dspace-services/target/surefire-reports/*.xml
+                - dspace-oai/target/surefire-reports/*.xml
+                - dspace-server-webapp/target/surefire-reports/*.xml
+                - dspace-api/target/failsafe-reports/*.xml
+                - dspace-services/target/failsafe-reports/*.xml
+                - dspace-oai/target/failsafe-reports/*.xml
+                - dspace-server-webapp/target/failsafe-reports/*.xml
+            - name: "Unit Test: output details"
+              type: scoped
+              paths:
                 - dspace-api/target/surefire-reports/*-output.txt
                 - dspace-server-webapp/target/surefire-reports/*-output.txt
                 - dspace-services/target/surefire-reports/*-output.txt
@@ -61,6 +72,7 @@ definitions:
                 - dspace-server-webapp/target/failsafe-reports/*-output.txt
                 - dspace-services/target/failsafe-reports/*-output.txt
                 - dspace-oai/target/failsafe-reports/*-output.txt
+              capture-on: failed
             - name: "Crash files"
               type: scoped
               paths:
@@ -91,10 +103,14 @@ definitions:
             - name: "DSpace-api: Integration Test Reports"
               type: test-reports
               paths:
+                - dspace-api/target/surefire-reports/*.xml
+                - dspace-api/target/failsafe-reports/*.xml
+            - name: "Dspace-api: output details"
+              type: scoped
+              paths:
                 - dspace-api/target/surefire-reports/*-output.txt
                 - dspace-api/target/failsafe-reports/*-output.txt
-                - dspace-api/target/surefire-reports/*.xml
-                - dspace-api/target/failsafe-reports/*.txt
+              capture-on: failed
             - name: "Crash files"
               type: scoped
               paths:
@@ -126,10 +142,14 @@ definitions:
             - name: "Dspace-Webapp: Integration Test Reports"
               type: test-reports
               paths:
+                - dspace-server-webapp/target/surefire-reports/*.xml
+                - dspace-server-webapp/target/failsafe-reports/*.xml
+            - name: "Dspace-Webapp: output details"
+              type: scoped
+              paths:
                 - dspace-server-webapp/target/surefire-reports/*-output.txt
                 - dspace-server-webapp/target/failsafe-reports/*-output.txt
-                - dspace-server-webapp/target/surefire-reports/*.xml
-                - dspace-server-webapp/target/failsafe-reports/*.txt
+              capture-on: failed
             - name: "Crash files"
               type: scoped
               paths:
