@@ -6,6 +6,7 @@
  * http://www.dspace.org/license/
  */
 package org.dspace.metrics.scopus;
+
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Optional;
@@ -16,8 +17,8 @@ import org.apache.http.HttpResponse;
 import org.apache.http.HttpStatus;
 import org.apache.http.client.methods.HttpGet;
 import org.apache.http.impl.client.CloseableHttpClient;
-import org.apache.http.impl.client.HttpClients;
 import org.apache.logging.log4j.Logger;
+import org.dspace.app.client.DSpaceHttpClientFactory;
 
 /**
  * This class deals with logic management to connect to scopus external service in order to collect
@@ -58,7 +59,7 @@ public class ScopusPersonRestConnector {
             requestUrl.append("?view=" + viewMode);
         }
         try (CloseableHttpClient httpClient = Optional.ofNullable(this.httpClient)
-            .orElseGet(HttpClients::createDefault)) {
+            .orElseGet(() -> DSpaceHttpClientFactory.getInstance().build())) {
 
             HttpGet httpGet = new HttpGet(requestUrl.toString());
             httpGet.setHeader("Accept-Encoding", "gzip, deflate, br");

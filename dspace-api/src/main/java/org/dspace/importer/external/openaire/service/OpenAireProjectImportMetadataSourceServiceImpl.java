@@ -20,19 +20,15 @@ import java.util.stream.Collectors;
 
 import org.apache.commons.io.Charsets;
 import org.apache.commons.io.IOUtils;
-import org.apache.commons.lang3.StringUtils;
-import org.apache.http.HttpHost;
 import org.apache.http.HttpResponse;
 import org.apache.http.HttpStatus;
-import org.apache.http.client.HttpClient;
 import org.apache.http.client.config.RequestConfig;
-import org.apache.http.client.config.RequestConfig.Builder;
 import org.apache.http.client.methods.HttpGet;
+import org.apache.http.impl.client.CloseableHttpClient;
 import org.apache.http.impl.client.HttpClientBuilder;
-import org.apache.http.impl.client.HttpClients;
-import org.apache.http.impl.conn.DefaultProxyRoutePlanner;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.dspace.app.client.DSpaceHttpClientFactory;
 import org.dspace.app.util.XMLUtils;
 import org.dspace.content.Item;
 import org.dspace.importer.external.datamodel.ImportRecord;
@@ -60,7 +56,8 @@ public class OpenAireProjectImportMetadataSourceServiceImpl extends AbstractImpo
 
     private int timeout = 1000;
 
-    private Supplier<HttpClientBuilder> httpClientBuilderSupplier = HttpClients::custom;
+    private Supplier<HttpClientBuilder> httpClientBuilderSupplier =
+        () -> DSpaceHttpClientFactory.getInstance().builder(true);
 
     @Autowired
     private ConfigurationService configurationService;
@@ -156,24 +153,11 @@ public class OpenAireProjectImportMetadataSourceServiceImpl extends AbstractImpo
         public List<ImportRecord> call() throws Exception {
             List<ImportRecord> results = new ArrayList<ImportRecord>();
             String queryString = query.getParameterAsClass("query", String.class);
-            String proxyHost = configurationService.getProperty("http.proxy.host");
-            String proxyPort = configurationService.getProperty("http.proxy.port");
             HttpGet method = null;
-            try {
-                HttpClientBuilder hcBuilder = httpClientBuilderSupplier.get();
-                Builder requestConfigBuilder = RequestConfig.custom();
-                requestConfigBuilder.setConnectionRequestTimeout(timeout);
-
-                if (StringUtils.isNotBlank(proxyHost) && StringUtils.isNotBlank(proxyPort)) {
-                    HttpHost proxy = new HttpHost(proxyHost, Integer.parseInt(proxyPort), "http");
-                    DefaultProxyRoutePlanner routePlanner = new DefaultProxyRoutePlanner(proxy);
-                    hcBuilder.setRoutePlanner(routePlanner);
-                }
-
-                HttpClient client = hcBuilder.build();
+            try (CloseableHttpClient client = DSpaceHttpClientFactory.getInstance().buildWithRequestConfig(
+                RequestConfig.custom().setConnectionRequestTimeout(timeout).build())) {
                 // open session
                 method = new HttpGet(ENDPOINT_SEARCH_OPENAIRE + "?name=" + URLEncoder.encode(queryString));
-                method.setConfig(requestConfigBuilder.build());
                 // Execute the method.
                 HttpResponse httpResponse = client.execute(method);
                 int statusCode = httpResponse.getStatusLine().getStatusCode();
@@ -213,23 +197,11 @@ public class OpenAireProjectImportMetadataSourceServiceImpl extends AbstractImpo
         public List<ImportRecord> call() throws Exception {
             List<ImportRecord> results = new ArrayList<ImportRecord>();
             String id = query.getParameterAsClass("id", String.class);
-            String proxyHost = configurationService.getProperty("http.proxy.host");
-            String proxyPort = configurationService.getProperty("http.proxy.port");
             HttpGet method = null;
-            try {
-                HttpClientBuilder hcBuilder = httpClientBuilderSupplier.get();
-                Builder requestConfigBuilder = RequestConfig.custom();
-                requestConfigBuilder.setConnectionRequestTimeout(timeout);
-
-                if (StringUtils.isNotBlank(proxyHost) && StringUtils.isNotBlank(proxyPort)) {
-                    HttpHost proxy = new HttpHost(proxyHost, Integer.parseInt(proxyPort), "http");
-                    DefaultProxyRoutePlanner routePlanner = new DefaultProxyRoutePlanner(proxy);
-                    hcBuilder.setRoutePlanner(routePlanner);
-                }
-                HttpClient client = hcBuilder.build();
+            try (CloseableHttpClient client = DSpaceHttpClientFactory.getInstance().buildWithRequestConfig(
+                RequestConfig.custom().setConnectionRequestTimeout(timeout).build())) {
                 // open session
                 method = new HttpGet(ENDPOINT_SEARCH_OPENAIRE + "?grantID=" + URLEncoder.encode(id));
-                method.setConfig(requestConfigBuilder.build());
                 // Execute the method.
                 HttpResponse httpResponse = client.execute(method);
                 int statusCode = httpResponse.getStatusLine().getStatusCode();

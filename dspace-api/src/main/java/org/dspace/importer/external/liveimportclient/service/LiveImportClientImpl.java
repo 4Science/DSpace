@@ -28,8 +28,6 @@ import org.apache.http.impl.client.CloseableHttpClient;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.dspace.app.client.DSpaceHttpClientFactory;
-import org.dspace.services.ConfigurationService;
-import org.springframework.beans.factory.annotation.Autowired;
 
 /**
  * Implementation of {@link LiveImportClient}.
@@ -44,9 +42,6 @@ public class LiveImportClientImpl implements LiveImportClient {
     public static final String HEADER_PARAMETERS = "headerParameters";
 
     private CloseableHttpClient httpClient;
-
-    @Autowired
-    private ConfigurationService configurationService;
 
     @Override
     public String executeHttpGetRequest(int timeout, String URL, Map<String, Map<String, String>> params) {
@@ -92,11 +87,8 @@ public class LiveImportClientImpl implements LiveImportClient {
     @Override
     public String executeHttpPostRequest(String URL, Map<String, Map<String, String>> params, String entry) {
         HttpPost method = null;
-        RequestConfig config = RequestConfig.custom()
-                                            //.setCookieSpec(CookieSpecs.STANDARD)
-                                            .build();
         try (CloseableHttpClient httpClient = Optional.ofNullable(this.httpClient)
-                .orElse(DSpaceHttpClientFactory.getInstance().buildWithRequestConfig(config))) {
+                .orElse(DSpaceHttpClientFactory.getInstance().build())) {
 
             String uri = buildUrl(URL, params.get(URI_PARAMETERS));
             method = new HttpPost(uri);
