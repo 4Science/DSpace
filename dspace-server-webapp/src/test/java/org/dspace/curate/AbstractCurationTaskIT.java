@@ -903,7 +903,9 @@ public class AbstractCurationTaskIT extends AbstractIntegrationTestWithDatabase 
         String processMetadataItem2 = itemService.getMetadata(item2, "cris.curation.process");
         assertNull("cris.curation.process should not be set", processMetadataItem2);
 
-        assertThat(testDSpaceRunnableHandler.getErrorMessages(), empty());
+        assertThat(testDSpaceRunnableHandler.getErrorMessages(), hasSize(1));
+        assertThat(testDSpaceRunnableHandler.getErrorMessages().get(0),
+                   containsString("Unable to process item with handle=" + item2.getHandle()));
         assertThat(testDSpaceRunnableHandler.getWarningMessages(), empty());
         assertThat(testDSpaceRunnableHandler.getInfoMessages(), hasSize(3));
         String message = testDSpaceRunnableHandler.getInfoMessages()
@@ -966,7 +968,10 @@ public class AbstractCurationTaskIT extends AbstractIntegrationTestWithDatabase 
         ScriptLauncher.handleScript(args, ScriptLauncher.getConfig(kernelImpl), testDSpaceRunnableHandler, kernelImpl,
                                     admin);
 
-        assertThat(testDSpaceRunnableHandler.getErrorMessages(), empty());
+        // the handler is re-created for the second run, so only its own error is recorded
+        assertThat(testDSpaceRunnableHandler.getErrorMessages(), hasSize(1));
+        assertThat(testDSpaceRunnableHandler.getErrorMessages().get(0),
+                   containsString("Unable to process item with handle=" + item2.getHandle()));
         assertThat(testDSpaceRunnableHandler.getWarningMessages(), empty());
         assertThat(testDSpaceRunnableHandler.getInfoMessages(), hasSize(3));
         String message = testDSpaceRunnableHandler.getInfoMessages()

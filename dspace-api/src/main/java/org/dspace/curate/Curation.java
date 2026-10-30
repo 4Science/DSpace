@@ -359,7 +359,13 @@ public class Curation extends DSpaceRunnable<CurationScriptConfiguration> {
 
         // modifiedSinceDays
         if (commandLine.hasOption('l')) {
-            modifiedSinceDays = Integer.parseInt(commandLine.getOptionValue('l'));
+            try {
+                modifiedSinceDays = Integer.parseInt(commandLine.getOptionValue('l'));
+            } catch (NumberFormatException e) {
+                throw new IllegalArgumentException(
+                    "Bad value '" + commandLine.getOptionValue('l')
+                        + "' for the -l option: an integer number of days is required");
+            }
         }
 
     }

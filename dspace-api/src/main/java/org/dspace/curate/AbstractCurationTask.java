@@ -99,12 +99,14 @@ public abstract class AbstractCurationTask implements CurationTask {
         return true;
     }
 
-    private void setExecutionMetadata(Item item) throws SQLException, AuthorizeException {
+    private void setExecutionMetadata(Item item, boolean processed) throws SQLException, AuthorizeException {
 
         Context context = Curator.curationContext();
 
         // 1. Add or update cris.curation.process metadata (repetitive)
-        if (isSuccessfullyExecuted(item)) {
+        // The marker is only written when the task really succeeded, otherwise a
+        // later run would skip the item unless --force is passed
+        if (processed && isSuccessfullyExecuted(item)) {
             addOrUpdateProcessMetadata(context, item);
         }
 
@@ -186,8 +188,10 @@ public abstract class AbstractCurationTask implements CurationTask {
                     if (idxObj instanceof IndexableItem) {
                         Item item = ((IndexableItem) idxObj).getIndexedObject();
                         if (item != null) {
+                            boolean processed = false;
                             try {
                                 performObject(item);
+                                processed = true;
                             } catch (Exception e) {
                                 String msg = "Unable to process item with handle=" + item.getHandle()
                                     + " and uuid=" + item.getID();
@@ -195,7 +199,7 @@ public abstract class AbstractCurationTask implements CurationTask {
                                 curator.logError(msg, e);
                             }
                             try {
-                                setExecutionMetadata(item);
+                                setExecutionMetadata(item, processed);
                             } catch (Exception e) {
                                 String msg = "Unable to set metadata for item with handle=" + item.getHandle()
                                     + " and uuid=" + item.getID();
@@ -207,8 +211,12 @@ public abstract class AbstractCurationTask implements CurationTask {
                     }
                 }
 
-                // commit batched changes
-                ctx.commit();
+                // commit batched changes, but only when each object is its own transaction:
+                // a CURATION scope is committed once at the end by Curator.curate(), while an
+                // OPEN scope belongs to the caller and must not be committed here
+                if (Curator.TxScope.OBJECT.equals(curator.getTransactionScope())) {
+                    ctx.commit();
+                }
 
                 // fetch items!
                 indexables = findItems(ctx, dso, type, lastProcessedId);

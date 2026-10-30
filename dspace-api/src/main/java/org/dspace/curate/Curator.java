@@ -250,6 +250,15 @@ public class Curator {
     }
 
     /**
+     * Returns the transactional scope in use for this curation execution.
+     *
+     * @return the current transaction scope
+     */
+    public TxScope getTransactionScope() {
+        return txScope;
+    }
+
+    /**
      * Performs all configured tasks upon object identified by id. If
      * the object can be resolved as a handle, the DSO will be the
      * target object.

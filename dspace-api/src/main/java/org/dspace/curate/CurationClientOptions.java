@@ -62,7 +62,7 @@ public enum CurationClientOptions {
                           "transaction scope to impose: use 'object', 'curation', or 'open'. If absent, 'open' " +
                               "applies");
         options.addOption("l", "last", true,
-                          "ONLY process bitstreams belonging to items modified since the number of days specified"
+                          "ONLY process items modified since the number of days specified"
                               + " (as integer number i.e. 1, 2, 3, etc). NOTE: used only in distributive curation " +
                               "tasks");
         options.addOption("v", "verbose", false, "report activity to stdout");
