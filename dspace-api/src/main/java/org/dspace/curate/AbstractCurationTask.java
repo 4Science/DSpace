@@ -137,15 +137,19 @@ public abstract class AbstractCurationTask implements CurationTask {
      * Distributes a task through a DSpace container - a convenience method
      * for tasks declaring the <code>@Distributive</code> property.
      * <P>
-     * This method invokes the 'performObject()' method on the current DSO, and
-     * then recursively invokes the 'performObject()' method on all DSOs contained
-     * within the current DSO. For example: if a Community is passed in, then
-     * 'performObject()' will be called on that Community object, as well as
-     * on all SubCommunities/Collections/Items contained in that Community.
+     * Only the <b>items</b> contained in the given DSO are visited: the method
+     * queries the search index for the items of a Community, Collection or Site
+     * and invokes <code>performItem()</code> on each of them, skipping the ones
+     * already carrying the <code>cris.curation.process</code> marker for this
+     * task (unless the curator runs with <code>--force</code>).
      * <P>
-     * Individual tasks MUST override either the <code>performObject</code> method or
-     * the <code>performItem</code> method to ensure the task is run on either all
-     * DSOs or just all Items, respectively.
+     * The container itself is never passed to <code>performObject()</code>, and
+     * sub-communities/collections are reached only through the items they
+     * contain. A task that must act on a Community or Collection has to do it in
+     * its own <code>perform()</code>, before calling <code>distribute()</code>.
+     * <P>
+     * Items missing from the search index are not seen, so a stale index means
+     * an incomplete run.
      *
      * @param dso current DSpaceObject
      * @throws IOException if IO error
