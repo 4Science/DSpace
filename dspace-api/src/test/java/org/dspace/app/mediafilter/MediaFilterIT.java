@@ -290,6 +290,39 @@ public class MediaFilterIT extends AbstractIntegrationTestWithDatabase {
         checkItemHasBeenProcessed(item1_2_2_b);
     }
 
+    @Test
+    public void mediaFilterScriptSolrQueryTest() throws Exception {
+        // only the items matching the solr query must be processed
+        runDSpaceScript("filter-media", "-x",
+            "search.resourceid:(" + item1_1_a.getID() + " OR " + item2_1_b.getID() + ")");
+        reloadAllItems();
+        checkItemHasBeenProcessed(item1_1_a);
+        checkItemHasBeenProcessed(item2_1_b);
+        checkItemHasBeenNotProcessed(item1_1_b);
+        checkItemHasBeenNotProcessed(item1_2_a);
+        checkItemHasBeenNotProcessed(item2_1_a);
+        checkItemHasBeenNotProcessed(item1_2_2_b);
+
+        // a subsequent run without query must process all the remaining items
+        performMediaFilterScript((Item) null);
+        checkItemHasBeenProcessed(item1_1_b);
+        checkItemHasBeenProcessed(item1_2_a);
+        checkItemHasBeenProcessed(item2_1_a);
+        checkItemHasBeenProcessed(item1_2_2_b);
+    }
+
+    @Test
+    public void testBrandedPreviewCreationForPdf() throws Exception {
+        performMediaFilterScript(pdfItem);
+        checkBrandedPreviewCreated(pdfItem);
+    }
+
+    @Test
+    public void testNoBrandedPreviewForEncryptedPdf() throws Exception {
+        performMediaFilterScript(encryptedPdfItem);
+        checkNoBrandedPreviewCreated(encryptedPdfItem);
+    }
+
     private void checkItemHasBeenNotProcessed(Item item) throws IOException, SQLException, AuthorizeException {
         List<Bundle> textBundles = item.getBundles("TEXT");
         assertTrue("The item " + item.getName() + " should NOT have the TEXT bundle", textBundles.size() == 0);

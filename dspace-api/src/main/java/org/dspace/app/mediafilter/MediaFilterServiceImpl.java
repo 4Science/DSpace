@@ -120,6 +120,7 @@ public class MediaFilterServiceImpl implements MediaFilterService, InitializingB
     protected boolean isQuiet = false;
     protected boolean isForce = false; // default to not forced
     protected LocalDate fromDate = null;
+    protected String solrQuery = null; // additional solr filter query to restrict the items to process
 
     protected MediaFilterServiceImpl() {
 
@@ -167,6 +168,9 @@ public class MediaFilterServiceImpl implements MediaFilterService, InitializingB
             }
             if (sinceLastDays > 0) {
                 discoverQuery.addFilterQuery("lastModified_dt:[NOW-" + sinceLastDays + "DAYS/DAY TO *]");
+            }
+            if (StringUtils.isNotBlank(solrQuery)) {
+                discoverQuery.addFilterQuery(solrQuery);
             }
             final SolrClient solr = SearchUtils.getSearchService().getSolrSearchCore().getSolr();
             QueryResponse response = solr.query(discoverQuery);
@@ -664,5 +668,10 @@ public class MediaFilterServiceImpl implements MediaFilterService, InitializingB
     @Override
     public void setFromDate(LocalDate fromDate) {
         this.fromDate = fromDate;
+    }
+
+    @Override
+    public void setSolrQuery(String solrQuery) {
+        this.solrQuery = solrQuery;
     }
 }
