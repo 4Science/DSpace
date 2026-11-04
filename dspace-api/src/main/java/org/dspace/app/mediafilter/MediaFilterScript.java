@@ -21,6 +21,7 @@ import java.util.UUID;
 
 import org.apache.commons.cli.ParseException;
 import org.apache.commons.lang3.ArrayUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.dspace.app.mediafilter.factory.MediaFilterServiceFactory;
 import org.dspace.app.mediafilter.service.MediaFilterService;
 import org.dspace.content.Collection;
@@ -68,6 +69,7 @@ public class MediaFilterScript extends DSpaceRunnable<MediaFilterScriptConfigura
     private String[] skipIds = null;
     private Map<String, List<String>> filterFormats = new HashMap<>();
     private LocalDate fromDate = null;
+    private String solrQuery = null; // additional solr filter query to restrict the items to process
 
     public MediaFilterScriptConfiguration getScriptConfiguration() {
         return new DSpace().getServiceManager()
@@ -130,6 +132,13 @@ public class MediaFilterScript extends DSpaceRunnable<MediaFilterScriptConfigura
             fromDate = LocalDate.parse(commandLine.getOptionValue('d'));
         }
 
+        if (commandLine.hasOption('x')) {
+            solrQuery = StringUtils.trimToNull(commandLine.getOptionValue('x'));
+            if (identifier != null || skipIds != null || fromDate != null) {
+                throw new ParseException("The query option (-x) cannot be combined with the identifier (-i),"
+                                             + " skip (-s) or fromdate (-d) options");
+            }
+        }
 
     }
 
@@ -237,6 +246,9 @@ public class MediaFilterScript extends DSpaceRunnable<MediaFilterScriptConfigura
             mediaFilterService.setFromDate(fromDate);
         }
 
+        // always set it: the service is a singleton, so a previous value must not leak into this run
+        mediaFilterService.setSolrQuery(solrQuery);
+
         Context c = null;
         try {
             c = new Context();
@@ -279,6 +291,7 @@ public class MediaFilterScript extends DSpaceRunnable<MediaFilterScriptConfigura
         } finally {
             mediaFilterService.setFilterFormats(null);
             mediaFilterService.setFilterClasses(null);
+            mediaFilterService.setSolrQuery(null);
         }
     }
 

@@ -89,6 +89,11 @@ public class MediaFilterScriptConfiguration<T extends MediaFilterScript> extends
                                   .build();
         options.addOption(skipOption);
 
+        options.addOption("x", "query", true,
+            "ONLY process bitstreams belonging to archived items matching the given Solr query, applied as a"
+            + " filter query on the search core (e.g. -x \"search.resourceid:(0* OR 1*)\" to split the work"
+            + " across parallel processes). CANNOT BE combined with -i, -s or -d");
+
         return options;
     }
 }
