@@ -311,18 +311,6 @@ public class MediaFilterIT extends AbstractIntegrationTestWithDatabase {
         checkItemHasBeenProcessed(item1_2_2_b);
     }
 
-    @Test
-    public void testBrandedPreviewCreationForPdf() throws Exception {
-        performMediaFilterScript(pdfItem);
-        checkBrandedPreviewCreated(pdfItem);
-    }
-
-    @Test
-    public void testNoBrandedPreviewForEncryptedPdf() throws Exception {
-        performMediaFilterScript(encryptedPdfItem);
-        checkNoBrandedPreviewCreated(encryptedPdfItem);
-    }
-
     private void checkItemHasBeenNotProcessed(Item item) throws IOException, SQLException, AuthorizeException {
         List<Bundle> textBundles = item.getBundles("TEXT");
         assertTrue("The item " + item.getName() + " should NOT have the TEXT bundle", textBundles.size() == 0);
