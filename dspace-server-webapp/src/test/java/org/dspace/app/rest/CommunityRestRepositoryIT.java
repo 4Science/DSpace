@@ -50,6 +50,7 @@ import org.dspace.app.rest.model.patch.ReplaceOperation;
 import org.dspace.app.rest.projection.Projection;
 import org.dspace.app.rest.test.AbstractControllerIntegrationTest;
 import org.dspace.app.rest.test.MetadataPatchSuite;
+import org.dspace.authorize.ResourcePolicy;
 import org.dspace.authorize.service.AuthorizeService;
 import org.dspace.authorize.service.ResourcePolicyService;
 import org.dspace.builder.CollectionBuilder;
@@ -2775,12 +2776,6 @@ public class CommunityRestRepositoryIT extends AbstractControllerIntegrationTest
                    .andExpect(status().isUnauthorized());
     }
 
-    /**
-     * CRIS semantics: edit rights on a Community coincide with ADMIN rights (direct or inherited),
-     * resolved at index-time on the Solr {@code admin} field. A <em>direct WRITE</em> policy that is
-     * NOT admin does not grant Community edit in CRIS (no {@code edit} field is indexed for
-     * communities). This test documents the divergence from upstream DSpace.
-     */
     @Test
     public void findEditAuthorizedResourcePolicyTest() throws Exception {
         context.turnOffAuthorisationSystem();
@@ -2790,92 +2785,74 @@ public class CommunityRestRepositoryIT extends AbstractControllerIntegrationTest
         EPerson hasDirectAdminRights = EPersonBuilder.createEPerson(context)
             .withEmail("has@adminrights.com").withPassword(password)
             .build();
+        CommunityBuilder.createCommunity(context)
+            .withName("Community 1")
+            .build();
         Community byResourcePolicy = CommunityBuilder.createCommunity(context)
-            .withName("direct rights for eperson").build();
-        Community uneditable = CommunityBuilder.createCommunity(context)
+            .withName("direct edit rights for eperson")
+            .build();
+        CommunityBuilder.createCommunity(context)
             .withName("uneditable community")
             .build();
-        // direct WRITE (non-admin) policy -> NOT indexed on the 'admin' field in CRIS
         ResourcePolicyBuilder.createResourcePolicy(context, hasDirectEditRights, null)
             .withDspaceObject(byResourcePolicy).withAction(Constants.WRITE)
             .build();
-        // direct ADMIN policy -> indexed on the 'admin' field in CRIS
         ResourcePolicyBuilder.createResourcePolicy(context, hasDirectAdminRights, null)
             .withDspaceObject(byResourcePolicy).withAction(Constants.ADMIN)
             .build();
         context.restoreAuthSystemState();
 
-        String adminSiteToken = getAuthToken(admin.getEmail(), password);
         String tokenHasDirectEditRightsToken = getAuthToken(hasDirectEditRights.getEmail(), password);
         String tokenHasDirectAdminRightsToken = getAuthToken(hasDirectAdminRights.getEmail(), password);
 
-        // a direct WRITE (non-admin) policy does NOT grant edit at community level
         getClient(tokenHasDirectEditRightsToken).perform(get("/api/core/communities/search/findEditAuthorized"))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$._embedded.communities").doesNotExist())
-            .andExpect(jsonPath("$.page.totalElements", is(0)));
-
-        // a direct ADMIN policy DOES grant edit
+            .andExpect(content().contentType(contentType))
+            .andExpect(jsonPath("$._embedded.communities",
+                Matchers.contains(CommunityMatcher.matchCommunity(byResourcePolicy))))
+            .andExpect(jsonPath("$.page.totalElements", is(1)));
         getClient(tokenHasDirectAdminRightsToken).perform(get("/api/core/communities/search/findEditAuthorized"))
             .andExpect(status().isOk())
             .andExpect(content().contentType(contentType))
             .andExpect(jsonPath("$._embedded.communities",
                 Matchers.contains(CommunityMatcher.matchCommunity(byResourcePolicy))))
             .andExpect(jsonPath("$.page.totalElements", is(1)));
-
-        // a site ADMIN DOES grant edit to all communities
-        getClient(adminSiteToken).perform(get("/api/core/communities/search/findEditAuthorized"))
-                                 .andExpect(status().isOk())
-                                 .andExpect(content().contentType(contentType))
-                                 .andExpect(jsonPath("$._embedded.communities", Matchers.containsInAnyOrder(
-                                            CommunityMatcher.matchCommunity(byResourcePolicy),
-                                            CommunityMatcher.matchCommunity(uneditable)
-                                  )))
-                                 .andExpect(jsonPath("$.page.totalElements", is(2)));
     }
 
-    /**
-     * CRIS semantics: add rights on a Community coincide with ADMIN rights (direct or inherited),
-     * resolved at index-time on the Solr {@code admin} field. A <em>direct ADD</em> policy that is
-     * NOT admin does not grant Community add in CRIS (no {@code submit} field is indexed for
-     * communities). This test documents the divergence from DSpace.
-     */
     @Test
     public void findAddAuthorizedResourcePolicyTest() throws Exception {
         context.turnOffAuthorisationSystem();
-        CommunityBuilder.createCommunity(context).withName("Community 1").build();
-
-        EPerson hasDirectAddRights = EPersonBuilder.createEPerson(context)
-            .withEmail("has@addrights.com").withPassword(password)
+        CommunityBuilder.createCommunity(context)
+            .withName("Community 1")
+            .build();
+        EPerson hasDirectEditRights = EPersonBuilder.createEPerson(context)
+            .withEmail("has@editrights.com").withPassword(password)
             .build();
         EPerson hasDirectAdminRights = EPersonBuilder.createEPerson(context)
             .withEmail("has@adminrights.com").withPassword(password)
             .build();
         Community byResourcePolicy = CommunityBuilder.createCommunity(context)
-            .withName("direct rights for eperson").build();
-        CommunityBuilder.createCommunity(context)
+            .withName("direct add rights for eperson").build();
+        Community uneditable = CommunityBuilder.createCommunity(context)
             .withName("no add community")
             .build();
-        // direct ADD (non-admin) policy -> NOT indexed on the 'admin' field in CRIS
-        ResourcePolicyBuilder.createResourcePolicy(context, hasDirectAddRights, null)
+        ResourcePolicyBuilder.createResourcePolicy(context, hasDirectEditRights, null)
             .withDspaceObject(byResourcePolicy).withAction(Constants.ADD)
             .build();
-        // direct ADMIN policy -> indexed on the 'admin' field in CRIS
         ResourcePolicyBuilder.createResourcePolicy(context, hasDirectAdminRights, null)
             .withDspaceObject(byResourcePolicy).withAction(Constants.ADMIN)
             .build();
         context.restoreAuthSystemState();
 
-        String tokenHasDirectAddRightsToken = getAuthToken(hasDirectAddRights.getEmail(), password);
+        String tokenHasDirectAddRightsToken = getAuthToken(hasDirectEditRights.getEmail(), password);
         String tokenHasDirectAdminRightsToken = getAuthToken(hasDirectAdminRights.getEmail(), password);
 
-        // a direct ADD (non-admin) policy does NOT grant add at community level
         getClient(tokenHasDirectAddRightsToken).perform(get("/api/core/communities/search/findAddAuthorized"))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$._embedded.communities").doesNotExist())
-            .andExpect(jsonPath("$.page.totalElements", is(0)));
-
-        // a direct ADMIN policy DOES grant add
+            .andExpect(content().contentType(contentType))
+            .andExpect(jsonPath("$._embedded.communities",
+                Matchers.contains(CommunityMatcher.matchCommunity(byResourcePolicy))))
+            .andExpect(jsonPath("$.page.totalElements", is(1)));
         getClient(tokenHasDirectAdminRightsToken).perform(get("/api/core/communities/search/findAddAuthorized"))
             .andExpect(status().isOk())
             .andExpect(content().contentType(contentType))
@@ -2896,7 +2873,6 @@ public class CommunityRestRepositoryIT extends AbstractControllerIntegrationTest
 
     private void findGenericAuthorizedAdminPropagationTest(String method) throws Exception {
         context.turnOffAuthorisationSystem();
-
         /*
         DSO structure:
         root
@@ -2981,26 +2957,14 @@ public class CommunityRestRepositoryIT extends AbstractControllerIntegrationTest
         addParentComAdminGroupToCheckGenericPropagationTest("findAddAuthorized");
     }
 
-    /**
-     * CRIS adaptation: a dynamic admin grant (adding an {@code adminGroup} via REST) re-indexes the
-     * community it is applied to. Unlike child collections, a pre-existing child <em>sub-community</em>
-     * is not re-indexed by a change on its parent in the CRIS index-time model, so we apply the admin
-     * group to the queried sub-community itself (same supported behavior as
-     * {@code addComAdminGroupToCheckReindexingTest}). Hierarchical inheritance created at build-time is
-     * covered by {@code find*AuthorizedAdminPropagationTest}.
-     */
-    private void addParentComAdminGroupToCheckGenericPropagationTest(String method) throws Exception {
-        ObjectMapper mapper = new ObjectMapper();
+    public void addParentComAdminGroupToCheckGenericPropagationTest(String method) throws Exception {
         context.turnOffAuthorisationSystem();
-
         Community rootCommunity = CommunityBuilder.createCommunity(context)
             .withName("Root Community")
             .build();
-
         Community subCommunity = CommunityBuilder.createSubCommunity(context, rootCommunity)
             .withName("MyTestCom")
             .build();
-
         context.restoreAuthSystemState();
 
         String epersonToken = getAuthToken(eperson.getEmail(), password);
@@ -3011,14 +2975,16 @@ public class CommunityRestRepositoryIT extends AbstractControllerIntegrationTest
                                .andExpect(jsonPath("$.page.totalElements", is(0)));
 
         AtomicReference<UUID> idRef = new AtomicReference<>();
-
+        ObjectMapper mapper = new ObjectMapper();
+        GroupRest groupRest = new GroupRest();
         String token = getAuthToken(admin.getEmail(), password);
-        getClient(token).perform(post("/api/core/communities/" + subCommunity.getID() + "/adminGroup")
-                        .content(mapper.writeValueAsBytes(new GroupRest()))
+        getClient(token).perform(post("/api/core/communities/" + rootCommunity.getID() + "/adminGroup")
+                        .content(mapper.writeValueAsBytes(groupRest))
                         .contentType(contentType))
-                        .andExpect(status().isCreated())
-                        .andDo(result -> idRef.set(
-                               UUID.fromString(read(result.getResponse().getContentAsString(), "$.id"))));
+            .andExpect(status().isCreated())
+            .andDo(result -> idRef.set(
+                UUID.fromString(read(result.getResponse().getContentAsString(), "$.id")))
+            );
 
         String adminToken = getAuthToken(admin.getEmail(), password);
         getClient(adminToken).perform(post("/api/eperson/groups/" + idRef.get() + "/epersons")
@@ -3027,10 +2993,12 @@ public class CommunityRestRepositoryIT extends AbstractControllerIntegrationTest
 
         getClient(epersonToken).perform(get("/api/core/communities/search/" + method)
                                .param("query", "MyTestCom"))
-                               .andExpect(status().isOk())
-            .andExpect(jsonPath("$._embedded.communities", Matchers.contains(
-                CommunityMatcher.matchProperties(subCommunity.getName(), subCommunity.getID(), subCommunity.getHandle())
-             )))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$._embedded.communities", Matchers.contains(CommunityMatcher
+                .matchProperties(subCommunity.getName(),
+                    subCommunity.getID(),
+                    subCommunity.getHandle())
+            )))
             .andExpect(jsonPath("$.page.totalElements", is(1)));
     }
 
@@ -3044,44 +3012,41 @@ public class CommunityRestRepositoryIT extends AbstractControllerIntegrationTest
         removeParentComAdminPolicyToCheckGenericPropagationTest("findAddAuthorized");
     }
 
-    /**
-     * CRIS adaptation: permission inheritance is resolved at index-time on the {@code admin} field,
-     * so a child community only stops matching once it is re-indexed. Deleting a raw resource policy
-     * via {@code /api/authz/resourcepolicies/{id}} does NOT cascade a re-index to child communities in
-     * the CRIS model (unlike  DSpace, which resolves inheritance at query-time). We therefore
-     * exercise the removal through the community {@code adminGroup} endpoint, which triggers a subtree
-     * re-index (the same mechanism validated by {@code addParentComAdminGroupToCheck*PropagationTest}).
-     */
-    private void removeParentComAdminPolicyToCheckGenericPropagationTest(String method) throws Exception {
+    public void removeParentComAdminPolicyToCheckGenericPropagationTest(String method) throws Exception {
         context.turnOffAuthorisationSystem();
-        Community rootCommunity = CommunityBuilder.createCommunity(context)
+        parentCommunity = CommunityBuilder.createCommunity(context)
             .withName("Root Community")
-            .withAdminGroup(eperson)
             .build();
 
-        Community subCommunity = CommunityBuilder.createSubCommunity(context, rootCommunity)
+        ResourcePolicy policy = ResourcePolicyBuilder.createResourcePolicy(context, eperson, null)
+            .withDspaceObject(parentCommunity).withAction(Constants.ADMIN)
+            .build();
+
+        Community subCommunity = CommunityBuilder.createSubCommunity(context, parentCommunity)
             .withName("MyTestCom")
             .build();
         context.restoreAuthSystemState();
 
         String epersonToken = getAuthToken(eperson.getEmail(), password);
         getClient(epersonToken).perform(get("/api/core/communities/search/" + method)
-                               .param("query", "MyTestCom"))
-                               .andExpect(status().isOk())
-            .andExpect(jsonPath("$._embedded.communities", Matchers.contains(
-                CommunityMatcher.matchProperties(subCommunity.getName(), subCommunity.getID(), subCommunity.getHandle())
-             )))
+                .param("query", "MyTestCom"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$._embedded.communities", Matchers.contains(CommunityMatcher
+                .matchProperties(subCommunity.getName(),
+                    subCommunity.getID(),
+                    subCommunity.getHandle())
+            )))
             .andExpect(jsonPath("$.page.totalElements", is(1)));
 
         String token = getAuthToken(admin.getEmail(), password);
-        getClient(token).perform(delete("/api/core/communities/" + rootCommunity.getID() + "/adminGroup"))
-                        .andExpect(status().isNoContent());
+        getClient(token).perform(delete("/api/authz/resourcepolicies/" + policy.getID()))
+            .andExpect(status().is(204));
 
         getClient(epersonToken).perform(get("/api/core/communities/search/" + method)
-                               .param("query", "MyTestCom"))
-                               .andExpect(status().isOk())
-                               .andExpect(jsonPath("$._embedded").doesNotExist())
-                               .andExpect(jsonPath("$.page.totalElements", is(0)));
+                .param("query", "MyTestCom"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$._embedded").doesNotExist())
+            .andExpect(jsonPath("$.page.totalElements", is(0)));
     }
 
     @Test
@@ -3094,45 +3059,132 @@ public class CommunityRestRepositoryIT extends AbstractControllerIntegrationTest
         findGenericAuthorizedCommunitiesWithQueryTest("findAddAuthorized");
     }
 
-    private void findGenericAuthorizedCommunitiesWithQueryTest(String method) throws Exception {
+    public void findGenericAuthorizedCommunitiesWithQueryTest(String method) throws Exception {
         context.turnOffAuthorisationSystem();
+        EPerson eperson2 = EPersonBuilder.createEPerson(context)
+            .withEmail("eperson2@mail.com")
+            .withPassword(password)
+            .build();
+
         parentCommunity = CommunityBuilder.createCommunity(context)
             .withName("Parent Community")
             .build();
+        Community child1 = CommunityBuilder.createSubCommunity(context, parentCommunity)
+            .withName("Sub Community")
+            .build();
+        Community child2 = CommunityBuilder.createSubCommunity(context, parentCommunity)
+            .withName("Sub Community Two")
+            .build();
         Community com1 = CommunityBuilder.createSubCommunity(context, parentCommunity)
-            .withName("communityEditable is a very original name")
+            .withName("Sample community")
             .withAdminGroup(eperson)
             .build();
-        Community com2 = CommunityBuilder.createSubCommunity(context, parentCommunity)
-            .withName("the other community is not editable by eperson")
+        Community com2 = CommunityBuilder.createSubCommunity(context, child1)
+            .withName("Test community")
+            .build();
+        Community com3 = CommunityBuilder.createSubCommunity(context, child2)
+            .withName("community of sample items")
+            .withAdminGroup(eperson)
+            .build();
+        Community com4 = CommunityBuilder.createSubCommunity(context, child2)
+            .withName("Testing autocomplete in community")
+            .withAdminGroup(eperson2)
+            .build();
+        Community com5 = CommunityBuilder.createSubCommunity(context, child2)
+            .withName("Title: subtitle (special characters)")
             .build();
         context.restoreAuthSystemState();
 
-        String token = getAuthToken(eperson.getEmail(), password);
+        // Test simple query
+        String tokenEPerson = getAuthToken(eperson.getEmail(), password);
+        getClient(tokenEPerson).perform(get("/api/core/communities/search/" + method)
+                               .param("query", "community"))
+                               .andExpect(status().isOk())
+            .andExpect(jsonPath("$._embedded.communities", Matchers.containsInAnyOrder(
+                CommunityMatcher.matchProperties(com1.getName(), com1.getID(), com1.getHandle()),
+                CommunityMatcher.matchProperties(com3.getName(), com3.getID(), com3.getHandle())
+            )))
+            .andExpect(jsonPath("$.page.totalElements", is(2)));
 
-        // eperson (admin of com1) gets only com1
-        getClient(token).perform(get("/api/core/communities/search/" + method))
-            .andExpect(status().isOk())
+        // Test case insensitive query
+        getClient(tokenEPerson).perform(get("/api/core/communities/search/" + method)
+                               .param("query", "COMMUNITY"))
+                               .andExpect(status().isOk())
+            .andExpect(jsonPath("$._embedded.communities", Matchers.containsInAnyOrder(
+                CommunityMatcher.matchProperties(com1.getName(), com1.getID(), com1.getHandle()),
+                CommunityMatcher.matchProperties(com3.getName(), com3.getID(), com3.getHandle())
+            )))
+            .andExpect(jsonPath("$.page.totalElements", is(2)));
+
+        // Test word for unauthorized community
+        getClient(tokenEPerson).perform(get("/api/core/communities/search/" + method)
+                               .param("query", "test"))
+                               .andExpect(status().isOk())
+                               .andExpect(jsonPath("$.page.totalElements", is(0)));
+
+        // Test eperson with no authorized communities
+        getClient(tokenEPerson).perform(get("/api/core/communities/search/" + method)
+                               .param("query", "auto"))
+                               .andExpect(status().isOk())
+                               .andExpect(jsonPath("$.page.totalElements", is(0)));
+
+        String tokenEPerson2 = getAuthToken(eperson2.getEmail(), password);
+        // Test eperson2 gets only their authorized community
+        getClient(tokenEPerson2).perform(get("/api/core/communities/search/" + method)
+                                .param("query", "auto"))
+                                .andExpect(status().isOk())
             .andExpect(jsonPath("$._embedded.communities", Matchers.contains(
-                CommunityMatcher.matchProperties(com1.getName(), com1.getID(), com1.getHandle())
+                CommunityMatcher.matchProperties(com4.getName(), com4.getID(), com4.getHandle())
             )))
             .andExpect(jsonPath("$.page.totalElements", is(1)));
 
-        // query by name matches the authorized community
-        getClient(token).perform(get("/api/core/communities/search/" + method)
-                .param("query", com1.getName()))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$._embedded.communities", Matchers.contains(
-                CommunityMatcher.matchProperties(com1.getName(), com1.getID(), com1.getHandle())
-            )))
-            .andExpect(jsonPath("$.page.totalElements", is(1)));
+        // Test query with multiple words
+        getClient(tokenEPerson2).perform(get("/api/core/communities/search/" + method)
+                                .param("query", "testing auto"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$._embedded.communities", Matchers.containsInAnyOrder(
+                                    CommunityMatcher.matchProperties(com4.getName(), com4.getID(), com4.getHandle())
+                                 )))
+                                .andExpect(jsonPath("$.page.totalElements", is(1)));
 
-        // query for a community the eperson can't edit/add returns nothing
-        getClient(token).perform(get("/api/core/communities/search/" + method)
-                .param("query", com2.getName()))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$._embedded.communities").doesNotExist())
-            .andExpect(jsonPath("$.page.totalElements", is(0)));
+        // Test as admin
+        String tokenAdmin = getAuthToken(admin.getEmail(), password);
+        getClient(tokenAdmin).perform(get("/api/core/communities/search/" + method)
+                             .param("query", "sample"))
+                             .andExpect(status().isOk())
+                             .andExpect(jsonPath("$._embedded.communities", Matchers.containsInAnyOrder(
+                                 CommunityMatcher.matchProperties(com1.getName(), com1.getID(), com1.getHandle()),
+                                 CommunityMatcher.matchProperties(com3.getName(), com3.getID(), com3.getHandle())
+                              )))
+                             .andExpect(jsonPath("$.page.totalElements", is(2)));
+
+        // Test more specific unsorted query words
+        getClient(tokenAdmin).perform(get("/api/core/communities/search/" + method)
+                             .param("query", "items sample"))
+                             .andExpect(status().isOk())
+                             .andExpect(jsonPath("$._embedded.communities", Matchers.contains(
+                                 CommunityMatcher.matchProperties(com3.getName(), com3.getID(), com3.getHandle())
+                              )))
+                             .andExpect(jsonPath("$.page.totalElements", is(1)));
+
+        // Test add retrieve the col not authorized to community admin user
+        getClient(tokenAdmin).perform(get("/api/core/communities/search/" + method)
+                             .param("query", "test"))
+                             .andExpect(status().isOk())
+                             .andExpect(jsonPath("$._embedded.communities", Matchers.containsInAnyOrder(
+                                 CommunityMatcher.matchProperties(com2.getName(), com2.getID(), com2.getHandle()),
+                                 CommunityMatcher.matchProperties(com4.getName(), com4.getID(), com4.getHandle())
+                              )))
+                             .andExpect(jsonPath("$.page.totalElements", is(2)));
+
+        // Test query with special characters
+        getClient(tokenAdmin).perform(get("/api/core/communities/search/" + method)
+                             .param("query", "title: subtitle"))
+                             .andExpect(status().isOk())
+                             .andExpect(jsonPath("$._embedded.communities", Matchers.contains(
+                                 CommunityMatcher.matchProperties(com5.getName(), com5.getID(), com5.getHandle())
+                              )))
+                             .andExpect(jsonPath("$.page.totalElements", is(1)));
     }
 
     @Test
@@ -3175,20 +3227,16 @@ public class CommunityRestRepositoryIT extends AbstractControllerIntegrationTest
     }
 
     @Test
-    public void findEditAuthorizedWriteToGroupNotAuthorizedTest() throws Exception {
-        findGenericAuthorizedActionToGroupNotAuthorizedTest("findEditAuthorized", Constants.WRITE);
+    public void findEditAuthorizedWriteToGroupAuthorizedTest() throws Exception {
+        findGenericAuthorizedActionToGroupAuthorizedTest("findEditAuthorized", Constants.WRITE);
     }
 
     @Test
-    public void findAddAuthorizedAddToGroupNotAuthorizedTest() throws Exception {
-        findGenericAuthorizedActionToGroupNotAuthorizedTest("findAddAuthorized", Constants.ADD);
+    public void findAddAuthorizedAddToGroupAuthorizedTest() throws Exception {
+        findGenericAuthorizedActionToGroupAuthorizedTest("findAddAuthorized", Constants.ADD);
     }
 
-    /**
-     * CRIS divergence: a direct WRITE/ADD policy does NOT grant Community edit/add, regardless of
-     * whether it targets an ePerson or a group the user belongs to (only the {@code admin} field is queried).
-     */
-    private void findGenericAuthorizedActionToGroupNotAuthorizedTest(String method, int action)
+    private void findGenericAuthorizedActionToGroupAuthorizedTest(String method, int action)
         throws Exception {
         context.turnOffAuthorisationSystem();
         Community com1 = CommunityBuilder.createCommunity(context)
@@ -3208,8 +3256,10 @@ public class CommunityRestRepositoryIT extends AbstractControllerIntegrationTest
         getClient(token).perform(get("/api/core/communities/search/" + method)
                         .param("query", "MyTestCom"))
                         .andExpect(status().isOk())
-                        .andExpect(jsonPath("$._embedded.communities").doesNotExist())
-                        .andExpect(jsonPath("$.page.totalElements", is(0)));
+                        .andExpect(jsonPath("$._embedded.communities", Matchers.contains(
+                            CommunityMatcher.matchProperties(com1.getName(), com1.getID(), com1.getHandle())
+                        )))
+                        .andExpect(jsonPath("$.page.totalElements", is(1)));
     }
 
     @Test
@@ -3223,7 +3273,7 @@ public class CommunityRestRepositoryIT extends AbstractControllerIntegrationTest
     }
 
     /**
-     * CRIS boundary: a plain READ policy does NOT grant edit/add; findEdit/AddAuthorized only matches
+     * A plain READ policy does NOT grant edit/add; findEdit/AddAuthorized only matches
      * the {@code admin} field (read != edit/add).
      */
     private void findGenericAuthorizedReadOnlyNotAuthorizedTest(String method) throws Exception {
@@ -3242,6 +3292,21 @@ public class CommunityRestRepositoryIT extends AbstractControllerIntegrationTest
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$._embedded.communities").doesNotExist())
                         .andExpect(jsonPath("$.page.totalElements", is(0)));
+    }
+
+    @Test
+    public void addParentComAdminGroupToCheckAdminPropagationTest() throws Exception {
+        addParentComAdminGroupToCheckGenericPropagationTest("findAdminAuthorized");
+    }
+
+    @Test
+    public void removeParentComAdminPolicyToCheckAdminPropagationTest() throws Exception {
+        removeParentComAdminPolicyToCheckGenericPropagationTest("findAdminAuthorized");
+    }
+
+    @Test
+    public void findReadAuthorizedCommunitiesWithQueryTest() throws Exception {
+        findGenericAuthorizedCommunitiesWithQueryTest("findAdminAuthorized");
     }
 
 }
