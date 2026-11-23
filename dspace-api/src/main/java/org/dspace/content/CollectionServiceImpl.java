@@ -30,7 +30,6 @@ import java.util.stream.Collectors;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.logging.log4j.Logger;
-import org.apache.solr.client.solrj.util.ClientUtils;
 import org.dspace.app.metrics.service.CrisMetricsService;
 import org.dspace.app.util.AuthorizeUtil;
 import org.dspace.authorize.AuthorizeConfiguration;
@@ -93,7 +92,6 @@ public class CollectionServiceImpl extends DSpaceObjectServiceImpl<Collection> i
 
     @Autowired(required = true)
     protected CollectionDAO collectionDAO;
-
     @Autowired(required = true)
     protected AuthorizeService authorizeService;
     @Autowired(required = true)
@@ -108,7 +106,6 @@ public class CollectionServiceImpl extends DSpaceObjectServiceImpl<Collection> i
     protected GroupService groupService;
     @Autowired(required = true)
     protected IdentifierService identifierService;
-
     @Autowired(required = true)
     protected LicenseService licenseService;
     @Autowired(required = true)
@@ -276,8 +273,6 @@ public class CollectionServiceImpl extends DSpaceObjectServiceImpl<Collection> i
         }
 
         //TODO Check eperson->groups->groups->policy->community
-
-
         //TODO Check eperson->groups->policy->community
         // i.e. Typical Community Admin -- name.# > COMMUNITY_10_ADMIN > Ohio State University Press
 
@@ -288,11 +283,8 @@ public class CollectionServiceImpl extends DSpaceObjectServiceImpl<Collection> i
                 myResults.add(group2commCollection);
             }
         }
-
-
         // Return the collections, sorted alphabetically
         Collections.sort(myResults, new CollectionNameComparator());
-
         return myResults;
     }
 
@@ -711,7 +703,6 @@ public class CollectionServiceImpl extends DSpaceObjectServiceImpl<Collection> i
     public boolean canEditBoolean(Context context, Collection collection, boolean useInheritance) throws SQLException {
         try {
             canEdit(context, collection, useInheritance);
-
             return true;
         } catch (AuthorizeException e) {
             return false;
@@ -762,11 +753,9 @@ public class CollectionServiceImpl extends DSpaceObjectServiceImpl<Collection> i
         removeTemplateItem(context, collection);
 
         // Remove items
-        // Remove items
         Iterator<Item> items = itemService.findAllByCollection(context, collection);
         while (items.hasNext()) {
             Item item = items.next();
-//            items.remove();
             if (itemService.isOwningCollection(item, collection)) {
                 // the collection to be deleted is the owning collection, thus remove
                 // the item from all collections it belongs to
@@ -787,8 +776,6 @@ public class CollectionServiceImpl extends DSpaceObjectServiceImpl<Collection> i
             workspaceItems.remove();
             workspaceItemService.deleteAll(context, workspaceItem);
         }
-
-
         WorkflowServiceFactory.getInstance().getWorkflowService().deleteCollection(context, collection);
         WorkflowServiceFactory.getInstance().getWorkflowItemService().deleteByCollection(context, collection);
 
@@ -1097,39 +1084,11 @@ public class CollectionServiceImpl extends DSpaceObjectServiceImpl<Collection> i
      *                                   terms. The terms are used to make also a prefix query on SOLR
      *                                   so it can be used to implement an autosuggest feature over the collection name
      * @return                           discovery search result objects
-     * @throws SQLException              if something goes wrong
      * @throws SearchServiceException    if search error
      */
     private DiscoverResult retrieveCollectionsWithSubmit(Context context, DiscoverQuery discoverQuery,
                                                          String entityType, Community community, String q)
-        throws SQLException, SearchServiceException {
-
-        StringBuilder query = new StringBuilder();
-        EPerson currentUser = context.getCurrentUser();
-        if (!authorizeService.isAdmin(context)) {
-            String userId = "";
-            if (currentUser != null) {
-                userId = currentUser.getID().toString();
-            }
-            query.append("submit:(e").append(userId);
-
-            Set<Group> groups = groupService.allMemberGroupsSet(context, currentUser);
-            for (Group group : groups) {
-                query.append(" OR g").append(group.getID());
-            }
-            query.append(")");
-            discoverQuery.addFilterQueries(query.toString());
-        }
-        StringBuilder buildFilter = new StringBuilder();
-        if (community != null) {
-            buildFilter.append("location.comm:").append(community.getID().toString());
-        }
-        if (StringUtils.isNotBlank(entityType)) {
-            if (buildFilter.length() > 0) {
-                buildFilter.append(" AND ");
-            }
-            buildFilter.append("search.entitytype:").append(entityType);
-        }
+        throws SearchServiceException {
 
         if (Objects.nonNull(community)) {
             discoverQuery.addFilterQueries("location.comm:" + community.getID().toString());
@@ -1138,13 +1097,10 @@ public class CollectionServiceImpl extends DSpaceObjectServiceImpl<Collection> i
             discoverQuery.addFilterQueries("search.entitytype:" + entityType);
         }
         if (StringUtils.isNotBlank(q)) {
-            StringBuilder buildQuery = new StringBuilder();
-            String escapedQuery = ClientUtils.escapeQueryChars(q);
-            buildQuery.append("(").append(escapedQuery).append(" OR dc.title_sort:*")
-                      .append(escapedQuery).append("*").append(")");
-            discoverQuery.setQuery(buildQuery.toString());
+            q = searchService.formatAutoCompleteQuery(q, "dc.title_sort");
+            discoverQuery.setQuery(q);
         }
-        discoverQuery.addFilterQueries(buildFilter.toString());
+        discoverQuery.addRequiredAuthorization(Constants.ADD);
         DiscoverResult resp = searchService.search(context, discoverQuery);
         return resp;
     }
@@ -1272,7 +1228,7 @@ public class CollectionServiceImpl extends DSpaceObjectServiceImpl<Collection> i
 
     @Override
     public List<Collection> findCollectionsAdministered(String query, Context context, int offset, int limit)
-        throws SQLException, SearchServiceException {
+        throws SearchServiceException {
         DiscoverQuery discoverQuery = new DiscoverQuery();
         discoverQuery.setDSpaceObjectFilter(IndexableCollection.TYPE);
         discoverQuery.setStart(offset);
@@ -1284,9 +1240,8 @@ public class CollectionServiceImpl extends DSpaceObjectServiceImpl<Collection> i
     }
 
     @Override
-    public List<Collection> findCollectionsAdministeredByEntityType(String query, String entityType,
-                                                                     Context context, int offset, int limit)
-            throws SQLException, SearchServiceException {
+    public List<Collection> findCollectionsAdministeredByEntityType(String query, String entityType, Context context,
+                                                                  int offset, int limit) throws SearchServiceException {
         DiscoverQuery discoverQuery = new DiscoverQuery();
         discoverQuery.setDSpaceObjectFilter(IndexableCollection.TYPE);
         discoverQuery.setStart(offset);
@@ -1308,56 +1263,31 @@ public class CollectionServiceImpl extends DSpaceObjectServiceImpl<Collection> i
     }
 
     private DiscoverResult retrieveCollectionsAdministered(Context context, DiscoverQuery discoverQuery, String query)
-        throws SQLException, SearchServiceException {
-
-        if (!authorizeService.isAdmin(context)) {
-
-            String filterQuery = groupService.allMemberGroupsSet(context, context.getCurrentUser()).stream()
-                .map(group -> "g" + group.getID())
-                .collect(Collectors.joining(" OR ", "admin:(", ")"));
-
-            discoverQuery.addFilterQueries(filterQuery);
-        }
-
+        throws SearchServiceException {
         if (StringUtils.isNotBlank(query)) {
-            StringBuilder buildQuery = new StringBuilder();
-            String escapedQuery = ClientUtils.escapeQueryChars(query);
-            buildQuery.append(escapedQuery).append(" OR ").append(escapedQuery).append("*");
-            discoverQuery.setQuery(buildQuery.toString());
+            query = searchService.formatAutoCompleteQuery(query, "dc.title_sort");
+            discoverQuery.setQuery(query);
         }
-
+        discoverQuery.addRequiredAuthorization(Constants.ADMIN);
         return searchService.search(context, discoverQuery);
     }
 
-    private DiscoverResult retrieveCollectionsAdministeredByEntityType(Context context,
-                                                                       DiscoverQuery discoverQuery,
-                                                                       String query, String entityType)
-            throws SQLException, SearchServiceException {
-        String filterQuery = "";
-        if (!authorizeService.isAdmin(context)) {
-            filterQuery = groupService.allMemberGroupsSet(context, context.getCurrentUser()).stream()
-                    .map(group -> "g" + group.getID())
-                    .collect(Collectors.joining(" OR ", "admin:(", ")"));
-            discoverQuery.addFilterQueries(filterQuery);
-        }
+    private DiscoverResult retrieveCollectionsAdministeredByEntityType(Context context, DiscoverQuery discoverQuery,
+                                                        String query, String entityType) throws SearchServiceException {
         if (StringUtils.isNoneBlank(entityType)) {
-            if (filterQuery.length() > 0) {
-                filterQuery += " AND ";
-            }
-            filterQuery += "search.entitytype: " + entityType;
-            discoverQuery.addFilterQueries(filterQuery);
+            discoverQuery.addFilterQueries("search.entitytype:" + entityType);
         }
         if (StringUtils.isNotBlank(query)) {
-            StringBuilder buildQuery = new StringBuilder();
-            String escapedQuery = ClientUtils.escapeQueryChars(query);
-            buildQuery.append(escapedQuery).append(" OR ").append(escapedQuery).append("*");
-            discoverQuery.setQuery(buildQuery.toString());
+            query = searchService.formatAutoCompleteQuery(query, "dc.title_sort");
+            discoverQuery.setQuery(query);
         }
+        discoverQuery.addRequiredAuthorization(Constants.ADMIN);
         return searchService.search(context, discoverQuery);
     }
+
     @Override
     public int countCollectionsAdministeredByEntityType(String query, String entityType, Context context)
-            throws SQLException, SearchServiceException {
+            throws SearchServiceException {
         DiscoverQuery discoverQuery = new DiscoverQuery();
         discoverQuery.setMaxResults(0);
         discoverQuery.setDSpaceObjectFilter(IndexableCollection.TYPE);
