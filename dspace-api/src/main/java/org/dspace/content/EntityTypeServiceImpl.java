@@ -65,13 +65,11 @@ public class EntityTypeServiceImpl implements EntityTypeService {
 
     @Override
     public List<EntityType> findAll(Context context) throws SQLException {
-
         return findAll(context, -1, -1);
     }
 
     @Override
     public List<EntityType> findAll(Context context, Integer limit, Integer offset) throws SQLException {
-
         return entityTypeDAO.findAll(context, EntityType.class, limit, offset);
     }
 
@@ -114,7 +112,6 @@ public class EntityTypeServiceImpl implements EntityTypeService {
                 throw new AuthorizeException(
                     "Only administrators can modify entityType");
             }
-
             for (EntityType entityType : entityTypes) {
                 entityTypeDAO.save(context, entityType);
             }
@@ -164,10 +161,9 @@ public class EntityTypeServiceImpl implements EntityTypeService {
             query = new StringBuilder();
             query.append("submit:(").append(epersonAndGroupClause).append(")");
             query.append(" OR ").append("admin:(").append(epersonAndGroupClause).append(")");
-            String locations = searchService.createLocationQueryForAdministrableItems(context);
+            String locations = searchService.createLocationQueryForAdministrableDSOs(epersonAndGroupClause.toString());
             if (StringUtils.isNotBlank(locations)) {
-                query.append(" OR ");
-                query.append(locations);
+                query.append(" OR ").append(locations);
             }
         }
 
