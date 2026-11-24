@@ -220,8 +220,9 @@ public class MediaFilterRelatedPolicyUpdaterIT extends AbstractIntegrationTestWi
                                             .build();
 
             // Create derivative bundle
+            // TEXT is a restricted bundle (core.authorization.restricted-bundle): derivatives there keep no policies
             Bundle textBundle = BundleBuilder.createBundle(context, testItem3)
-                                             .withName("TEXT")
+                                             .withName("DERIVATIVE_TEXT")
                                              .build();
 
             // Create derivative bitstream with expected naming pattern
@@ -300,7 +301,7 @@ public class MediaFilterRelatedPolicyUpdaterIT extends AbstractIntegrationTestWi
 
             // Create multiple derivative bundles
             Bundle textBundle = BundleBuilder.createBundle(context, multiItem)
-                                              .withName("TEXT")
+                                              .withName("DERIVATIVE_TEXT")
                                               .build();
 
             Bundle thumbnailBundle = BundleBuilder.createBundle(context, multiItem)
