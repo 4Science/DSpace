@@ -3523,4 +3523,96 @@ public class CommunityRestRepositoryIT extends AbstractControllerIntegrationTest
                         .andExpect(jsonPath("$.page.totalElements", is(2)));
     }
 
+    @Test
+    public void findEditAuthorizedSubGroupOfWriteGroupTest() throws Exception {
+        findGenericAuthorizedActionSubGroupOfActionGroupTest("findEditAuthorized", Constants.WRITE);
+    }
+
+    @Test
+    public void findAddAuthorizedSubGroupOfAddGroupTest() throws Exception {
+        findGenericAuthorizedActionSubGroupOfActionGroupTest("findAddAuthorized", Constants.ADD);
+    }
+
+    /**
+     * WRITE/ADD granted to a group is also effective for members of a SUB-group of that group,
+     * because group membership is resolved transitively (allMemberGroupsSet) at query time against
+     * the direct {@code edit}/{@code submit} index fields.
+     */
+    private void findGenericAuthorizedActionSubGroupOfActionGroupTest(String method, int action)
+        throws Exception {
+        context.turnOffAuthorisationSystem();
+        Community com1 = CommunityBuilder.createCommunity(context)
+                                         .withName("MyTestCom")
+                                         .build();
+        Group actionGroup = GroupBuilder.createGroup(context)
+                                        .withName("actionGroup")
+                                        .build();
+        // eperson is NOT a direct member of the policy group, only of a sub-group of it
+        GroupBuilder.createGroup(context)
+                    .withName("actionSubGroup")
+                    .withParent(actionGroup)
+                    .addMember(eperson)
+                    .build();
+        ResourcePolicyBuilder.createResourcePolicy(context, null, actionGroup)
+                             .withDspaceObject(com1)
+                             .withAction(action)
+                             .build();
+        context.restoreAuthSystemState();
+
+        String token = getAuthToken(eperson.getEmail(), password);
+        getClient(token).perform(get("/api/core/communities/search/" + method)
+                        .param("query", "MyTestCom"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$._embedded.communities", Matchers.contains(
+                            CommunityMatcher.matchProperties(com1.getName(), com1.getID(), com1.getHandle())
+                         )))
+                        .andExpect(jsonPath("$.page.totalElements", is(1)));
+    }
+
+    @Test
+    public void findEditAuthorizedWritePolicyRemovedViaRestTest() throws Exception {
+        findGenericAuthorizedActionPolicyRemovedViaRestTest("findEditAuthorized", Constants.WRITE);
+    }
+
+    @Test
+    public void findAddAuthorizedAddPolicyRemovedViaRestTest() throws Exception {
+        findGenericAuthorizedActionPolicyRemovedViaRestTest("findAddAuthorized", Constants.ADD);
+    }
+
+    /**
+     * The direct {@code edit}/{@code submit} index fields are kept in sync on policy changes: after
+     * deleting a direct WRITE/ADD policy through the REST API, the community is re-indexed and is no
+     * longer returned by findEdit/findAddAuthorized.
+     */
+    private void findGenericAuthorizedActionPolicyRemovedViaRestTest(String method, int action)
+        throws Exception {
+        context.turnOffAuthorisationSystem();
+        Community com1 = CommunityBuilder.createCommunity(context)
+                                         .withName("MyTestCom")
+                                         .build();
+        ResourcePolicy policy = ResourcePolicyBuilder.createResourcePolicy(context, eperson, null)
+                                                     .withDspaceObject(com1).withAction(action)
+                                                     .build();
+        context.restoreAuthSystemState();
+
+        String epersonToken = getAuthToken(eperson.getEmail(), password);
+        getClient(epersonToken).perform(get("/api/core/communities/search/" + method)
+                               .param("query", "MyTestCom"))
+                               .andExpect(status().isOk())
+                               .andExpect(jsonPath("$._embedded.communities", Matchers.contains(
+                                   CommunityMatcher.matchProperties(com1.getName(), com1.getID(), com1.getHandle())
+                               )))
+                               .andExpect(jsonPath("$.page.totalElements", is(1)));
+
+        String adminToken = getAuthToken(admin.getEmail(), password);
+        getClient(adminToken).perform(delete("/api/authz/resourcepolicies/" + policy.getID()))
+                             .andExpect(status().is(204));
+
+        getClient(epersonToken).perform(get("/api/core/communities/search/" + method)
+                               .param("query", "MyTestCom"))
+                               .andExpect(status().isOk())
+                               .andExpect(jsonPath("$._embedded.communities").doesNotExist())
+                               .andExpect(jsonPath("$.page.totalElements", is(0)));
+    }
+
 }
