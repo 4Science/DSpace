@@ -64,6 +64,8 @@ import org.dspace.content.Item;
 import org.dspace.content.MetadataSchemaEnum;
 import org.dspace.content.service.CommunityService;
 import org.dspace.core.Constants;
+import org.dspace.discovery.IndexingService;
+import org.dspace.discovery.indexobject.IndexableCommunity;
 import org.dspace.eperson.EPerson;
 import org.dspace.eperson.Group;
 import org.dspace.eperson.service.GroupService;
@@ -92,6 +94,9 @@ public class CommunityRestRepositoryIT extends AbstractControllerIntegrationTest
 
     @Autowired
     ResourcePolicyService resoucePolicyService;
+
+    @Autowired
+    private IndexingService indexingService;
 
     @Autowired
     private ConfigurationService configurationService;
@@ -3299,6 +3304,215 @@ public class CommunityRestRepositoryIT extends AbstractControllerIntegrationTest
     @Test
     public void findReadAuthorizedCommunitiesWithQueryTest() throws Exception {
         findGenericAuthorizedCommunitiesWithQueryTest("findAdminAuthorized");
+    }
+
+    @Test
+    public void findEditAuthorizedWithoutReadNotAuthorizedTest() throws Exception {
+        findGenericAuthorizedActionWithoutReadNotAuthorizedTest("findEditAuthorized", Constants.WRITE);
+    }
+
+    @Test
+    public void findAddAuthorizedWithoutReadNotAuthorizedTest() throws Exception {
+        findGenericAuthorizedActionWithoutReadNotAuthorizedTest("findAddAuthorized", Constants.ADD);
+    }
+
+    /**
+     * The new authorization model matches on {@code (read AND action) OR admin}: a direct action
+     * policy (WRITE/ADD) without READ must NOT grant authorization. The community where the user has
+     * the action but no read (default anonymous READ removed) is excluded, while the readable
+     * community where the user has the same action is returned.
+     */
+    private void findGenericAuthorizedActionWithoutReadNotAuthorizedTest(String method, int action)
+            throws Exception {
+        context.turnOffAuthorisationSystem();
+
+        // Community where the user has the action but NO read (default anonymous READ removed)
+        Community noReadCom = CommunityBuilder.createCommunity(context)
+                .withName("ReadConjunctionCheck no read")
+                .build();
+
+        resoucePolicyService.removePolicies(context, noReadCom, Constants.READ);
+        ResourcePolicyBuilder.createResourcePolicy(context, eperson, null)
+                             .withDspaceObject(noReadCom)
+                             .withAction(action)
+                             .build();
+
+        // Community where the user has both read (default anonymous) and the action
+        Community readableCom = CommunityBuilder.createCommunity(context)
+                                                .withName("ReadConjunctionCheck readable")
+                                                .build();
+        ResourcePolicyBuilder.createResourcePolicy(context, eperson, null)
+                             .withDspaceObject(readableCom)
+                             .withAction(action)
+                             .build();
+        context.restoreAuthSystemState();
+
+        String token = getAuthToken(eperson.getEmail(), password);
+        getClient(token).perform(get("/api/core/communities/search/" + method)
+                        .param("query", "ReadConjunctionCheck"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$._embedded.communities", Matchers.contains(
+                        CommunityMatcher.matchProperties(
+                                readableCom.getName(), readableCom.getID(), readableCom.getHandle())
+                )))
+                .andExpect(jsonPath("$.page.totalElements", is(1)));
+    }
+
+    @Test
+    public void findEditAuthorizedNotInheritedToChildTest() throws Exception {
+        findGenericAuthorizedActionNotInheritedToChildTest("findEditAuthorized", Constants.WRITE);
+    }
+
+    @Test
+    public void findAddAuthorizedNotInheritedToChildTest() throws Exception {
+        findGenericAuthorizedActionNotInheritedToChildTest("findAddAuthorized", Constants.ADD);
+    }
+
+    /**
+     * Unlike ADMIN, the WRITE and ADD rights are local to the object they are granted on: they are
+     * indexed as direct policies only and are NOT resolved down the container hierarchy at query time
+     * (the {@code location} clause only covers administrable objects). A direct WRITE/ADD policy on a
+     * parent community therefore grants authorization on the parent but NOT on its child sub-community.
+     */
+    private void findGenericAuthorizedActionNotInheritedToChildTest(String method, int action) throws Exception {
+        context.turnOffAuthorisationSystem();
+        Community parent = CommunityBuilder.createCommunity(context)
+                                           .withName("Tree parent")
+                                           .build();
+        Community sub = CommunityBuilder.createSubCommunity(context, parent)
+                                        .withName("Tree sub")
+                                        .build();
+        CollectionBuilder.createCollection(context, sub)
+                         .withName("Tree collection")
+                         .build();
+        // direct action policy on the PARENT community only
+        ResourcePolicyBuilder.createResourcePolicy(context, eperson, null)
+                             .withDspaceObject(parent)
+                             .withAction(action)
+                             .build();
+        context.restoreAuthSystemState();
+
+        String token = getAuthToken(eperson.getEmail(), password);
+        getClient(token).perform(get("/api/core/communities/search/" + method)
+                        .param("query", "Tree"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$._embedded.communities", Matchers.contains(
+                            CommunityMatcher.matchProperties(parent.getName(), parent.getID(), parent.getHandle())
+                         )))
+                        .andExpect(jsonPath("$.page.totalElements", is(1)));
+    }
+
+    /**
+     * ADMIN is inherited downward only: an admin of a child object is NOT an admin of its ancestors.
+     * A user who administers only the collection must therefore see none of the ancestor communities
+     * (sub-community and parent community) through the community search, for any required action.
+     */
+    @Test
+    public void findAdminAuthorizedCollectionAdminDoesNotSeeAncestorCommunitiesTest() throws Exception {
+        context.turnOffAuthorisationSystem();
+        Community parent = CommunityBuilder.createCommunity(context)
+                                           .withName("Tree parent")
+                                           .build();
+        Community sub = CommunityBuilder.createSubCommunity(context, parent)
+                                        .withName("Tree sub")
+                                        .build();
+        // eperson administers the collection only
+        CollectionBuilder.createCollection(context, sub)
+                         .withName("Tree collection")
+                         .withAdminGroup(eperson)
+                         .build();
+        context.restoreAuthSystemState();
+
+        String token = getAuthToken(eperson.getEmail(), password);
+        for (String method : new String[] { "findAdminAuthorized", "findEditAuthorized", "findAddAuthorized" }) {
+            getClient(token).perform(get("/api/core/communities/search/" + method)
+                            .param("query", "Tree"))
+                            .andExpect(status().isOk())
+                            .andExpect(jsonPath("$._embedded.communities").doesNotExist())
+                            .andExpect(jsonPath("$.page.totalElements", is(0)));
+        }
+    }
+
+    /**
+     * WRITE and ADD are indexed into distinct fields ({@code edit} vs {@code submit}) and must not
+     * leak into each other: a user with only WRITE is returned by findEditAuthorized but NOT by
+     * findAddAuthorized, and a user with only ADD is returned by findAddAuthorized but NOT by
+     * findEditAuthorized.
+     */
+    @Test
+    public void findAuthorizedActionIsolationTest() throws Exception {
+        context.turnOffAuthorisationSystem();
+        Community writeCom = CommunityBuilder.createCommunity(context)
+                                             .withName("Isolation write")
+                                             .build();
+        Community addCom = CommunityBuilder.createCommunity(context)
+                                           .withName("Isolation add")
+                                           .build();
+        ResourcePolicyBuilder.createResourcePolicy(context, eperson, null)
+                             .withDspaceObject(writeCom)
+                             .withAction(Constants.WRITE)
+                             .build();
+        ResourcePolicyBuilder.createResourcePolicy(context, eperson, null)
+                             .withDspaceObject(addCom)
+                             .withAction(Constants.ADD)
+                             .build();
+        context.restoreAuthSystemState();
+
+        String token = getAuthToken(eperson.getEmail(), password);
+
+        // WRITE grants edit only: findEditAuthorized returns the write community, not the add one
+        getClient(token).perform(get("/api/core/communities/search/findEditAuthorized")
+                        .param("query", "Isolation"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$._embedded.communities", Matchers.contains(
+                            CommunityMatcher.matchProperties(writeCom.getName(), writeCom.getID(), writeCom.getHandle())
+                         )))
+                        .andExpect(jsonPath("$.page.totalElements", is(1)));
+
+        // ADD grants submit only: findAddAuthorized returns the add community, not the write one
+        getClient(token).perform(get("/api/core/communities/search/findAddAuthorized")
+                        .param("query", "Isolation"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$._embedded.communities", Matchers.contains(
+                            CommunityMatcher.matchProperties(addCom.getName(), addCom.getID(), addCom.getHandle())
+                         )))
+                        .andExpect(jsonPath("$.page.totalElements", is(1)));
+    }
+
+    /**
+     * ADMIN bypasses the read requirement: the admin branch of the query is {@code admin OR location}
+     * (no {@code read} conjunction). An admin of a parent community therefore sees a child
+     * sub-community even when the child has no READ policy (private), resolved via the inherited
+     * {@code location}. The child's READ is explicitly removed and re-indexed so the test would fail
+     * if a {@code read} condition were ever added to the admin branch.
+     */
+    @Test
+    public void findAdminAuthorizedAdminSeesPrivateChildTest() throws Exception {
+        context.turnOffAuthorisationSystem();
+        Community parent = CommunityBuilder.createCommunity(context)
+                                           .withName("PrivateChildCheck parent")
+                                           .withAdminGroup(eperson)
+                                           .build();
+        Community privateChild = CommunityBuilder.createSubCommunity(context, parent)
+                                                 .withName("PrivateChildCheck child")
+                                                 .build();
+        // make the child private: remove its default (anonymous) READ policy and re-index it
+        resoucePolicyService.removePolicies(context, privateChild, Constants.READ);
+        indexingService.indexContent(context, new IndexableCommunity(privateChild), true);
+        indexingService.commit();
+        context.restoreAuthSystemState();
+
+        String token = getAuthToken(eperson.getEmail(), password);
+        // the parent admin sees both the parent and the read-less child (admin OR location, no read)
+        getClient(token).perform(get("/api/core/communities/search/findAdminAuthorized")
+                        .param("query", "PrivateChildCheck"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$._embedded.communities", Matchers.containsInAnyOrder(
+                            CommunityMatcher.matchProperties(parent.getName(), parent.getID(), parent.getHandle()),
+                            CommunityMatcher.matchProperties(privateChild.getName(), privateChild.getID(),
+                                                             privateChild.getHandle())
+                         )))
+                        .andExpect(jsonPath("$.page.totalElements", is(2)));
     }
 
 }
