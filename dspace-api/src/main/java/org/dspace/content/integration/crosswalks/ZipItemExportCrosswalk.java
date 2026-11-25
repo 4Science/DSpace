@@ -12,6 +12,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Iterator;
 import java.util.List;
@@ -22,6 +23,7 @@ import java.util.zip.ZipOutputStream;
 import org.apache.commons.collections.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.dspace.authorize.AuthorizeException;
+import org.dspace.authorize.service.AuthorizeService;
 import org.dspace.content.Bitstream;
 import org.dspace.content.DSpaceObject;
 import org.dspace.content.Item;
@@ -65,6 +67,9 @@ public class ZipItemExportCrosswalk implements ItemExportCrosswalk {
 
     @Autowired
     private GroupService groupService;
+
+    @Autowired
+    private AuthorizeService authorizeService;
 
     private String zipName = "items.zip";
 
@@ -148,10 +153,13 @@ public class ZipItemExportCrosswalk implements ItemExportCrosswalk {
     }
 
     private void createFolder(Context context, Item item, ZipOutputStream zos) throws IOException {
+        if (!canRead(context, item)) {
+            return;
+        }
 
         createMetadataEntry(context, item, zos);
 
-        List<Bitstream> bitstreams = getBitstreamToExport(item);
+        List<Bitstream> bitstreams = getBitstreamToExport(context, item);
         for (Bitstream bitstream : bitstreams) {
             try {
                 addBitstreamEntry(context, item, bitstream, zos);
@@ -180,9 +188,24 @@ public class ZipItemExportCrosswalk implements ItemExportCrosswalk {
         }
     }
 
-    private List<Bitstream> getBitstreamToExport(Item item) {
+    private List<Bitstream> getBitstreamToExport(Context context, Item item) {
         try {
-            return bitstreamService.getBitstreamByBundleName(item, bitstreamBundle);
+            List<Bitstream> bitstreams = bitstreamService.getBitstreamByBundleName(item, bitstreamBundle);
+            List<Bitstream> authorized = new ArrayList<>();
+            for (Bitstream bitstream : bitstreams) {
+                if (canRead(context, bitstream)) {
+                    authorized.add(bitstream);
+                }
+            }
+            return authorized;
+        } catch (SQLException e) {
+            throw new SQLRuntimeException(e);
+        }
+    }
+
+    private boolean canRead(Context context, DSpaceObject dso) {
+        try {
+            return authorizeService.authorizeActionBoolean(context, dso, Constants.READ);
         } catch (SQLException e) {
             throw new SQLRuntimeException(e);
         }
