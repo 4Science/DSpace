@@ -28,6 +28,7 @@ import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
 
+import java.io.InputStream;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.util.Date;
@@ -39,11 +40,13 @@ import org.dspace.access.status.AccessStatusHelper;
 import org.dspace.authorize.AuthorizeException;
 import org.dspace.authorize.factory.AuthorizeServiceFactory;
 import org.dspace.authorize.service.AuthorizeService;
+import org.dspace.builder.BitstreamBuilder;
 import org.dspace.builder.CollectionBuilder;
 import org.dspace.builder.CommunityBuilder;
 import org.dspace.builder.ItemBuilder;
 import org.dspace.builder.OrcidHistoryBuilder;
 import org.dspace.builder.ResourcePolicyBuilder;
+import org.dspace.content.Bitstream;
 import org.dspace.content.Collection;
 import org.dspace.content.Item;
 import org.dspace.content.MetadataValue;
@@ -1331,9 +1334,7 @@ public class OrcidQueueConsumerIT extends AbstractIntegrationTestWithDatabase {
 
     @Test
     public void testOrcidQueueRestrictedOrEmbargoedItems() throws Exception {
-
         context.turnOffAuthorisationSystem();
-
         Item profile = ItemBuilder.createItem(context, profileCollection)
                 .withTitle("Test User")
                 .withOrcidIdentifier("0000-1111-2222-3333")
@@ -1366,12 +1367,16 @@ public class OrcidQueueConsumerIT extends AbstractIntegrationTestWithDatabase {
         Item embargoedPublication = ItemBuilder.createItem(context, publications)
                 .withTitle("Embargoed Publication")
                 .withAuthor("Test User", profile.getID().toString())
-                .withMetadata("datacite", "rights", "", AccessStatusHelper.EMBARGO)
                 .build();
 
-        authorizeService.removeAllPolicies(context, embargoedPublication);
+        Bitstream embargoedBitstream =
+                          BitstreamBuilder.createBitstream(context, embargoedPublication, InputStream.nullInputStream())
+                                          .withName("embargoed.pdf")
+                                          .build();
+
+        authorizeService.removeAllPolicies(context, embargoedBitstream);
         ResourcePolicyBuilder.createResourcePolicy(context, eperson, anonymousGroup)
-                .withDspaceObject(embargoedPublication)
+                .withDspaceObject(embargoedBitstream)
                 .withAction(Constants.READ)
                 .withStartDate(embargoDate)
                 .build();
