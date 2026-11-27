@@ -370,6 +370,86 @@ public class EntityTypeRestRepositoryIT extends AbstractEntityIntegrationTest {
     }
 
     @Test
+    public void findAllByAuthorizedCollectionAsCollectionAdminTest() throws Exception {
+        context.turnOffAuthorisationSystem();
+
+        parentCommunity = CommunityBuilder.createCommunity(context)
+                                          .withName("Parent Community")
+                                          .build();
+
+        // the user is NOT a submitter, only a collection administrator
+        CollectionBuilder.createCollection(context, parentCommunity)
+                         .withEntityType("JournalIssue")
+                         .withAdminGroup(eperson)
+                         .withName("Collection 1")
+                         .build();
+
+        context.restoreAuthSystemState();
+
+        String token = getAuthToken(eperson.getEmail(), password);
+        getClient(token).perform(get("/api/core/entitytypes/search/findAllByAuthorizedCollection"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$._embedded.entitytypes", containsInAnyOrder(
+                            EntityTypeMatcher.matchEntityTypeEntry(
+                                entityTypeService.findByEntityType(context, "JournalIssue"))
+                        )))
+                        .andExpect(jsonPath("$.page.totalElements", is(1)));
+    }
+
+    @Test
+    public void findAllByAuthorizedCollectionAsCommunityAdminTest() throws Exception {
+        context.turnOffAuthorisationSystem();
+
+        // the user is NOT a submitter, only an administrator of the parent community
+        parentCommunity = CommunityBuilder.createCommunity(context)
+                                          .withName("Parent Community")
+                                          .withAdminGroup(eperson)
+                                          .build();
+        Community subCommunity = CommunityBuilder.createSubCommunity(context, parentCommunity)
+                                                 .withName("Sub Community")
+                                                 .build();
+
+        CollectionBuilder.createCollection(context, subCommunity)
+                         .withEntityType("Publication")
+                         .withName("Collection 1")
+                         .build();
+
+        context.restoreAuthSystemState();
+
+        String token = getAuthToken(eperson.getEmail(), password);
+        getClient(token).perform(get("/api/core/entitytypes/search/findAllByAuthorizedCollection"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$._embedded.entitytypes", containsInAnyOrder(
+                            EntityTypeMatcher.matchEntityTypeEntry(
+                                entityTypeService.findByEntityType(context, "Publication"))
+                        )))
+                        .andExpect(jsonPath("$.page.totalElements", is(1)));
+    }
+
+    @Test
+    public void findAllByAuthorizedCollectionWithoutAuthorizationTest() throws Exception {
+        context.turnOffAuthorisationSystem();
+
+        parentCommunity = CommunityBuilder.createCommunity(context)
+                                          .withName("Parent Community")
+                                          .build();
+
+        // the user is neither a submitter nor an administrator
+        CollectionBuilder.createCollection(context, parentCommunity)
+                         .withEntityType("JournalIssue")
+                         .withName("Collection 1")
+                         .build();
+
+        context.restoreAuthSystemState();
+
+        String token = getAuthToken(eperson.getEmail(), password);
+        getClient(token).perform(get("/api/core/entitytypes/search/findAllByAuthorizedCollection"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$._embedded").doesNotExist())
+                        .andExpect(jsonPath("$.page.totalElements", is(0)));
+    }
+
+    @Test
     public void findAllByAuthorizedCollectionPaginationTest() throws Exception {
         context.turnOffAuthorisationSystem();
 
