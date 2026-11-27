@@ -18,6 +18,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.time.LocalDate;
 
+import org.dspace.access.status.AccessStatusServiceImpl;
 import org.dspace.app.rest.test.AbstractControllerIntegrationTest;
 import org.dspace.builder.CollectionBuilder;
 import org.dspace.builder.CommunityBuilder;
@@ -25,9 +26,14 @@ import org.dspace.builder.ItemBuilder;
 import org.dspace.content.Collection;
 import org.dspace.content.Community;
 import org.dspace.content.Item;
+import org.dspace.core.service.PluginService;
+import org.dspace.services.ConfigurationService;
 import org.hamcrest.Matchers;
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.util.ReflectionTestUtils;
 
 /**
  * Test class for {@link ItemAccessStatusLinkRepository}
@@ -40,6 +46,13 @@ public class ItemAccessStatusLinkRepositoryIT extends AbstractControllerIntegrat
     private Collection collection1;
     private Item item;
 
+    @Autowired
+    protected PluginService pluginService;
+    @Autowired
+    private ConfigurationService configurationService;
+    @Autowired
+    private AccessStatusServiceImpl accessStatusServiceImpl;
+
     @Before
     @Override
     public void setUp() throws Exception {
@@ -50,7 +63,24 @@ public class ItemAccessStatusLinkRepositoryIT extends AbstractControllerIntegrat
         collection1 = CollectionBuilder.createCollection(context, parentCommunity)
                 .withName("Collection 1")
                 .build();
+
+        pluginService.clearNamedPluginClasses();
+        ReflectionTestUtils.setField(accessStatusServiceImpl, "helper", null);
+        configurationService.setProperty("plugin.single.org.dspace.access.status.AccessStatusHelper",
+                                         "org.dspace.access.status.MetadataAccessStatusHelper");
+        configurationService.setProperty("access.status.access-status-metadata", "datacite.rights");
+        configurationService.setProperty("access.status.availability-date-metadata", "datacite.available");
+        accessStatusServiceImpl.init();
         context.restoreAuthSystemState();
+    }
+
+    @After
+    public void resetAccessStatusHelper() throws Exception {
+        configurationService.setProperty("plugin.single.org.dspace.access.status.AccessStatusHelper",
+                                         "org.dspace.access.status.DefaultAccessStatusHelper");
+        pluginService.clearNamedPluginClasses();
+        ReflectionTestUtils.setField(accessStatusServiceImpl, "helper", null);
+        accessStatusServiceImpl.init();
     }
 
     @Test
