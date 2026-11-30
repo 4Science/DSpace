@@ -64,12 +64,15 @@ import org.dspace.content.factory.ContentServiceFactory;
 import org.dspace.contentreport.QueryOperator;
 import org.dspace.contentreport.QueryPredicate;
 import org.dspace.core.Constants;
+import org.dspace.eperson.EPerson;
 import org.dspace.eperson.Group;
 import org.dspace.eperson.factory.EPersonServiceFactory;
 import org.dspace.eperson.service.GroupService;
 import org.dspace.orcid.client.OrcidClient;
 import org.dspace.orcid.factory.OrcidServiceFactory;
 import org.dspace.orcid.factory.OrcidServiceFactoryImpl;
+import org.dspace.services.ConfigurationService;
+import org.dspace.services.factory.DSpaceServicesFactory;
 import org.dspace.versioning.Version;
 import org.dspace.versioning.factory.VersionServiceFactory;
 import org.dspace.versioning.service.VersioningService;
@@ -1044,6 +1047,29 @@ public class ItemServiceIT extends AbstractIntegrationTestWithDatabase {
         assertFalse("Original version should not be valid", this.itemService.isLatestVersion(context, item));
 
         context.turnOffAuthorisationSystem();
+    }
+
+    /**
+     * Check that a user who is both ADMIN and SUBMITTER of an item can create a new version
+     * even when versioning.submitterCanCreateNewVersion = false.
+     */
+    @Test
+    public void testCanCreateNewVersionAdminWhoIsAlsoSubmitter() throws Exception {
+        ConfigurationService configurationService = DSpaceServicesFactory.getInstance().getConfigurationService();
+        configurationService.setProperty("versioning.submitterCanCreateNewVersion", false);
+
+        context.turnOffAuthorisationSystem();
+        EPerson user = admin;  // user set as both admin and submitter
+        item.setSubmitter(user);
+
+        context.restoreAuthSystemState();
+        context.setCurrentUser(user);
+
+        boolean canCreate = itemService.canCreateNewVersion(context, item);
+        assertTrue("A user who is both ADMIN and SUBMITTER should be able to create a new version "
+                        + "regardless of the versioning.submitterCanCreateNewVersion property value",
+                canCreate
+        );
     }
 
 }
