@@ -1891,7 +1891,7 @@
         <!-- When true a "did you mean" example will be displayed, value can be true or false -->
         <property name="spellCheckEnabled" value="true"/>
     </bean>
-	
+
     <bean id="projectRelationships" class="org.dspace.discovery.configuration.DiscoveryConfiguration" scope="prototype">
         <property name="id" value="project"/>
         <property name="indexAlways" value="true"/>
@@ -3053,6 +3053,7 @@
         <property name="metadataFields">
             <list>
                 <value>dc.subject.*</value>
+                <value>datacite.subject.fos</value>
             </list>
         </property>
         <property name="facetLimit" value="5"/>
@@ -3913,11 +3914,13 @@
     <bean id="sortTitleAsc" class="org.dspace.discovery.configuration.DiscoverySortFieldConfiguration">
         <property name="metadataField" value="dc.title"/>
         <property name="defaultSortOrder" value="asc"/>
+        <property name="multilanguage" value="true"/>
     </bean>
 
     <bean id="sortTitleDesc" class="org.dspace.discovery.configuration.DiscoverySortFieldConfiguration">
         <property name="metadataField" value="dc.title"/>
         <property name="defaultSortOrder" value="desc"/>
+        <property name="multilanguage" value="true"/>
     </bean>
 
     <bean id="sortDateIssuedAsc" class="org.dspace.discovery.configuration.DiscoverySortFieldConfiguration">
