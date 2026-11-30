@@ -58,6 +58,7 @@ import org.dspace.app.rest.model.patch.ReplaceOperation;
 import org.dspace.app.rest.projection.Projection;
 import org.dspace.app.rest.test.AbstractControllerIntegrationTest;
 import org.dspace.app.rest.test.MetadataPatchSuite;
+import org.dspace.authorize.ResourcePolicy;
 import org.dspace.authorize.service.AuthorizeService;
 import org.dspace.authorize.service.ResourcePolicyService;
 import org.dspace.builder.CollectionBuilder;
@@ -74,10 +75,9 @@ import org.dspace.content.Item;
 import org.dspace.content.MetadataSchemaEnum;
 import org.dspace.content.service.CollectionService;
 import org.dspace.content.service.EntityTypeService;
-import org.dspace.content.service.MetadataFieldService;
-import org.dspace.content.service.MetadataSchemaService;
-import org.dspace.content.service.MetadataValueService;
 import org.dspace.core.Constants;
+import org.dspace.discovery.IndexingService;
+import org.dspace.discovery.indexobject.IndexableCollection;
 import org.dspace.eperson.EPerson;
 import org.dspace.eperson.Group;
 import org.dspace.eperson.service.GroupService;
@@ -92,25 +92,41 @@ import org.springframework.http.MediaType;
 public class CollectionRestRepositoryIT extends AbstractControllerIntegrationTest {
 
     @Autowired
+    GroupService groupService;
+    @Autowired
+    private ConfigurationService configurationService;
+    @Autowired
+    CollectionService collectionService;
+    @Autowired
+    private ObjectMapper mapper;
+    @Autowired
     CollectionConverter collectionConverter;
-
     @Autowired
     AuthorizeService authorizeService;
-
     @Autowired
     ResourcePolicyService resoucePolicyService;
-
     @Autowired
-    MetadataValueService metadataValueService;
-    @Autowired
-    MetadataSchemaService metadataSchemaService;
-    @Autowired
-    MetadataFieldService metadataFieldService;
+    private IndexingService indexingService;
     @Autowired
     EntityTypeService entityTypeService;
+
+    private Community topLevelCommunityA;
+    private Community subCommunityA;
+    private Community communityB;
+    private Community communityC;
+    private Collection collectionA;
+    private Collection collectionB;
+    private Collection collectionC;
+
+    private EPerson topLevelCommunityAAdmin;
+    private EPerson subCommunityAAdmin;
+    private EPerson collectionAAdmin;
+    private EPerson submitter;
+
     private EntityType publicationType;
     private EntityType journalType;
     private EntityType orgUnitType;
+
     @Before
     @Override
     public void setUp() throws Exception {
@@ -131,28 +147,6 @@ public class CollectionRestRepositoryIT extends AbstractControllerIntegrationTes
         }
         context.restoreAuthSystemState();
     }
-    @Autowired
-    GroupService groupService;
-
-    @Autowired
-    private ConfigurationService configurationService;
-
-    @Autowired
-    CollectionService collectionService;
-
-    private Community topLevelCommunityA;
-    private Community subCommunityA;
-    private Community communityB;
-    private Community communityC;
-    private Collection collectionA;
-    private Collection collectionB;
-    private Collection collectionC;
-
-    private EPerson topLevelCommunityAAdmin;
-    private EPerson subCommunityAAdmin;
-    private EPerson collectionAAdmin;
-    private EPerson submitter;
-
 
     @Test
     public void findAllTest() throws Exception {
@@ -4064,13 +4058,6 @@ public class CollectionRestRepositoryIT extends AbstractControllerIntegrationTes
                    .andExpect(status().isUnauthorized());
     }
 
-    /**
-     * CRIS semantics: edit rights on a Collection coincide with ADMIN rights (direct or inherited),
-     * resolved at index-time on the Solr {@code admin} field. A <em>direct WRITE</em> policy that is
-     * NOT admin does not grant container-edit in CRIS (no {@code edit}/{@code write} field is indexed
-     * for collections, see {@code SolrServiceResourceRestrictionPlugin}). This test documents that
-     * divergence from DSpace (where a direct WRITE policy would grant edit).
-     */
     @Test
     public void findEditAuthorizedResourcePolicyTest() throws Exception {
         context.turnOffAuthorisationSystem();
@@ -4082,67 +4069,49 @@ public class CollectionRestRepositoryIT extends AbstractControllerIntegrationTes
         EPerson hasDirectAdminRights = EPersonBuilder.createEPerson(context)
             .withEmail("has@adminrights.com").withPassword(password)
             .build();
-
         Collection byResourcePolicy = CollectionBuilder.createCollection(context, comm1)
-            .withName("direct rights for eperson")
+            .withName("direct edit rights for eperson")
             .build();
-        Collection uneditable = CollectionBuilder.createCollection(context, comm1)
+        CollectionBuilder.createCollection(context, comm1)
             .withName("uneditable collection")
             .build();
-
-        // direct WRITE (non-admin) policy -> NOT indexed on the 'admin' field
         ResourcePolicyBuilder.createResourcePolicy(context, hasDirectEditRights, null)
             .withDspaceObject(byResourcePolicy).withAction(WRITE)
             .build();
-        // direct ADMIN policy -> indexed on the 'admin' field
         ResourcePolicyBuilder.createResourcePolicy(context, hasDirectAdminRights, null)
             .withDspaceObject(byResourcePolicy).withAction(Constants.ADMIN)
             .build();
         context.restoreAuthSystemState();
 
-        String adminSiteToken = getAuthToken(admin.getEmail(), password);
         String tokenHasDirectEditRightsToken = getAuthToken(hasDirectEditRights.getEmail(), password);
         String tokenHasDirectAdminRightsToken = getAuthToken(hasDirectAdminRights.getEmail(), password);
 
-        // a direct WRITE (non-admin) policy does NOT grant edit at collection level
         getClient(tokenHasDirectEditRightsToken).perform(get("/api/core/collections/search/findEditAuthorized"))
-                                                .andExpect(status().isOk())
-                                                .andExpect(jsonPath("$._embedded.collections").doesNotExist())
-                                                .andExpect(jsonPath("$.page.totalElements", is(0)));
-
-        // a direct ADMIN policy DOES grant edit
+            .andExpect(status().isOk())
+            .andExpect(content().contentType(contentType))
+            .andExpect(jsonPath("$._embedded.collections",
+                Matchers.contains(CollectionMatcher.matchCollection(byResourcePolicy))))
+            .andExpect(jsonPath("$.page.totalElements", is(1)));
         getClient(tokenHasDirectAdminRightsToken).perform(get("/api/core/collections/search/findEditAuthorized"))
-                                                 .andExpect(status().isOk())
-                                             .andExpect(content().contentType(contentType))
-                                             .andExpect(jsonPath("$._embedded.collections",
-                                              Matchers.contains(CollectionMatcher.matchCollection(byResourcePolicy))))
-                                             .andExpect(jsonPath("$.page.totalElements", is(1)));
-
-        // a site ADMIN can edit all of them
-        getClient(adminSiteToken).perform(get("/api/core/collections/search/findEditAuthorized"))
-                                 .andExpect(status().isOk())
-                                 .andExpect(content().contentType(contentType))
-                                 .andExpect(jsonPath("$._embedded.collections",
-                                  Matchers.containsInAnyOrder(
-                                           CollectionMatcher.matchCollection(byResourcePolicy),
-                                           CollectionMatcher.matchCollection(uneditable)
-                                           )))
-                                 .andExpect(jsonPath("$.page.totalElements", is(2)));
+            .andExpect(status().isOk())
+            .andExpect(content().contentType(contentType))
+            .andExpect(jsonPath("$._embedded.collections",
+                Matchers.contains(CollectionMatcher.matchCollection(byResourcePolicy))))
+            .andExpect(jsonPath("$.page.totalElements", is(1)));
     }
 
     @Test
     public void findEditAuthorizedAdminPropagationTest() throws Exception {
         context.turnOffAuthorisationSystem();
-
         /*
         DSO structure:
-        root (rootAdmin)
-        ├── subcomm1 (subcomm1Admin)
-            ├── subcomm1collA (collection) (subcomm1collA_Admin)
-            └── subcomm1subcom3 (community)
-                ├── subcomm2subcomm3collB (collection) (subcomm1collB_Admin)
-        └── subcomm2 (subcomm2Admin)
-            └── subcomm2coll (subcomm2collAdmin)
+        root
+        ├── subcomm1
+            ├── subcomm1collA (collection)
+            └── subcomm2subcomm3 (community)
+                ├── subcomm2subcomm3collB (collection)
+        └── subcomm2
+            └── subcomm2coll
          */
         EPerson rootAdmin = EPersonBuilder.createEPerson(context)
             .withEmail("root@admin.com").withPassword(password).build();
@@ -4172,7 +4141,6 @@ public class CollectionRestRepositoryIT extends AbstractControllerIntegrationTes
             .withAdminGroup(subcomm2Admin)
             .withName("subcomm2")
             .build();
-
         Collection subcomm1collA = CollectionBuilder.createCollection(context, subcomm1)
             .withAdminGroup(subcomm1collA_Admin)
             .withName("subcomm1collA")
@@ -4234,149 +4202,6 @@ public class CollectionRestRepositoryIT extends AbstractControllerIntegrationTes
             .andExpect(jsonPath("$.page.totalElements", is(1)));
     }
 
-    @Test
-    public void addParentComAdminGroupToCheckEditPropagationTest() throws Exception {
-        context.turnOffAuthorisationSystem();
-        parentCommunity = CommunityBuilder.createCommunity(context)
-            .withName("Parent Community")
-            .build();
-
-        Collection col1 = CollectionBuilder.createCollection(context, parentCommunity)
-                                           .withName("MyTest")
-                                           .build();
-
-        Collection col2 = CollectionBuilder.createCollection(context, parentCommunity)
-                                           .withName("Publications")
-                                           .build();
-
-        context.restoreAuthSystemState();
-
-        String epersonToken = getAuthToken(eperson.getEmail(), password);
-        getClient(epersonToken).perform(get("/api/core/collections/search/findEditAuthorized")
-                .param("query", "MyTest"))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$._embedded").doesNotExist())
-            .andExpect(jsonPath("$.page.totalElements", is(0)));
-
-        AtomicReference<UUID> idRef = new AtomicReference<>();
-        ObjectMapper mapper = new ObjectMapper();
-        GroupRest groupRest = new GroupRest();
-
-        String token = getAuthToken(admin.getEmail(), password);
-        getClient(token).perform(post("/api/core/communities/" + parentCommunity.getID() + "/adminGroup")
-                        .content(mapper.writeValueAsBytes(groupRest))
-                        .contentType(contentType))
-            .andExpect(status().isCreated())
-            .andDo(result -> idRef.set(
-                UUID.fromString(read(result.getResponse().getContentAsString(), "$.id")))
-            );
-
-        String adminToken = getAuthToken(admin.getEmail(), password);
-        getClient(adminToken).perform(post("/api/eperson/groups/" + idRef.get() + "/epersons")
-                             .contentType(parseMediaType(TEXT_URI_LIST_VALUE))
-                             .content(REST_SERVER_URL + "eperson/groups/" + eperson.getID()));
-
-        getClient(epersonToken).perform(get("/api/core/collections/search/findEditAuthorized")
-                               .param("query", "MyTest"))
-                               .andExpect(status().isOk())
-                               .andExpect(jsonPath("$._embedded.collections", Matchers.contains(
-                                   CollectionMatcher.matchProperties(col1.getName(), col1.getID(), col1.getHandle())
-                                )))
-                               .andExpect(jsonPath("$.page.totalElements", is(1)));
-
-        getClient(epersonToken).perform(get("/api/core/collections/search/findEditAuthorized")
-                               .param("query", "Publications"))
-                               .andExpect(status().isOk())
-                               .andExpect(jsonPath("$._embedded.collections", Matchers.contains(
-                                   CollectionMatcher.matchProperties(col2.getName(), col2.getID(), col2.getHandle())
-                                )))
-                               .andExpect(jsonPath("$.page.totalElements", is(1)));
-    }
-
-    /**
-     * CRIS adaptation: permission inheritance is resolved at index-time on the {@code admin} field,
-     * so a child collection only stops matching once it is re-indexed. Deleting a raw resource policy
-     * via {@code /api/authz/resourcepolicies/{id}} does NOT cascade a re-index to child collections in
-     * the CRIS model (unlike upstream DSpace, which resolves inheritance at query-time). We therefore
-     * exercise the removal through the community {@code adminGroup} endpoint, which triggers a subtree
-     * re-index (the same mechanism validated by {@code addParentComAdminGroupToCheck*PropagationTest}
-     * and {@code removeColAdminGroupToCheckReindexingTest}).
-     */
-    @Test
-    public void removeParentComAdminPolicyToCheckEditPropagationTest() throws Exception {
-        context.turnOffAuthorisationSystem();
-        parentCommunity = CommunityBuilder.createCommunity(context)
-                                          .withName("Parent Community")
-                                          .withAdminGroup(eperson)
-                                          .build();
-
-        Collection col1 = CollectionBuilder.createCollection(context, parentCommunity)
-                                           .withName("MyTest")
-                                           .build();
-        context.restoreAuthSystemState();
-
-        String epersonToken = getAuthToken(eperson.getEmail(), password);
-        getClient(epersonToken).perform(get("/api/core/collections/search/findEditAuthorized")
-                               .param("query", "MyTest"))
-                               .andExpect(status().isOk())
-            .andExpect(jsonPath("$._embedded.collections", Matchers.contains(
-                    CollectionMatcher.matchProperties(col1.getName(), col1.getID(), col1.getHandle())
-             )))
-            .andExpect(jsonPath("$.page.totalElements", is(1)));
-
-        String token = getAuthToken(admin.getEmail(), password);
-        getClient(token).perform(delete("/api/core/communities/" + parentCommunity.getID() + "/adminGroup"))
-                        .andExpect(status().isNoContent());
-
-        getClient(epersonToken).perform(get("/api/core/collections/search/findEditAuthorized")
-                               .param("query", "MyTest"))
-                               .andExpect(status().isOk())
-                               .andExpect(jsonPath("$._embedded").doesNotExist())
-                               .andExpect(jsonPath("$.page.totalElements", is(0)));
-    }
-
-    @Test
-    public void findEditAuthorizedCollectionsWithQueryTest() throws Exception {
-        context.turnOffAuthorisationSystem();
-        parentCommunity = CommunityBuilder.createCommunity(context)
-            .withName("Parent Community")
-            .build();
-        Collection col1 = CollectionBuilder.createCollection(context, parentCommunity)
-            .withName("collectionEditable is a very original name")
-            .withAdminGroup(eperson)
-            .build();
-        Collection col2 = CollectionBuilder.createCollection(context, parentCommunity)
-            .withName("the other collection is not editable by eperson")
-            .build();
-        context.restoreAuthSystemState();
-
-        String token = getAuthToken(eperson.getEmail(), password);
-
-        // eperson (admin of col1) gets only col1
-        getClient(token).perform(get("/api/core/collections/search/findEditAuthorized"))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$._embedded.collections", Matchers.contains(
-                CollectionMatcher.matchProperties(col1.getName(), col1.getID(), col1.getHandle())
-            )))
-            .andExpect(jsonPath("$.page.totalElements", is(1)));
-
-        // query by name matches the editable collection
-        getClient(token).perform(get("/api/core/collections/search/findEditAuthorized")
-                .param("query", col1.getName()))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$._embedded.collections", Matchers.contains(
-                CollectionMatcher.matchProperties(col1.getName(), col1.getID(), col1.getHandle())
-            )))
-            .andExpect(jsonPath("$.page.totalElements", is(1)));
-
-        // query for a collection the eperson can't edit returns nothing
-        getClient(token).perform(get("/api/core/collections/search/findEditAuthorized")
-                .param("query", col2.getName()))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$._embedded.collections").doesNotExist())
-            .andExpect(jsonPath("$.page.totalElements", is(0)));
-    }
-
     /**
      * An ePerson that belongs to a <em>sub-group</em> of the collection
      * admin group must therefore be returned by findEditAuthorized.
@@ -4410,13 +4235,8 @@ public class CollectionRestRepositoryIT extends AbstractControllerIntegrationTes
                         .andExpect(jsonPath("$.page.totalElements", is(1)));
     }
 
-    /**
-     * CRIS divergence: a direct WRITE policy does NOT grant Collection edit,
-     * regardless of whether it targets an ePerson or a group the user
-     * belongs to (only the {@code admin} field is queried).
-     */
     @Test
-    public void findEditAuthorizedWriteToGroupNotAuthorizedTest() throws Exception {
+    public void findEditAuthorizedWriteToGroupAuthorizedTest() throws Exception {
         context.turnOffAuthorisationSystem();
         parentCommunity = CommunityBuilder.createCommunity(context)
                                           .withName("Parent Community")
@@ -4438,12 +4258,14 @@ public class CollectionRestRepositoryIT extends AbstractControllerIntegrationTes
         getClient(token).perform(get("/api/core/collections/search/findEditAuthorized")
                         .param("query", "MyTest"))
                         .andExpect(status().isOk())
-                        .andExpect(jsonPath("$._embedded.collections").doesNotExist())
-                        .andExpect(jsonPath("$.page.totalElements", is(0)));
+                        .andExpect(jsonPath("$._embedded.collections", Matchers.contains(
+                            CollectionMatcher.matchProperties(col1.getName(), col1.getID(), col1.getHandle())
+                         )))
+                        .andExpect(jsonPath("$.page.totalElements", is(1)));
     }
 
     /**
-     * CRIS boundary: a submitter (ADD rights, indexed in the {@code submit} field on collections) is
+     * A submitter (ADD rights, indexed in the {@code submit} field on collections) is
      * NOT returned by findEditAuthorized, which only considers the {@code admin} field (submit != edit).
      */
     @Test
@@ -4477,7 +4299,7 @@ public class CollectionRestRepositoryIT extends AbstractControllerIntegrationTes
     }
 
     /**
-     * CRIS boundary: a plain READ policy does NOT grant edit; findEditAuthorized only matches the
+     * A plain READ policy does NOT grant edit; findEditAuthorized only matches the
      * {@code admin} field (read != edit).
      */
     @Test
@@ -4501,6 +4323,513 @@ public class CollectionRestRepositoryIT extends AbstractControllerIntegrationTes
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$._embedded.collections").doesNotExist())
                         .andExpect(jsonPath("$.page.totalElements", is(0)));
+    }
+
+    @Test
+    public void addParentComAdminGroupToCheckAdminPropagationTest() throws Exception {
+        addParentComAdminGroupToCheckGenericPropagationTest("findAdminAuthorized");
+    }
+
+    @Test
+    public void addParentComAdminGroupToCheckEditPropagationTest() throws Exception {
+        addParentComAdminGroupToCheckGenericPropagationTest("findEditAuthorized");
+    }
+
+    public void addParentComAdminGroupToCheckGenericPropagationTest(String method) throws Exception {
+        context.turnOffAuthorisationSystem();
+        parentCommunity = CommunityBuilder.createCommunity(context)
+            .withName("Parent Community")
+            .build();
+
+        Collection col1 = CollectionBuilder.createCollection(context, parentCommunity)
+            .withName("MyTest")
+            .build();
+        context.restoreAuthSystemState();
+
+        String epersonToken = getAuthToken(eperson.getEmail(), password);
+        getClient(epersonToken).perform(get("/api/core/collections/search/" + method)
+                               .param("query", "MyTest"))
+                               .andExpect(status().isOk())
+                               .andExpect(jsonPath("$._embedded").doesNotExist())
+                               .andExpect(jsonPath("$.page.totalElements", is(0)));
+
+        AtomicReference<UUID> idRef = new AtomicReference<>();
+        ObjectMapper mapper = new ObjectMapper();
+        GroupRest groupRest = new GroupRest();
+        String token = getAuthToken(admin.getEmail(), password);
+        getClient(token).perform(post("/api/core/communities/" + parentCommunity.getID() + "/adminGroup")
+                        .content(mapper.writeValueAsBytes(groupRest))
+                        .contentType(contentType))
+                        .andExpect(status().isCreated())
+                        .andDo(result -> idRef.set(UUID.fromString(read(result.getResponse().getContentAsString(),
+                                                    "$.id"))));
+
+        String adminToken = getAuthToken(admin.getEmail(), password);
+        getClient(adminToken).perform(post("/api/eperson/groups/" + idRef.get() + "/epersons")
+                             .contentType(parseMediaType(TEXT_URI_LIST_VALUE))
+                             .content(REST_SERVER_URL + "eperson/groups/" + eperson.getID()));
+
+        getClient(epersonToken).perform(get("/api/core/collections/search/" + method)
+                               .param("query", "MyTest"))
+                               .andExpect(status().isOk())
+                               .andExpect(jsonPath("$._embedded.collections", Matchers.contains(
+                                       CollectionMatcher.matchProperties(col1.getName(), col1.getID(), col1.getHandle())
+                                )))
+                               .andExpect(jsonPath("$.page.totalElements", is(1)));
+    }
+
+    @Test
+    public void removeParentComAdminPolicyToCheckAdminPropagationTest() throws Exception {
+        removeParentComAdminPolicyToCheckGenericPropagationTest("findAdminAuthorized");
+    }
+
+    @Test
+    public void removeParentComAdminPolicyToCheckEditPropagationTest() throws Exception {
+        removeParentComAdminPolicyToCheckGenericPropagationTest("findEditAuthorized");
+    }
+
+    public void removeParentComAdminPolicyToCheckGenericPropagationTest(String method) throws Exception {
+        context.turnOffAuthorisationSystem();
+        parentCommunity = CommunityBuilder.createCommunity(context)
+            .withName("Parent Community")
+            .build();
+
+        ResourcePolicy policy = ResourcePolicyBuilder.createResourcePolicy(context, eperson, null)
+            .withDspaceObject(parentCommunity).withAction(Constants.ADMIN)
+            .build();
+
+        Collection col1 = CollectionBuilder.createCollection(context, parentCommunity)
+            .withName("MyTest")
+            .build();
+        context.restoreAuthSystemState();
+
+        String epersonToken = getAuthToken(eperson.getEmail(), password);
+        getClient(epersonToken).perform(get("/api/core/collections/search/" + method)
+                               .param("query", "MyTest"))
+                               .andExpect(status().isOk())
+                               .andExpect(jsonPath("$._embedded.collections", Matchers.contains(
+                                   CollectionMatcher.matchProperties(col1.getName(), col1.getID(), col1.getHandle())
+                                )))
+                               .andExpect(jsonPath("$.page.totalElements", is(1)));
+
+        String token = getAuthToken(admin.getEmail(), password);
+        getClient(token).perform(delete("/api/authz/resourcepolicies/" + policy.getID()))
+                        .andExpect(status().is(204));
+
+        getClient(epersonToken).perform(get("/api/core/collections/search/" + method)
+                               .param("query", "MyTest"))
+                               .andExpect(status().isOk())
+                               .andExpect(jsonPath("$._embedded").doesNotExist())
+                               .andExpect(jsonPath("$.page.totalElements", is(0)));
+    }
+
+    @Test
+    public void findEditAuthorizedCollectionsWithQueryTest() throws Exception {
+        findGenericAuthorizedCollectionsWithQueryTest("findEditAuthorized");
+    }
+
+    @Test
+    public void findReadAuthorizedCollectionsWithQueryTest() throws Exception {
+        findGenericAuthorizedCollectionsWithQueryTest("findAdminAuthorized");
+    }
+
+    public void findGenericAuthorizedCollectionsWithQueryTest(String method) throws Exception {
+        context.turnOffAuthorisationSystem();
+        EPerson eperson2 = EPersonBuilder.createEPerson(context)
+            .withEmail("eperson2@mail.com")
+            .withPassword(password)
+            .build();
+
+        parentCommunity = CommunityBuilder.createCommunity(context)
+            .withName("Parent Community")
+            .build();
+        Community child1 = CommunityBuilder.createSubCommunity(context, parentCommunity)
+            .withName("Sub Community")
+            .build();
+        Community child2 = CommunityBuilder.createSubCommunity(context, parentCommunity)
+            .withName("Sub Community Two")
+            .build();
+        Collection col1 = CollectionBuilder.createCollection(context, parentCommunity)
+            .withName("Sample collection")
+            .withAdminGroup(eperson)
+            .build();
+        Collection col2 = CollectionBuilder.createCollection(context, child1)
+            .withName("Test collection")
+            .build();
+        Collection col3 = CollectionBuilder.createCollection(context, child2)
+            .withName("Collection of sample items")
+            .withAdminGroup(eperson)
+            .build();
+        Collection col4 = CollectionBuilder.createCollection(context, child2)
+            .withName("Testing autocomplete in collection")
+            .withAdminGroup(eperson2)
+            .build();
+        Collection col5 = CollectionBuilder.createCollection(context, child2)
+            .withName("Title: subtitle (special characters)")
+            .build();
+        context.restoreAuthSystemState();
+
+        String tokenEPerson = getAuthToken(eperson.getEmail(), password);
+        getClient(tokenEPerson).perform(get("/api/core/collections/search/" + method)
+                               .param("query", "collection"))
+                               .andExpect(status().isOk())
+                               .andExpect(jsonPath("$._embedded.collections", Matchers.containsInAnyOrder(
+                                    CollectionMatcher.matchProperties(col1.getName(), col1.getID(), col1.getHandle()),
+                                    CollectionMatcher.matchProperties(col3.getName(), col3.getID(), col3.getHandle())
+                                )))
+                               .andExpect(jsonPath("$.page.totalElements", is(2)));
+
+        // Test insensitive matches
+        getClient(tokenEPerson).perform(get("/api/core/collections/search/" + method)
+                               .param("query", "COLLECTION"))
+                               .andExpect(status().isOk())
+                               .andExpect(jsonPath("$._embedded.collections", Matchers.containsInAnyOrder(
+                                   CollectionMatcher.matchProperties(col1.getName(), col1.getID(), col1.getHandle()),
+                                   CollectionMatcher.matchProperties(col3.getName(), col3.getID(), col3.getHandle())
+                                )))
+                               .andExpect(jsonPath("$.page.totalElements", is(2)));
+
+        // Test collection unathorized for eperson is not returned
+        getClient(tokenEPerson).perform(get("/api/core/collections/search/" + method)
+                               .param("query", "test"))
+                               .andExpect(status().isOk())
+                               .andExpect(jsonPath("$.page.totalElements", is(0)));
+
+        // Test eperson with no authorized collections
+        getClient(tokenEPerson).perform(get("/api/core/collections/search/" + method)
+                               .param("query", "auto"))
+                               .andExpect(status().isOk())
+                               .andExpect(jsonPath("$.page.totalElements", is(0)));
+
+        String tokenEPerson2 = getAuthToken(eperson2.getEmail(), password);
+        // Test eperson2 gets only their authorized collection
+        getClient(tokenEPerson2).perform(get("/api/core/collections/search/" + method)
+                                .param("query", "auto"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$._embedded.collections", Matchers.contains(
+                                    CollectionMatcher.matchProperties(col4.getName(), col4.getID(), col4.getHandle())
+                                 )))
+                                .andExpect(jsonPath("$.page.totalElements", is(1)));
+
+        // Test query with multiple words
+        getClient(tokenEPerson2).perform(get("/api/core/collections/search/" + method)
+                                .param("query", "testing auto"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$._embedded.collections", Matchers.containsInAnyOrder(
+                                    CollectionMatcher.matchProperties(col4.getName(), col4.getID(), col4.getHandle())
+                                 )))
+                                .andExpect(jsonPath("$.page.totalElements", is(1)));
+
+        // Test admin gets all authorized collections
+        String tokenAdmin = getAuthToken(admin.getEmail(), password);
+        getClient(tokenAdmin).perform(get("/api/core/collections/search/" + method)
+                             .param("query", "sample"))
+                             .andExpect(status().isOk())
+                             .andExpect(jsonPath("$._embedded.collections", Matchers.containsInAnyOrder(
+                                 CollectionMatcher.matchProperties(col1.getName(), col1.getID(), col1.getHandle()),
+                                 CollectionMatcher.matchProperties(col3.getName(), col3.getID(), col3.getHandle())
+                              )))
+                             .andExpect(jsonPath("$.page.totalElements", is(2)));
+
+        // Test query with unsorted query words
+        getClient(tokenAdmin).perform(get("/api/core/collections/search/" + method)
+                             .param("query", "items sample"))
+                             .andExpect(status().isOk())
+                             .andExpect(jsonPath("$._embedded.collections", Matchers.contains(
+                                CollectionMatcher.matchProperties(col3.getName(), col3.getID(), col3.getHandle())
+                            )))
+                            .andExpect(jsonPath("$.page.totalElements", is(1)));
+
+        // Test collection not authorized for eperson is returned for admin
+        getClient(tokenAdmin).perform(get("/api/core/collections/search/" + method)
+                             .param("query", "test"))
+                             .andExpect(status().isOk())
+                             .andExpect(jsonPath("$._embedded.collections", Matchers.containsInAnyOrder(
+                                 CollectionMatcher.matchProperties(col2.getName(), col2.getID(), col2.getHandle()),
+                                 CollectionMatcher.matchProperties(col4.getName(), col4.getID(), col4.getHandle())
+                              )))
+                             .andExpect(jsonPath("$.page.totalElements", is(2)));
+
+        // Test query with special characters
+        getClient(tokenAdmin).perform(get("/api/core/collections/search/" + method)
+                             .param("query", "title: subtitle (special"))
+                             .andExpect(status().isOk())
+                             .andExpect(jsonPath("$._embedded.collections", Matchers.contains(
+                                 CollectionMatcher.matchProperties(col5.getName(), col5.getID(), col5.getHandle())
+                              )))
+                             .andExpect(jsonPath("$.page.totalElements", is(1)));
+    }
+
+    @Test
+    public void findEditAuthorizedWithoutReadNotAuthorizedTest() throws Exception {
+        findGenericAuthorizedActionWithoutReadNotAuthorizedTest("findEditAuthorized", Constants.WRITE);
+    }
+
+    @Test
+    public void findSubmitAuthorizedWithoutReadNotAuthorizedTest() throws Exception {
+        findGenericAuthorizedActionWithoutReadNotAuthorizedTest("findSubmitAuthorized", Constants.ADD);
+    }
+
+    /**
+     * (read AND action) OR admin: a direct WRITE/ADD policy without READ must NOT grant authorization.
+     * The read-less collection (default anonymous READ removed) is excluded, while a readable
+     * collection where the user has the same action is returned.
+     */
+    private void findGenericAuthorizedActionWithoutReadNotAuthorizedTest(String method, int action) throws Exception {
+        context.turnOffAuthorisationSystem();
+        Community parentCom = CommunityBuilder.createCommunity(context)
+                                              .withName("ReadConjunctionCheck community")
+                                              .build();
+
+        // collection where the user has the action but NO read (default anonymous READ removed)
+        Collection noReadCol = CollectionBuilder.createCollection(context, parentCom)
+                                                .withName("ReadConjunctionCheck no read")
+                                                .build();
+        resoucePolicyService.removePolicies(context, noReadCol, Constants.READ);
+        ResourcePolicyBuilder.createResourcePolicy(context, eperson, null)
+                             .withDspaceObject(noReadCol)
+                             .withAction(action)
+                             .build();
+
+        // collection where the user has both read (default anonymous) and the action
+        Collection readableCol = CollectionBuilder.createCollection(context, parentCom)
+                                                  .withName("ReadConjunctionCheck readable")
+                                                  .build();
+        ResourcePolicyBuilder.createResourcePolicy(context, eperson, null)
+                             .withDspaceObject(readableCol)
+                             .withAction(action)
+                             .build();
+        context.restoreAuthSystemState();
+
+        String token = getAuthToken(eperson.getEmail(), password);
+        getClient(token).perform(get("/api/core/collections/search/" + method)
+                        .param("query", "ReadConjunctionCheck"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$._embedded.collections", Matchers.contains(
+                            CollectionMatcher.matchProperties(
+                                readableCol.getName(), readableCol.getID(), readableCol.getHandle())
+                         )))
+                        .andExpect(jsonPath("$.page.totalElements", is(1)));
+    }
+
+    @Test
+    public void findEditAuthorizedCommunityPolicyNotInheritedToCollectionTest() throws Exception {
+        findGenericAuthorizedActionCommunityPolicyNotInheritedTest("findEditAuthorized", Constants.WRITE);
+    }
+
+    @Test
+    public void findSubmitAuthorizedCommunityPolicyNotInheritedToCollectionTest() throws Exception {
+        findGenericAuthorizedActionCommunityPolicyNotInheritedTest("findSubmitAuthorized", Constants.ADD);
+    }
+
+    /**
+     * WRITE/ADD are local and NOT resolved down the container hierarchy (only ADMIN is, via location).
+     * A WRITE/ADD policy on a parent community does NOT grant the action on a child collection, while
+     * the same action granted directly on another collection does.
+     */
+    private void findGenericAuthorizedActionCommunityPolicyNotInheritedTest(String method,int action) throws Exception {
+        context.turnOffAuthorisationSystem();
+        Community com = CommunityBuilder.createCommunity(context)
+                                        .withName("InheritCheck community")
+                                        .build();
+        // child collection with no direct policy for the user
+        CollectionBuilder.createCollection(context, com)
+                         .withName("InheritCheck child collection")
+                         .build();
+        // control collection with a direct action policy for the user
+        Collection directCol = CollectionBuilder.createCollection(context, com)
+                                                .withName("InheritCheck direct collection")
+                                                .build();
+        // the action is granted on the parent community (must NOT reach the child collection)
+        ResourcePolicyBuilder.createResourcePolicy(context, eperson, null)
+                             .withDspaceObject(com)
+                             .withAction(action)
+                             .build();
+        ResourcePolicyBuilder.createResourcePolicy(context, eperson, null)
+                             .withDspaceObject(directCol)
+                             .withAction(action)
+                             .build();
+        context.restoreAuthSystemState();
+
+        String token = getAuthToken(eperson.getEmail(), password);
+        getClient(token).perform(get("/api/core/collections/search/" + method)
+                        .param("query", "InheritCheck"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$._embedded.collections", Matchers.contains(
+                            CollectionMatcher.matchProperties(directCol.getName(),
+                                                              directCol.getID(),
+                                                              directCol.getHandle())
+                         )))
+                        .andExpect(jsonPath("$.page.totalElements", is(1)));
+    }
+
+    /**
+     * An editor (direct WRITE, indexed in {@code edit}) is NOT returned by findSubmitAuthorized, which
+     * matches the {@code submit} field (edit != submit). Mirror of
+     * findEditAuthorizedSubmitterNotAuthorizedTest for the opposite direction.
+     */
+    @Test
+    public void findSubmitAuthorizedEditorNotAuthorizedTest() throws Exception {
+        context.turnOffAuthorisationSystem();
+        parentCommunity = CommunityBuilder.createCommunity(context)
+                                          .withName("Parent Community")
+                                          .build();
+        Collection col1 = CollectionBuilder.createCollection(context, parentCommunity)
+                                           .withName("MyTest")
+                                           .build();
+        ResourcePolicyBuilder.createResourcePolicy(context, eperson, null)
+                             .withDspaceObject(col1)
+                             .withAction(Constants.WRITE)
+                             .build();
+        context.restoreAuthSystemState();
+
+        String token = getAuthToken(eperson.getEmail(), password);
+        // editor is NOT authorized to submit
+        getClient(token).perform(get("/api/core/collections/search/findSubmitAuthorized")
+                        .param("query", "MyTest"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$._embedded.collections").doesNotExist())
+                        .andExpect(jsonPath("$.page.totalElements", is(0)));
+
+        // the same user IS authorized to edit
+        getClient(token).perform(get("/api/core/collections/search/findEditAuthorized")
+                        .param("query", "MyTest"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$._embedded.collections", Matchers.contains(
+                            CollectionMatcher.matchProperties(col1.getName(), col1.getID(), col1.getHandle())
+                        )))
+                        .andExpect(jsonPath("$.page.totalElements", is(1)));
+    }
+
+    /**
+     * ADMIN bypasses the read requirement (admin OR location, no read conjunction). An admin of the
+     * parent community sees a child collection even when the collection has no READ policy (private),
+     * resolved via the inherited location. The collection's READ is explicitly removed and re-indexed
+     * so the test would fail if a read condition were ever added to the admin branch.
+     */
+    @Test
+    public void findAdminAuthorizedAdminSeesPrivateCollectionTest() throws Exception {
+        context.turnOffAuthorisationSystem();
+        Community parentCom = CommunityBuilder.createCommunity(context)
+                                              .withName("PrivateCollectionCheck community")
+                                              .withAdminGroup(eperson)
+                                              .build();
+        Collection privateCol = CollectionBuilder.createCollection(context, parentCom)
+                                                 .withName("PrivateCollectionCheck collection")
+                                                 .build();
+        // make the collection private: remove its default (anonymous) READ and re-index it
+        resoucePolicyService.removePolicies(context, privateCol, Constants.READ);
+        indexingService.indexContent(context, new IndexableCollection(privateCol), true);
+        indexingService.commit();
+        context.restoreAuthSystemState();
+
+        String token = getAuthToken(eperson.getEmail(), password);
+        getClient(token).perform(get("/api/core/collections/search/findAdminAuthorized")
+                        .param("query", "PrivateCollectionCheck"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$._embedded.collections", Matchers.contains(
+                            CollectionMatcher.matchProperties(privateCol.getName(),
+                                                              privateCol.getID(),
+                                                              privateCol.getHandle())
+                         )))
+                        .andExpect(jsonPath("$.page.totalElements", is(1)));
+    }
+
+    @Test
+    public void findEditAuthorizedSubGroupOfWriteGroupTest() throws Exception {
+        findGenericAuthorizedActionSubGroupOfActionGroupTest("findEditAuthorized", Constants.WRITE);
+    }
+
+    @Test
+    public void findSubmitAuthorizedSubGroupOfAddGroupTest() throws Exception {
+        findGenericAuthorizedActionSubGroupOfActionGroupTest("findSubmitAuthorized", Constants.ADD);
+    }
+
+    /**
+     * WRITE/ADD granted to a group is also effective for members of a SUB-group of that group, via
+     * transitive group membership resolved at query time against the direct edit/submit fields.
+     */
+    private void findGenericAuthorizedActionSubGroupOfActionGroupTest(String method, int action)
+        throws Exception {
+        context.turnOffAuthorisationSystem();
+        parentCommunity = CommunityBuilder.createCommunity(context)
+                                          .withName("Parent Community")
+                                          .build();
+        Collection col1 = CollectionBuilder.createCollection(context, parentCommunity)
+                                           .withName("MyTest")
+                                           .build();
+        Group actionGroup = GroupBuilder.createGroup(context)
+                                        .withName("actionGroup")
+                                        .build();
+        // eperson is NOT a direct member of the policy group, only of a sub-group of it
+        GroupBuilder.createGroup(context)
+                    .withName("actionSubGroup")
+                    .withParent(actionGroup)
+                    .addMember(eperson)
+                    .build();
+        ResourcePolicyBuilder.createResourcePolicy(context, null, actionGroup)
+                             .withDspaceObject(col1)
+                             .withAction(action)
+                             .build();
+        context.restoreAuthSystemState();
+
+        String token = getAuthToken(eperson.getEmail(), password);
+        getClient(token).perform(get("/api/core/collections/search/" + method)
+                        .param("query", "MyTest"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$._embedded.collections", Matchers.contains(
+                            CollectionMatcher.matchProperties(col1.getName(), col1.getID(), col1.getHandle())
+                        )))
+                        .andExpect(jsonPath("$.page.totalElements", is(1)));
+    }
+
+    @Test
+    public void findEditAuthorizedWritePolicyRemovedViaRestTest() throws Exception {
+        findGenericAuthorizedActionPolicyRemovedViaRestTest("findEditAuthorized", Constants.WRITE);
+    }
+
+    @Test
+    public void findSubmitAuthorizedAddPolicyRemovedViaRestTest() throws Exception {
+        findGenericAuthorizedActionPolicyRemovedViaRestTest("findSubmitAuthorized", Constants.ADD);
+    }
+
+    /**
+     * The direct edit/submit index fields are kept in sync on policy changes: after deleting a direct
+     * WRITE/ADD policy through the REST API, the collection is re-indexed and no longer returned.
+     */
+    private void findGenericAuthorizedActionPolicyRemovedViaRestTest(String method, int action)
+        throws Exception {
+        context.turnOffAuthorisationSystem();
+        parentCommunity = CommunityBuilder.createCommunity(context)
+                                          .withName("Parent Community")
+                                          .build();
+        Collection col1 = CollectionBuilder.createCollection(context, parentCommunity)
+                                           .withName("MyTest")
+                                           .build();
+        ResourcePolicy policy = ResourcePolicyBuilder.createResourcePolicy(context, eperson, null)
+                                                     .withDspaceObject(col1)
+                                                     .withAction(action)
+                                                     .build();
+        context.restoreAuthSystemState();
+
+        String epersonToken = getAuthToken(eperson.getEmail(), password);
+        getClient(epersonToken).perform(get("/api/core/collections/search/" + method)
+                               .param("query", "MyTest"))
+                               .andExpect(status().isOk())
+                               .andExpect(jsonPath("$._embedded.collections", Matchers.contains(
+                                   CollectionMatcher.matchProperties(col1.getName(), col1.getID(), col1.getHandle())
+                               )))
+                               .andExpect(jsonPath("$.page.totalElements", is(1)));
+
+        String adminToken = getAuthToken(admin.getEmail(), password);
+        getClient(adminToken).perform(delete("/api/authz/resourcepolicies/" + policy.getID()))
+                             .andExpect(status().is(204));
+
+        getClient(epersonToken).perform(get("/api/core/collections/search/" + method)
+                               .param("query", "MyTest"))
+                               .andExpect(status().isOk())
+                               .andExpect(jsonPath("$._embedded.collections").doesNotExist())
+                               .andExpect(jsonPath("$.page.totalElements", is(0)));
     }
 
 }

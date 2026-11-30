@@ -17,7 +17,6 @@ import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
 import java.util.Objects;
-import java.util.Set;
 import java.util.UUID;
 
 import org.apache.commons.collections4.CollectionUtils;
@@ -74,7 +73,7 @@ import org.springframework.beans.factory.annotation.Autowired;
  */
 public class AuthorizeServiceImpl implements AuthorizeService {
 
-    private static final Logger log = LogManager.getLogger();
+    private static final Logger log = LogManager.getLogger(AuthorizeServiceImpl.class);
 
     @Autowired(required = true)
     protected BitstreamService bitstreamService;
@@ -96,9 +95,7 @@ public class AuthorizeServiceImpl implements AuthorizeService {
     private ConfigurationService configurationService;
 
 
-    protected AuthorizeServiceImpl() {
-
-    }
+    protected AuthorizeServiceImpl() { }
 
     @Override
     public void authorizeAnyOf(Context c, DSpaceObject o, int[] actions) throws AuthorizeException, SQLException {
@@ -352,7 +349,7 @@ public class AuthorizeServiceImpl implements AuthorizeService {
                                                                       .getAdminObject(c, o, action) : null;
 
             if (isAdmin(c, e, adminObject)) {
-                c.cacheAuthorizedAction(o, action, e, true, null);
+                c.cacheAuthorizedAction(o, action, e, useInheritance, true, null);
                 return true;
             }
         }
@@ -777,7 +774,7 @@ public class AuthorizeServiceImpl implements AuthorizeService {
      */
     @Override
     public boolean isCommunityAdmin(Context context) {
-        return performCheck(context, RESOURCE_TYPE_FIELD + ":" + IndexableCommunity.TYPE);
+        return performCheck(context, RESOURCE_TYPE_FIELD + ":" + IndexableCommunity.TYPE, false);
     }
 
     /**
@@ -789,7 +786,7 @@ public class AuthorizeServiceImpl implements AuthorizeService {
      */
     @Override
     public boolean isCollectionAdmin(Context context) {
-        return performCheck(context, RESOURCE_TYPE_FIELD + ":" + IndexableCollection.TYPE);
+        return performCheck(context, RESOURCE_TYPE_FIELD + ":" + IndexableCollection.TYPE, true);
     }
 
     /**
@@ -801,7 +798,7 @@ public class AuthorizeServiceImpl implements AuthorizeService {
      */
     @Override
     public boolean isItemAdmin(Context context) {
-        return performCheck(context, RESOURCE_TYPE_FIELD + ":" + IndexableItem.TYPE);
+        return performCheck(context, RESOURCE_TYPE_FIELD + ":" + IndexableItem.TYPE, true);
     }
 
     /**
@@ -817,7 +814,7 @@ public class AuthorizeServiceImpl implements AuthorizeService {
     public boolean isComColAdmin(Context context) {
         return performCheck(context,
             "(" + RESOURCE_TYPE_FIELD + ":" + IndexableCommunity.TYPE + " OR " +
-            RESOURCE_TYPE_FIELD + ":" + IndexableCollection.TYPE + ")");
+            RESOURCE_TYPE_FIELD + ":" + IndexableCollection.TYPE + ")", false);
     }
 
     /**
@@ -833,16 +830,7 @@ public class AuthorizeServiceImpl implements AuthorizeService {
     @Override
     public List<Community> findAdminAuthorizedCommunity(Context context, String query, int offset, int limit)
         throws SearchServiceException {
-        List<Community> communities = new ArrayList<>();
-        query = formatCustomQuery(query);
-        DiscoverResult discoverResult = getDiscoverResult(context, query + RESOURCE_TYPE_FIELD + ":" +
-                                                              IndexableCommunity.TYPE,
-            offset, limit, null, null);
-        for (IndexableObject solrCollections : discoverResult.getIndexableObjects()) {
-            Community community = ((IndexableCommunity) solrCollections).getIndexedObject();
-            communities.add(community);
-        }
-        return communities;
+        return findAuthorizedCommunityByAction(context, query, Constants.ADMIN, offset, limit);
     }
 
     /**
@@ -856,36 +844,39 @@ public class AuthorizeServiceImpl implements AuthorizeService {
     @Override
     public long countAdminAuthorizedCommunity(Context context, String query)
         throws SearchServiceException {
-        query = formatCustomQuery(query);
-        DiscoverResult discoverResult = getDiscoverResult(context, query + RESOURCE_TYPE_FIELD + ":" +
-                                                              IndexableCommunity.TYPE,
-            null, 0, null, null);
-        return discoverResult.getTotalSearchResults();
+        return countAuthorizedCommunityByAction(context, query, Constants.ADMIN);
     }
 
     /**
-     * In CRIS the permission inheritance is already resolved at index-time on the Solr
-     * {@code admin} field, and no {@code edit}/{@code submit} field is indexed at community level.
-     * "Being able to edit/add in a community" therefore coincides with "being its admin"
-     * (directly or by inheritance). For this reason the action (e.g. {@code Constants.WRITE} /
-     * {@code Constants.ADD}) is served through the same {@code admin} filter used by
-     * {@link #findAdminAuthorizedCommunity}.
-     *
-     * NOTE: this intentionally does NOT use {@code DiscoverQuery.addRequiredAuthorization} nor the
-     * upstream location-based query, in order to keep the CRIS indexing/search restriction plugins
-     * unchanged.
+     * Finds communities for which the logged in user is authorized to perform the given action,
+     * resolving inherited permissions at query-time via the location field.
      */
     @Override
     public List<Community> findAuthorizedCommunityByAction(Context context, String query,
                                                            int action, int offset, int limit)
-        throws SearchServiceException, SQLException {
-        return findAdminAuthorizedCommunity(context, query, offset, limit);
+        throws SearchServiceException {
+        List<Community> communities = new ArrayList<>();
+        query = searchService.formatAutoCompleteQuery(query, "dc.title_sort");
+        query = formatCustomQuery(query);
+        DiscoverResult discoverResult = getDiscoverResult(context, query + RESOURCE_TYPE_FIELD + ":" +
+                IndexableCommunity.TYPE, action, true,
+            offset, limit, null, null);
+        for (IndexableObject solrCommunities : discoverResult.getIndexableObjects()) {
+            Community community = ((IndexableCommunity) solrCommunities).getIndexedObject();
+            communities.add(community);
+        }
+        return communities;
     }
 
     @Override
     public long countAuthorizedCommunityByAction(Context context, String query, int action)
         throws SearchServiceException {
-        return countAdminAuthorizedCommunity(context, query);
+        query = searchService.formatAutoCompleteQuery(query, "dc.title_sort");
+        query = formatCustomQuery(query);
+        DiscoverResult discoverResult = getDiscoverResult(context, query + RESOURCE_TYPE_FIELD + ":" +
+                IndexableCommunity.TYPE, action, true,
+            null, 0, null, null);
+        return discoverResult.getTotalSearchResults();
     }
 
     /**
@@ -901,21 +892,7 @@ public class AuthorizeServiceImpl implements AuthorizeService {
     @Override
     public List<Collection> findAdminAuthorizedCollection(Context context, String query, int offset, int limit)
         throws SearchServiceException {
-        List<Collection> collections = new ArrayList<>();
-        if (context.getCurrentUser() == null) {
-            return collections;
-        }
-
-        query = formatCustomQuery(query);
-        DiscoverResult discoverResult = getDiscoverResult(context, query + RESOURCE_TYPE_FIELD + ":" +
-                                                              IndexableCollection.TYPE,
-            offset, limit, CollectionService.SOLR_SORT_FIELD, SORT_ORDER.asc);
-
-        for (IndexableObject solrCollections : discoverResult.getIndexableObjects()) {
-            Collection collection = ((IndexableCollection) solrCollections).getIndexedObject();
-            collections.add(collection);
-        }
-        return collections;
+        return findAuthorizedCollectionByAction(context, query, Constants.ADMIN, offset, limit);
     }
 
     /**
@@ -929,40 +906,41 @@ public class AuthorizeServiceImpl implements AuthorizeService {
     @Override
     public long countAdminAuthorizedCollection(Context context, String query)
         throws SearchServiceException {
-        query = formatCustomQuery(query);
-        DiscoverResult discoverResult = getDiscoverResult(context, query + RESOURCE_TYPE_FIELD + ":" +
-                                                              IndexableCollection.TYPE,
-            null, 0, null, null);
-        return discoverResult.getTotalSearchResults();
+        return countAuthorizedCollectionByAction(context, query, Constants.ADMIN);
     }
 
     /**
-     * CRIS implementation of the upstream {@code findAuthorizedCollectionByAction}.
-     * <p>
-     * In CRIS the permission inheritance is already resolved at index-time on the Solr
-     * {@code admin} field, and no {@code edit}/{@code submit} field is indexed at collection level.
-     * "Being able to edit/add in a collection" therefore coincides with "being its admin"
-     * (directly or by inheritance). For this reason the action (e.g. {@code Constants.WRITE}) is
-     * served through the same {@code admin} filter used by {@link #findAdminAuthorizedCollection}.
-     * <p>
-     * NOTE: this intentionally does NOT use {@code DiscoverQuery.addRequiredAuthorization} nor the
-     * upstream location-based query, in order to keep the CRIS indexing/search restriction plugins
-     * unchanged.
+     * Finds collections for which the logged in user is authorized to perform the given action,
+     * resolving inherited permissions at query-time via the location field.
      */
     @Override
     public List<Collection> findAuthorizedCollectionByAction(Context context, String query, int action, int offset,
                                                              int limit) throws SearchServiceException {
-        return findAdminAuthorizedCollection(context, query, offset, limit);
+        List<Collection> collections = new ArrayList<>();
+        if (context.getCurrentUser() == null) {
+            return collections;
+        }
+        query = searchService.formatAutoCompleteQuery(query, "dc.title_sort");
+        query = formatCustomQuery(query);
+        DiscoverResult discoverResult = getDiscoverResult(context, query + RESOURCE_TYPE_FIELD + ":" +
+                IndexableCollection.TYPE, action, true,
+            offset, limit, CollectionService.SOLR_SORT_FIELD, SORT_ORDER.asc);
+        for (IndexableObject solrCollections : discoverResult.getIndexableObjects()) {
+            Collection collection = ((IndexableCollection) solrCollections).getIndexedObject();
+            collections.add(collection);
+        }
+        return collections;
     }
 
-    /**
-     * CRIS implementation of the upstream {@code countAuthorizedCollectionByAction}.
-     * See {@link #findAuthorizedCollectionByAction} for the mapping rationale.
-     */
     @Override
     public long countAuthorizedCollectionByAction(Context context, String query, int action)
         throws SearchServiceException {
-        return countAdminAuthorizedCollection(context, query);
+        query = searchService.formatAutoCompleteQuery(query, "dc.title_sort");
+        query = formatCustomQuery(query);
+        DiscoverResult discoverResult = getDiscoverResult(context, query + RESOURCE_TYPE_FIELD + ":" +
+                IndexableCollection.TYPE, action, true,
+            null, 0, null, null);
+        return discoverResult.getTotalSearchResults();
     }
 
     @Override
@@ -971,13 +949,14 @@ public class AuthorizeServiceImpl implements AuthorizeService {
             || canCollectionAdminManageAccounts() && isCollectionAdmin(context));
     }
 
-    private boolean performCheck(Context context, String query) {
+    private boolean performCheck(Context context, String query, boolean inheritAuthorizations) {
         if (context.getCurrentUser() == null) {
             return false;
         }
 
         try {
-            DiscoverResult discoverResult = getDiscoverResult(context, query, null, null, null, null);
+            DiscoverResult discoverResult = getDiscoverResult(context, query, Constants.ADMIN, inheritAuthorizations,
+                null, 0, null, null);
             if (discoverResult.getTotalSearchResults() > 0) {
                 return true;
             }
@@ -989,20 +968,11 @@ public class AuthorizeServiceImpl implements AuthorizeService {
         return false;
     }
 
-    private DiscoverResult getDiscoverResult(Context context, String query, Integer offset, Integer limit,
-        String sortField, SORT_ORDER sortOrder) throws SearchServiceException {
+    private DiscoverResult getDiscoverResult(Context context, String query, int action, boolean inheritAuthorizations,
+                                             Integer offset, Integer limit, String sortField, SORT_ORDER sortOrder)
+        throws SearchServiceException {
+
         DiscoverQuery discoverQuery = new DiscoverQuery();
-        try {
-            if (!this.isAdmin(context)) {
-                StringBuilder stringBuilder = new StringBuilder();
-                stringBuilder.append("(" + "admin:e").append(context.getCurrentUser().getID()).
-                        append(getGroupToQuery(groupService.allMemberGroupsSet(context,
-                                context.getCurrentUser()))).append(")");
-                discoverQuery.addFilterQueries(stringBuilder.toString());
-            }
-        } catch (SQLException e) {
-            throw new SearchServiceException(e.getMessage(), e);
-        }
         discoverQuery.setQuery(query);
         if (offset != null) {
             discoverQuery.setStart(offset);
@@ -1013,19 +983,10 @@ public class AuthorizeServiceImpl implements AuthorizeService {
         if (sortField != null && sortOrder != null) {
             discoverQuery.setSortField(sortField, sortOrder);
         }
+        discoverQuery.addRequiredAuthorization(action);
+        discoverQuery.setInheritAuthorizations(inheritAuthorizations);
 
         return searchService.search(context, discoverQuery);
-    }
-
-    private String getGroupToQuery(Set<Group> groups) {
-        StringBuilder groupQuery = new StringBuilder();
-        if (groups != null) {
-            for (Group group: groups) {
-                groupQuery.append(" OR admin:g");
-                groupQuery.append(group.getID());
-            }
-        }
-        return groupQuery.toString();
     }
 
     private String formatCustomQuery(String query) {

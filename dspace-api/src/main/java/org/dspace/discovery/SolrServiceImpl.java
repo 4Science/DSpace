@@ -142,12 +142,8 @@ public class SolrServiceImpl implements SearchService, IndexingService {
     protected SolrSearchCore solrSearchCore;
     @Autowired
     protected ConfigurationService configurationService;
-    @Autowired
-    protected IndexObjectFactoryFactory indexObjectFactoryFactory;
 
-    protected SolrServiceImpl() {
-
-    }
+    protected SolrServiceImpl() { }
 
     /**
      * If the handle for the "dso" already exists in the index, and the "dso"
@@ -617,6 +613,83 @@ public class SolrServiceImpl implements SearchService, IndexingService {
         return reindexItem || !inIndex;
     }
 
+    /**
+     * Utility method to format an autocomplete query over a specific field. Combines the escaped query with a
+     * wildcard search over the specified {@code autocompleteField}. This field is typically non-tokenized and
+     * allows recovering searches containing spaces as a single value.
+     *
+     * @param query the user input to search for
+     * @param autocompleteField non-tokenized field used for wildcard autocomplete
+     * @return the constructed Solr query, or the original query if blank
+     */
+    @Override
+    public String formatAutoCompleteQuery(String query, String autocompleteField) {
+        if (StringUtils.isNotBlank(query)) {
+            StringBuilder buildQuery = new StringBuilder();
+            String escapedQuery = escapeQueryChars(query);
+            buildQuery.append("(")
+                    .append(escapedQuery)
+                    .append(" OR ")
+                    .append(autocompleteField)
+                    .append(":*")
+                    .append(escapedQuery)
+                    .append("*")
+                    .append(")");
+            return buildQuery.toString();
+        }
+        return query;
+    }
+
+    /**
+     * Retrieves from Solr the list of administrable communities and collections for the
+     * current user based on a clause containing the e-person and group IDs.
+     * Builds and returns the "location" query part for these DSO's.
+     *
+     * @param epersonAndGroupClause A Solr filter clause containing one or more IDs combined with OR,
+     *                              e.g. {@code "eUUIDe1 OR gUUIDg2 OR gUUIDg3 OR ..."}.
+     *
+     * @return An empty string if no administrable DSO exists, or a string in the form
+     *         {@code "location:(mUUID1 OR lUUID2 ... )"} when there are administrable DSO's.
+     */
+    @Override
+    public String createLocationQueryForAdministrableDSOs(String epersonAndGroupClause) {
+        StringBuilder locationQuery = new StringBuilder();
+        try {
+            SolrQuery solrQuery = new SolrQuery();
+
+            String query = "*:*";
+            solrQuery.setQuery(query);
+            solrQuery.addField(SearchUtils.RESOURCE_ID_FIELD);
+            solrQuery.addField(SearchUtils.RESOURCE_TYPE_FIELD);
+            solrQuery.addFilterQuery("(" + SearchUtils.RESOURCE_TYPE_FIELD + ":" + IndexableCommunity.TYPE + " OR " +
+                                                SearchUtils.RESOURCE_TYPE_FIELD + ":" + IndexableCollection.TYPE + ")");
+            solrQuery.addFilterQuery("admin:(" + epersonAndGroupClause + ")");
+            solrQuery.setRows(Integer.MAX_VALUE);
+
+            QueryResponse solrQueryResponse = solrSearchCore.getSolr().query(solrQuery, solrSearchCore.REQUEST_METHOD);
+            if (solrQueryResponse != null) {
+                List<String> containerUUIDs = new ArrayList<>();
+                for (SolrDocument doc : solrQueryResponse.getResults()) {
+                    String type = (String) doc.getFieldValue(SearchUtils.RESOURCE_TYPE_FIELD);
+                    String uniqueID = (String) doc.getFieldValue(SearchUtils.RESOURCE_ID_FIELD);
+                    if (IndexableCommunity.TYPE.equals(type)) {
+                        containerUUIDs.add("m" + uniqueID);
+                    } else if (IndexableCollection.TYPE.equals(type)) {
+                        containerUUIDs.add("l" + uniqueID);
+                    }
+                }
+                if (!containerUUIDs.isEmpty()) {
+                    locationQuery.append("location:(");
+                    locationQuery.append(String.join(" OR ", containerUUIDs));
+                    return locationQuery.append(")").toString();
+                }
+            }
+        } catch (Exception e) {
+            log.error("Failed to retrieve administrable communities and collections from Solr:", e);
+        }
+        return "";
+    }
+
     @Override
     public String createLocationQueryForAdministrableItems(Context context)
         throws SQLException {
@@ -840,6 +913,13 @@ public class SolrServiceImpl implements SearchService, IndexingService {
                 pagesize = 10;
             }
             discoverQuery.setMaxResults(pagesize);
+            // Resolve the scope only on the first search: the scoped search(context, dso, query)
+            // overload mutates the shared DiscoverQuery by appending a "location:" filter query.
+            // Because this iterator reuses the same DiscoverQuery for every page, calling the scoped
+            // overload on each page re-appended that filter once per page, so after ~1000 pages the
+            // Solr request accumulated ~1000 identical filter queries and was rejected
+            // ("Form with too many parts [1001 > 1000]"), aborting the iteration. We apply the scope
+            // once here and page with the unscoped search(context, query) from then on.
             this.discoverResult = search(context, dso, discoverQuery);
         }
 
@@ -858,7 +938,10 @@ public class SolrServiceImpl implements SearchService, IndexingService {
                 relativeCursor = 0;
                 discoverQuery.setStart(offset);
                 try {
-                    discoverResult = search(context, dso, discoverQuery);
+                    // Use the unscoped search: the scope filter was already applied in initialise(),
+                    // and the DiscoverQuery already carries it. Calling the scoped overload again
+                    // would re-append the "location:" filter on every page.
+                    discoverResult = search(context, discoverQuery);
                 } catch (SearchServiceException e) {
                     log.error("error while getting search results", e);
                 }

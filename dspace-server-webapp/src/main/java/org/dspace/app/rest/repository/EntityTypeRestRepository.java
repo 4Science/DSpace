@@ -17,12 +17,9 @@ import org.apache.commons.lang3.StringUtils;
 import org.apache.solr.client.solrj.SolrServerException;
 import org.dspace.app.rest.SearchRestMethod;
 import org.dspace.app.rest.model.EntityTypeRest;
-import org.dspace.authorize.service.AuthorizeService;
 import org.dspace.content.EntityType;
 import org.dspace.content.service.EntityTypeService;
 import org.dspace.core.Context;
-import org.dspace.discovery.SearchService;
-import org.dspace.eperson.service.GroupService;
 import org.dspace.external.service.ExternalDataService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
@@ -41,12 +38,6 @@ public class EntityTypeRestRepository extends DSpaceRestRepository<EntityTypeRes
     private EntityTypeService entityTypeService;
     @Autowired
     private ExternalDataService externalDataService;
-    @Autowired(required = true)
-    protected AuthorizeService authorizeService;
-    @Autowired(required = true)
-    protected GroupService groupService;
-    @Autowired(required = true)
-    protected SearchService searchService;
 
     @Override
     @PreAuthorize("permitAll()")

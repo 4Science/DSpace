@@ -31,12 +31,10 @@ import java.util.UUID;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.logging.log4j.Logger;
-import org.apache.solr.client.solrj.util.ClientUtils;
 import org.dspace.app.metrics.service.CrisMetricsService;
 import org.dspace.app.requestitem.RequestItem;
 import org.dspace.app.requestitem.service.RequestItemService;
@@ -172,9 +170,6 @@ public class ItemServiceImpl extends DSpaceObjectServiceImpl<Item> implements It
 
     @Autowired(required = true)
     protected RelationshipService relationshipService;
-
-    @Autowired(required = true)
-    protected VirtualMetadataPopulator virtualMetadataPopulator;
 
     @Autowired(required = true)
     private RelationshipMetadataService relationshipMetadataService;
@@ -609,7 +604,6 @@ public class ItemServiceImpl extends DSpaceObjectServiceImpl<Item> implements It
                     stream.setSequenceID(sequence);
                     sequence++;
                     bitstreamService.update(context, stream);
-//                    modified = true;
                 }
             }
         }
@@ -646,7 +640,6 @@ public class ItemServiceImpl extends DSpaceObjectServiceImpl<Item> implements It
         for (Collection collection : collections) {
             result.addAll(communityService.getAllParents(context, collection));
         }
-
         return result;
     }
 
@@ -1550,7 +1543,6 @@ public class ItemServiceImpl extends DSpaceObjectServiceImpl<Item> implements It
                 Constants.WRITE)) {
             return true;
         }
-
         // is this collection not yet created, and an item template is created
         if (item.getOwningCollection() == null) {
             if (!isInProgressSubmission(context, item)) {
@@ -1558,8 +1550,6 @@ public class ItemServiceImpl extends DSpaceObjectServiceImpl<Item> implements It
             }
             return researcherProfileService.isAuthorOf(context, context.getCurrentUser(), item);
         }
-
-
         return collectionService.canEditBoolean(context, item.getOwningCollection(), false);
     }
 
@@ -1576,26 +1566,13 @@ public class ItemServiceImpl extends DSpaceObjectServiceImpl<Item> implements It
      */
     private DiscoverResult retrieveItemsWithEdit(Context context, DiscoverQuery discoverQuery, String q)
         throws SearchServiceException {
-        try {
-            EPerson currentUser = context.getCurrentUser();
-            if (!authorizeService.isAdmin(context)) {
-                String userId = currentUser != null ? "e" + currentUser.getID().toString() : "e";
-                Stream<String> groupIds = groupService.allMemberGroupsSet(context, currentUser).stream()
-                    .map(group -> "g" + group.getID());
-                String query = Stream.concat(Stream.of(userId), groupIds)
-                    .collect(Collectors.joining(" OR ", "edit:(", ")"));
-                discoverQuery.addFilterQueries(query);
-            }
-        } catch (SQLException e) {
-            throw new SearchServiceException(e.getMessage(), e);
-        }
         if (StringUtils.isNotBlank(q)) {
-            StringBuilder buildQuery = new StringBuilder();
-            String escapedQuery = ClientUtils.escapeQueryChars(q);
-            buildQuery.append("(").append(escapedQuery).append(" OR dc.title_sort:*")
-                .append(escapedQuery).append("*").append(")");
-            discoverQuery.setQuery(buildQuery.toString());
+            // Although not all items will have a metadata dc.title, we use it for autocomplete because it is the
+            // most common. Ideally, we should use a field that all indexed items have
+            q = searchService.formatAutoCompleteQuery(q, "dc.title_sort");
+            discoverQuery.setQuery(q);
         }
+        discoverQuery.addRequiredAuthorization(Constants.WRITE);
         return searchService.search(context, discoverQuery);
     }
 
@@ -1641,7 +1618,6 @@ public class ItemServiceImpl extends DSpaceObjectServiceImpl<Item> implements It
 prevent the generation of resource policy entry values with null dspace_object as value
 
     */
-
 
 
     /**
@@ -1692,8 +1668,7 @@ prevent the generation of resource policy entry values with null dspace_object a
 
     @Override
     public Iterator<Item> findUnfilteredByMetadataField(Context context, String schema, String element,
-                                                        String qualifier, String value)
-        throws SQLException, AuthorizeException {
+                                                        String qualifier, String value) throws SQLException {
         MetadataSchema mds = metadataSchemaService.find(context, schema);
         if (mds == null) {
             throw new IllegalArgumentException("No such metadata schema: " + schema);
@@ -1843,7 +1818,7 @@ prevent the generation of resource policy entry values with null dspace_object a
 
     @Override
     public Iterator<Item> findByAuthorityValue(Context context, String schema, String element, String qualifier,
-                                               String value) throws SQLException, AuthorizeException {
+                                               String value) throws SQLException {
         MetadataSchema mds = metadataSchemaService.find(context, schema);
         if (mds == null) {
             throw new IllegalArgumentException("No such metadata schema: " + schema);
@@ -1865,7 +1840,7 @@ prevent the generation of resource policy entry values with null dspace_object a
 
     @Override
     public Iterator<Item> findByMetadataFieldAuthority(Context context, String mdString, String authority)
-            throws SQLException, AuthorizeException {
+            throws SQLException {
         String[] elements = getElementsFilled(mdString);
         String schema = elements[0];
         String element = elements[1];
@@ -2001,6 +1976,7 @@ prevent the generation of resource policy entry values with null dspace_object a
         }
 
         if (context.getCurrentUser() != null
+            && !authorizeService.isAdmin(context)
             && context.getCurrentUser().equals(item.getSubmitter())) {
             userAuthorized = configurationService.getPropertyAsType(
                 "versioning.submitterCanCreateNewVersion", false);
@@ -2213,24 +2189,18 @@ prevent the generation of resource policy entry values with null dspace_object a
         return entityTypeService.findByEntityType(context, entityTypeString);
     }
 
-    private void removeOrcidSynchronizationStuff(Context context, Item item) throws SQLException, AuthorizeException {
-
+    private void removeOrcidSynchronizationStuff(Context context, Item item) throws SQLException {
         if (isNotProfileOrOrcidEntity(item)) {
             return;
         }
-
         context.turnOffAuthorisationSystem();
-
         try {
-
             createOrcidQueueRecordsToDeleteOnOrcid(context, item);
             deleteOrcidHistoryRecords(context, item);
             deleteOrcidQueueRecords(context, item);
-
         } finally {
             context.restoreAuthSystemState();
         }
-
     }
 
     private boolean isNotProfileOrOrcidEntity(Item item) {
@@ -2333,9 +2303,7 @@ prevent the generation of resource policy entry values with null dspace_object a
 
         // sanity check
         assert latestVersion.getItem().isArchived();
-
         return item.equals(latestVersion.getItem());
-
     }
 
     @Override
