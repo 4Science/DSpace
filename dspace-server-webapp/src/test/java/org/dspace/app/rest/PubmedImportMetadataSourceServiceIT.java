@@ -258,44 +258,38 @@ public class PubmedImportMetadataSourceServiceIT extends AbstractLiveImportInteg
 
     private ArrayList<ImportRecord> getRecords3() {
         ArrayList<ImportRecord> records = new ArrayList<>();
-        List<MetadatumDTO> metadatums  = new ArrayList<MetadatumDTO>();
+        List<MetadatumDTO> metadatums  = new ArrayList<>();
         //define first record
-        MetadatumDTO title = createMetadatumDTO("dc","title", null,
-            "Teaching strategies TESTHTMLTAG of clinical reasoning in advanced nursing clinical practice: A scoping review.");
-        MetadatumDTO description1 = createMetadatumDTO("dc", "description", "abstract", "Aim/objective\n" +
-            "To report and synthesize TESTHTMLTAG the main strategies for teaching clinical reasoning described " +
-            "in the literature in the context of advanced clinical practice and promote new areas of research " +
-            "to improve the pedagogical approach to clinical reasoning in Advanced Practice Nursing." +
-            "" +
-            "Background\n" +
-            "Clinical reasoning and clinical thinking are essential elements " +
-            "in the advanced nursing clinical practice decision-making process. The quality improvement of care " +
-            "is related to the development of those skills. Therefore, it is crucial to optimize teaching " +
-            "strategies that can enhance the role of clinical reasoning in advanced clinical practice." +
-            "" +
-            "Design\n" +
-            "A scoping review was TESTHTMLTAG conducted TESTHTMLTAG using the framework developed by Arksey and O'Malley as a research" +
-            " strategy. Consistent with the nature of scoping reviews, a study protocol has been established." +
-            "Methods\n" +
-            "The studies included and analyzed in this scoping review cover from January" +
-            " 2016 to June 2022. Primary studies and secondary revision studies, published in biomedical" +
-            " databases, were selected, including qualitative ones. Electronic databases used were: " +
-            "CINAHL, PubMed, Cochrane Library, Scopus, and OVID. Three authors independently evaluated the " +
-            "articles for titles, abstracts, and full text." +
-            "Results\n" +
-            "1433 articles were examined, applying the eligibility and exclusion" +
-            " criteria 73 studies were assessed for eligibility, and 27 were included in the scoping review." +
-            " The results that emerged from the review were interpreted and grouped into three macro strategies" +
-            " (simulations-based education, art and visual thinking, and other learning approaches)" +
-            " and nineteen educational interventions." +
-            "Conclusions\n" +
-            "Among the different strategies, the simulations are the most used. Despite this, our scoping" +
-            " review reveals that is necessary to use different teaching strategies to stimulate critical " +
-            "thinking, improve diagnostic reasoning, refine clinical judgment, and strengthen decision-making." +
-            " However, it is not possible to demonstrate which methodology is more effective in obtaining the" +
-            " learning outcomes necessary to acquire an adequate level of judgment and critical thinking. " +
-            "Therefore, it will be necessary to relate teaching methodologies with the skills developed." +
-            "");
+        MetadatumDTO title = createMetadatumDTO("dc","title", null,"Teaching strategies " +
+                   "TESTHTMLTAG of clinical reasoning in advanced nursing clinical practice: A scoping review.");
+        MetadatumDTO description1 = createMetadatumDTO("dc", "description", "abstract",
+            "AIM/OBJECTIVE: To report and synthesize TESTHTMLTAG the main strategies for teaching clinical " +
+            "reasoning described in the literature in the context of advanced clinical practice and promote new " +
+            "areas of research to improve the pedagogical approach to clinical reasoning in Advanced Practice " +
+            "Nursing.\n\n" +
+            "BACKGROUND: Clinical reasoning and clinical thinking are essential elements in the advanced nursing " +
+            "clinical practice decision-making process. The quality improvement of care is related to the " +
+            "development of those skills. Therefore, it is crucial to optimize teaching strategies that can " +
+            "enhance the role of clinical reasoning in advanced clinical practice.\n\n" +
+            "DESIGN: A scoping review was TESTHTMLTAG conducted TESTHTMLTAG using the framework developed by " +
+            "Arksey and O'Malley as a research strategy. Consistent with the nature of scoping reviews, a study " +
+            "protocol has been established.\n\n" +
+            "METHODS: The studies included and analyzed in this scoping review cover from January 2016 to June " +
+            "2022. Primary studies and secondary revision studies, published in biomedical databases, were " +
+            "selected, including qualitative ones. Electronic databases used were: CINAHL, PubMed, Cochrane " +
+            "Library, Scopus, and OVID. Three authors independently evaluated the articles for titles, abstracts, " +
+            "and full text.\n\n" +
+            "RESULTS: 1433 articles were examined, applying the eligibility and exclusion criteria 73 studies " +
+            "were assessed for eligibility, and 27 were included in the scoping review. The results that emerged " +
+            "from the review were interpreted and grouped into three macro strategies (simulations-based " +
+            "education, art and visual thinking, and other learning approaches) and nineteen educational " +
+            "interventions.\n\n" +
+            "CONCLUSIONS: Among the different strategies, the simulations are the most used. Despite this, our " +
+            "scoping review reveals that is necessary to use different teaching strategies to stimulate critical " +
+            "thinking, improve diagnostic reasoning, refine clinical judgment, and strengthen decision-making. " +
+            "However, it is not possible to demonstrate which methodology is more effective in obtaining the " +
+            "learning outcomes necessary to acquire an adequate level of judgment and critical thinking. " +
+            "Therefore, it will be necessary to relate teaching methodologies with the skills developed.");
         MetadatumDTO identifierOther = createMetadatumDTO("dc", "identifier", "pmid", "36708638");
         MetadatumDTO author1 = createMetadatumDTO("dc", "contributor", "author", "Giuffrida, Silvia");
         MetadatumDTO author2 = createMetadatumDTO("dc", "contributor", "author", "Silano, Verdiana");
@@ -314,10 +308,9 @@ public class PubmedImportMetadataSourceServiceIT extends AbstractLiveImportInteg
         MetadatumDTO relationIsPartOf = createMetadatumDTO("dc", "relation", "ispartof", "Nurse education in practice");
         MetadatumDTO relationIssn = createMetadatumDTO("dc", "relation", "issn", "1873-5223");
         MetadatumDTO relationCitVolume = createMetadatumDTO("oaire", "citation", "volume", "67");
-        MetadatumDTO doiIdentifier = createMetadatumDTO("dc", "identifier", "publisherDOI",
-            "10.1016/j.nepr.2023.103548");
-        MetadatumDTO dcType = createMetadatumDTO("dc", "type", null, "article");
-        MetadatumDTO status = createMetadatumDTO("unibe", "description", "ispublished", "pub");
+        MetadatumDTO doiIdentifier = createMetadatumDTO("dc", "identifier", "doi", "10.1016/j.nepr.2023.103548");
+        MetadatumDTO dcType = createMetadatumDTO("dc", "type", null, "text::journal::journal article");
+        MetadatumDTO dcType2 = createMetadatumDTO("dc", "type", null, "text::review");
 
         metadatums.add(title);
         metadatums.add(description1);
@@ -341,7 +334,7 @@ public class PubmedImportMetadataSourceServiceIT extends AbstractLiveImportInteg
         metadatums.add(relationCitVolume);
         metadatums.add(doiIdentifier);
         metadatums.add(dcType);
-        metadatums.add(status);
+        metadatums.add(dcType2);
         ImportRecord record = new ImportRecord(metadatums);
 
         records.add(record);

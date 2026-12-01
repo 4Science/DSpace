@@ -5,7 +5,6 @@
  *
  * http://www.dspace.org/license/
  */
-
 package org.dspace.importer.external.pubmed.metadatamapping.contributor;
 
 import java.time.LocalDate;
@@ -112,7 +111,7 @@ public class PubmedDateMetadatumContributor<T> implements MetadataContributor<T>
 
             for (int i = 0; i < yearList.size(); i++) {
                 String resultDateString = "";
-                String dateString = "";
+                String dateString;
 
                 DateTimeFormatter resultFormatter;
                 String resultType;
@@ -136,7 +135,7 @@ public class PubmedDateMetadatumContributor<T> implements MetadataContributor<T>
                 while (j < dateFormatsToAttempt.size() && StringUtils.isBlank(resultDateString)) {
                     String dateFormat = dateFormatsToAttempt.get(j);
                     try {
-                        DateTimeFormatter formatter = DateTimeFormatter.ofPattern(dateFormat);
+                        DateTimeFormatter formatter = DateTimeFormatter.ofPattern(dateFormat, defaultLocale);
                         if (resultType.equals("DAY")) {
                             LocalDate parsedDate = LocalDate.parse(dateString, formatter);
                             resultDateString = resultFormatter.format(parsedDate);
