@@ -5,7 +5,6 @@
  *
  * http://www.dspace.org/license/
  */
-
 package org.dspace.importer.external.pubmed.metadatamapping.contributor;
 
 import java.text.ParseException;
@@ -110,7 +109,7 @@ public class PubmedDateMetadatumContributor<T> implements MetadataContributor<T>
 
             for (int i = 0; i < yearList.size(); i++) {
                 String resultDateString = "";
-                String dateString = "";
+                String dateString;
 
                 SimpleDateFormat resultFormatter = null;
                 if (monthList.size() > i && dayList.size() > i) {
@@ -130,10 +129,18 @@ public class PubmedDateMetadatumContributor<T> implements MetadataContributor<T>
                 while (j < dateFormatsToAttempt.size() && StringUtils.isBlank(resultDateString)) {
                     String dateFormat = dateFormatsToAttempt.get(j);
                     try {
-                        SimpleDateFormat formatter = new SimpleDateFormat(dateFormat, defaultLocale);
-                        Date date = formatter.parse(dateString);
-                        resultDateString = resultFormatter.format(date);
-                    } catch (ParseException e) {
+                        DateTimeFormatter formatter = DateTimeFormatter.ofPattern(dateFormat, defaultLocale);
+                        if (resultType.equals("DAY")) {
+                            LocalDate parsedDate = LocalDate.parse(dateString, formatter);
+                            resultDateString = resultFormatter.format(parsedDate);
+                        } else if (resultType.equals("MONTH")) {
+                            YearMonth parsedMonth = YearMonth.parse(dateString, formatter);
+                            resultDateString = resultFormatter.format(parsedMonth);
+                        } else if (resultType.equals("YEAR")) {
+                            Year parsedYear = Year.parse(dateString, formatter);
+                            resultDateString = resultFormatter.format(parsedYear);
+                        }
+                    } catch (DateTimeParseException e) {
                         // Multiple dateformats can be configured, we don't want to print the entire stacktrace every
                         // time one of those formats fails.
                         log.debug(
