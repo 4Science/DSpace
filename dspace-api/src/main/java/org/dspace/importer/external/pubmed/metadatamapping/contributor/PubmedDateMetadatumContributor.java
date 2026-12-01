@@ -7,17 +7,18 @@
  */
 package org.dspace.importer.external.pubmed.metadatamapping.contributor;
 
-import java.text.ParseException;
-import java.text.SimpleDateFormat;
+import java.time.LocalDate;
+import java.time.Year;
+import java.time.YearMonth;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.Collection;
-import java.util.Date;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Locale;
 
 import org.apache.commons.lang3.StringUtils;
 import org.apache.logging.log4j.Logger;
-import org.dspace.core.I18nUtil;
 import org.dspace.importer.external.metadatamapping.MetadataFieldConfig;
 import org.dspace.importer.external.metadatamapping.MetadataFieldMapping;
 import org.dspace.importer.external.metadatamapping.MetadatumDTO;
@@ -100,8 +101,6 @@ public class PubmedDateMetadatumContributor<T> implements MetadataContributor<T>
     @Override
     public Collection<MetadatumDTO> contributeMetadata(T t) {
         List<MetadatumDTO> values = new LinkedList<>();
-        final Locale defaultLocale = I18nUtil.getDefaultLocale();
-
         try {
             LinkedList<MetadatumDTO> yearList = (LinkedList<MetadatumDTO>) year.contributeMetadata(t);
             LinkedList<MetadatumDTO> monthList = (LinkedList<MetadatumDTO>) month.contributeMetadata(t);
@@ -111,17 +110,21 @@ public class PubmedDateMetadatumContributor<T> implements MetadataContributor<T>
                 String resultDateString = "";
                 String dateString;
 
-                SimpleDateFormat resultFormatter = null;
+                DateTimeFormatter resultFormatter;
+                String resultType;
                 if (monthList.size() > i && dayList.size() > i) {
                     dateString = yearList.get(i).getValue() + "-" + monthList.get(i).getValue() +
-                        "-" + dayList.get(i).getValue();
-                    resultFormatter = new SimpleDateFormat("yyyy-MM-dd", defaultLocale);
+                            "-" + dayList.get(i).getValue();
+                    resultFormatter = DateTimeFormatter.ISO_LOCAL_DATE;
+                    resultType = "DAY";
                 } else if (monthList.size() > i) {
                     dateString = yearList.get(i).getValue() + "-" + monthList.get(i).getValue();
-                    resultFormatter = new SimpleDateFormat("yyyy-MM", defaultLocale);
+                    resultFormatter = DateTimeFormatter.ofPattern("yyyy-MM");
+                    resultType = "MONTH";
                 } else {
                     dateString = yearList.get(i).getValue();
-                    resultFormatter = new SimpleDateFormat("yyyy", defaultLocale);
+                    resultFormatter = DateTimeFormatter.ofPattern("yyyy");
+                    resultType = "YEAR";
                 }
 
                 int j = 0;
@@ -129,7 +132,7 @@ public class PubmedDateMetadatumContributor<T> implements MetadataContributor<T>
                 while (j < dateFormatsToAttempt.size() && StringUtils.isBlank(resultDateString)) {
                     String dateFormat = dateFormatsToAttempt.get(j);
                     try {
-                        DateTimeFormatter formatter = DateTimeFormatter.ofPattern(dateFormat, defaultLocale);
+                        DateTimeFormatter formatter = DateTimeFormatter.ofPattern(dateFormat, Locale.ENGLISH);
                         if (resultType.equals("DAY")) {
                             LocalDate parsedDate = LocalDate.parse(dateString, formatter);
                             resultDateString = resultFormatter.format(parsedDate);
@@ -152,9 +155,8 @@ public class PubmedDateMetadatumContributor<T> implements MetadataContributor<T>
                 if (StringUtils.isNotBlank(resultDateString)) {
                     values.add(metadataFieldMapping.toDCValue(field, resultDateString));
                 } else {
-                    log.info(
-                            "Failed parsing " + dateString + ", check " +
-                                "the configured dataformats in config/spring/api/pubmed-integration.xml");
+                    log.warn("Failed parsing " + dateString + ", check " +
+                             "the configured dataformats in config/spring/api/pubmed-integration.xml");
                 }
             }
         } catch (Exception e) {
