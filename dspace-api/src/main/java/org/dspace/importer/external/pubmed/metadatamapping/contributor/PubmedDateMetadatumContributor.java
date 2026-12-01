@@ -13,7 +13,6 @@ import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.Collection;
-import java.util.Date;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Locale;
@@ -156,9 +155,8 @@ public class PubmedDateMetadatumContributor<T> implements MetadataContributor<T>
                 if (StringUtils.isNotBlank(resultDateString)) {
                     values.add(metadataFieldMapping.toDCValue(field, resultDateString));
                 } else {
-                    log.info(
-                            "Failed parsing " + dateString + ", check " +
-                                "the configured dataformats in config/spring/api/pubmed-integration.xml");
+                    log.info("Failed parsing " + dateString + ", check " +
+                             "the configured dataformats in config/spring/api/pubmed-integration.xml");
                 }
             }
         } catch (Exception e) {

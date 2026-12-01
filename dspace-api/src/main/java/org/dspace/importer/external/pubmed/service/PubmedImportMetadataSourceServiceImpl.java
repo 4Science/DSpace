@@ -13,7 +13,7 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
 import java.io.StringReader;
-import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedList;
@@ -456,9 +456,7 @@ public class PubmedImportMetadataSourceServiceImpl extends AbstractImportMetadat
                         + " attempts to contact the PubMed service, a correct answer could not be received."
                         + " The request was made with this URL:" + uriBuilder.toString());
             }
-
             List<Element> elements = splitToRecords(response);
-
             return elements.isEmpty() ? null : transformSourceRecords(elements.get(0));
         }
     }
