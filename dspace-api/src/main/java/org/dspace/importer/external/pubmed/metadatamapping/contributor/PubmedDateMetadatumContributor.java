@@ -5,11 +5,13 @@
  *
  * http://www.dspace.org/license/
  */
-
 package org.dspace.importer.external.pubmed.metadatamapping.contributor;
 
-import java.text.ParseException;
-import java.text.SimpleDateFormat;
+import java.time.LocalDate;
+import java.time.Year;
+import java.time.YearMonth;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.Collection;
 import java.util.Date;
 import java.util.LinkedList;
@@ -18,7 +20,6 @@ import java.util.Locale;
 
 import org.apache.commons.lang3.StringUtils;
 import org.apache.logging.log4j.Logger;
-import org.dspace.core.I18nUtil;
 import org.dspace.importer.external.metadatamapping.MetadataFieldConfig;
 import org.dspace.importer.external.metadatamapping.MetadataFieldMapping;
 import org.dspace.importer.external.metadatamapping.MetadatumDTO;
@@ -101,8 +102,6 @@ public class PubmedDateMetadatumContributor<T> implements MetadataContributor<T>
     @Override
     public Collection<MetadatumDTO> contributeMetadata(T t) {
         List<MetadatumDTO> values = new LinkedList<>();
-        final Locale defaultLocale = I18nUtil.getDefaultLocale();
-
         try {
             LinkedList<MetadatumDTO> yearList = (LinkedList<MetadatumDTO>) year.contributeMetadata(t);
             LinkedList<MetadatumDTO> monthList = (LinkedList<MetadatumDTO>) month.contributeMetadata(t);
@@ -110,19 +109,23 @@ public class PubmedDateMetadatumContributor<T> implements MetadataContributor<T>
 
             for (int i = 0; i < yearList.size(); i++) {
                 String resultDateString = "";
-                String dateString = "";
+                String dateString;
 
-                SimpleDateFormat resultFormatter = null;
+                DateTimeFormatter resultFormatter;
+                String resultType;
                 if (monthList.size() > i && dayList.size() > i) {
                     dateString = yearList.get(i).getValue() + "-" + monthList.get(i).getValue() +
                         "-" + dayList.get(i).getValue();
-                    resultFormatter = new SimpleDateFormat("yyyy-MM-dd", defaultLocale);
+                    resultFormatter = DateTimeFormatter.ISO_LOCAL_DATE;
+                    resultType = "DAY";
                 } else if (monthList.size() > i) {
                     dateString = yearList.get(i).getValue() + "-" + monthList.get(i).getValue();
-                    resultFormatter = new SimpleDateFormat("yyyy-MM", defaultLocale);
+                    resultFormatter = DateTimeFormatter.ofPattern("yyyy-MM");
+                    resultType = "MONTH";
                 } else {
                     dateString = yearList.get(i).getValue();
-                    resultFormatter = new SimpleDateFormat("yyyy", defaultLocale);
+                    resultFormatter = DateTimeFormatter.ofPattern("yyyy");
+                    resultType = "YEAR";
                 }
 
                 int j = 0;
@@ -130,10 +133,18 @@ public class PubmedDateMetadatumContributor<T> implements MetadataContributor<T>
                 while (j < dateFormatsToAttempt.size() && StringUtils.isBlank(resultDateString)) {
                     String dateFormat = dateFormatsToAttempt.get(j);
                     try {
-                        SimpleDateFormat formatter = new SimpleDateFormat(dateFormat, defaultLocale);
-                        Date date = formatter.parse(dateString);
-                        resultDateString = resultFormatter.format(date);
-                    } catch (ParseException e) {
+                        DateTimeFormatter formatter = DateTimeFormatter.ofPattern(dateFormat, Locale.ENGLISH);
+                        if (resultType.equals("DAY")) {
+                            LocalDate parsedDate = LocalDate.parse(dateString, formatter);
+                            resultDateString = resultFormatter.format(parsedDate);
+                        } else if (resultType.equals("MONTH")) {
+                            YearMonth parsedMonth = YearMonth.parse(dateString, formatter);
+                            resultDateString = resultFormatter.format(parsedMonth);
+                        } else if (resultType.equals("YEAR")) {
+                            Year parsedYear = Year.parse(dateString, formatter);
+                            resultDateString = resultFormatter.format(parsedYear);
+                        }
+                    } catch (DateTimeParseException e) {
                         // Multiple dateformats can be configured, we don't want to print the entire stacktrace every
                         // time one of those formats fails.
                         log.debug(

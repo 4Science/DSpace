@@ -35,7 +35,6 @@ import org.springframework.beans.factory.annotation.Autowired;
  *
  * @author Francesco Pio Scognamiglio (francescopio.scognamiglio at 4science.com)
  */
-
 public class PubmedImportMetadataSourceServiceIT extends AbstractLiveImportIntegrationTest {
 
     @Autowired
@@ -125,9 +124,36 @@ public class PubmedImportMetadataSourceServiceIT extends AbstractLiveImportInteg
         }
     }
 
+    @Test
+    public void pubmedImportMetadataGetRecords4Test() throws Exception {
+        context.turnOffAuthorisationSystem();
+
+        CloseableHttpClient originalHttpClient = liveImportClientImpl.getHttpClient();
+        CloseableHttpClient httpClient = Mockito.mock(CloseableHttpClient.class);
+        try (InputStream fetchFile = getClass().getResourceAsStream("pubmedimport-fetch-test4.xml");
+                InputStream searchFile = getClass().getResourceAsStream("pubmedimport-search-test4.xml")) {
+            liveImportClientImpl.setHttpClient(httpClient);
+
+            CloseableHttpResponse fetchResponse = mockResponse(
+                IOUtils.toString(fetchFile, Charset.defaultCharset()), 200, "OK");
+            CloseableHttpResponse searchResponse = mockResponse(
+                IOUtils.toString(searchFile, Charset.defaultCharset()), 200, "OK");
+
+            when(httpClient.execute(ArgumentMatchers.any())).thenReturn(fetchResponse).thenReturn(searchResponse);
+
+            context.restoreAuthSystemState();
+            ArrayList<ImportRecord> collection2match = getRecords4();
+            Collection<ImportRecord> recordsImported = pubmedImportMetadataServiceImpl.getRecords("test query", 0, 1);
+            assertEquals(1, recordsImported.size());
+            matchRecords(new ArrayList<ImportRecord>(recordsImported), collection2match);
+        } finally {
+            liveImportClientImpl.setHttpClient(originalHttpClient);
+        }
+    }
+
     private ArrayList<ImportRecord> getRecords() {
         ArrayList<ImportRecord> records = new ArrayList<>();
-        List<MetadatumDTO> metadatums  = new ArrayList<MetadatumDTO>();
+        List<MetadatumDTO> metadatums  = new ArrayList<>();
         //define first record
         MetadatumDTO title = createMetadatumDTO("dc","title", null,
                 "Teaching strategies of clinical reasoning in advanced nursing clinical practice: A scoping review.");
@@ -345,6 +371,26 @@ public class PubmedImportMetadataSourceServiceIT extends AbstractLiveImportInteg
         metadatums.add(doiIdentifier);
         metadatums.add(dcType);
         metadatums.add(status);
+        ImportRecord record = new ImportRecord(metadatums);
+
+        records.add(record);
+        return records;
+    }
+
+    private ArrayList<ImportRecord> getRecords4() {
+        ArrayList<ImportRecord> records = new ArrayList<>();
+        List<MetadatumDTO> metadatums = new ArrayList<>();
+        MetadatumDTO title = createMetadatumDTO("dc", "title", null,
+            "Role of Escherichia coli in bacteria.");
+        MetadatumDTO description = createMetadatumDTO("dc", "description", "abstract",
+            "OBJECTIVE: Expression of kcat enzymes.\n\n" +
+            "RESULTS: The ratio r2 with deep nested text.\n\n" +
+            "CONCLUSIONS: Entirely italic conclusion.");
+        MetadatumDTO identifierOther = createMetadatumDTO("dc", "identifier", "pmid", "99999999");
+
+        metadatums.add(title);
+        metadatums.add(description);
+        metadatums.add(identifierOther);
         ImportRecord record = new ImportRecord(metadatums);
 
         records.add(record);
