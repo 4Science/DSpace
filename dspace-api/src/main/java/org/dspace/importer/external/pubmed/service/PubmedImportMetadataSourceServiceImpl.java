@@ -13,6 +13,7 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
 import java.io.StringReader;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedList;
@@ -20,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.Callable;
+import javax.annotation.Resource;
 
 import com.google.common.io.CharStreams;
 import org.apache.commons.lang3.StringUtils;
@@ -64,6 +66,9 @@ public class PubmedImportMetadataSourceServiceImpl extends AbstractImportMetadat
 
     @Autowired
     private LiveImportClient liveImportClient;
+
+    @Resource(name = "fieldsToJoinValuesMap")
+    private List<String> fieldsToJoinValuesMap;
 
     /**
      * Set the file extensions supported by this metadata service
@@ -237,7 +242,6 @@ public class PubmedImportMetadataSourceServiceImpl extends AbstractImportMetadat
 
     private String getSingleElementValue(String src, String elementName) {
         String value = null;
-
         try {
             SAXBuilder saxBuilder = XMLUtils.getSAXBuilder();
             // To properly parse PubMed responses, we must allow DOCTYPEs overall. But, we can still apply all the
@@ -361,13 +365,10 @@ public class PubmedImportMetadataSourceServiceImpl extends AbstractImportMetadat
                         + " attempts to contact the PubMed service, a correct answer could not be received."
                         + " The request was made with this URL:" + uriBuilder2.toString());
             }
-
             List<Element> elements = splitToRecords(response2);
-
             for (Element record : elements) {
                 records.add(transformSourceRecords(record));
             }
-
             return records;
         }
     }
@@ -382,13 +383,39 @@ public class PubmedImportMetadataSourceServiceImpl extends AbstractImportMetadat
             Document document = saxBuilder.build(new StringReader(recordsSrc));
             Element root = document.getRootElement();
 
-            XPathExpression<Element> xpath =
-                XPathFactory.instance().compile("//PubmedArticle", Filters.element());
-
-            List<Element> recordsList = xpath.evaluate(root);
-            return recordsList;
+            XPathExpression<Element> xpath = XPathFactory.instance().compile("//PubmedArticle", Filters.element());
+            return joinFieldsWithInnerHtml(xpath.evaluate(root));
         } catch (JDOMException | IOException e) {
             return List.of();
+        }
+    }
+
+    private List<Element> joinFieldsWithInnerHtml(List<Element> records) {
+        List<XPathExpression<Element>> fieldXPaths = new ArrayList<>(fieldsToJoinValuesMap.size());
+        for (String field : fieldsToJoinValuesMap) {
+            fieldXPaths.add(XPathFactory.instance().compile(".//" + field, Filters.element()));
+        }
+
+        for (Element record : records) {
+            for (XPathExpression<Element> fieldXPath : fieldXPaths) {
+                for (Element element : fieldXPath.evaluate(record)) {
+                    flattenInnerHtml(element);
+                }
+            }
+        }
+        return records;
+    }
+
+    /**
+     * Replace any inline markup (e.g. {@code <i>}, {@code <sup>}, {@code <sub>}, {@code mml:math}) held by
+     * the given element with the plain concatenation of all of its descendant text, preserving every
+     * character while discarding the markup itself. Elements without child elements are left untouched.
+     *
+     * @param element the element whose inner markup must be flattened
+     */
+    private void flattenInnerHtml(Element element) {
+        if (!element.getChildren().isEmpty()) {
+            element.setText(element.getValue());
         }
     }
 
@@ -429,9 +456,7 @@ public class PubmedImportMetadataSourceServiceImpl extends AbstractImportMetadat
                         + " attempts to contact the PubMed service, a correct answer could not be received."
                         + " The request was made with this URL:" + uriBuilder.toString());
             }
-
             List<Element> elements = splitToRecords(response);
-
             return elements.isEmpty() ? null : transformSourceRecords(elements.get(0));
         }
     }

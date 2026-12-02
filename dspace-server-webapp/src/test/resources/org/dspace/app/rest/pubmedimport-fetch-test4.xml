@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE eSearchResult PUBLIC "-//NLM//DTD esearch 20060628//EN" "https://eutils.ncbi.nlm.nih.gov/eutils/dtd/20060628/esearch.dtd">
+<eSearchResult>
+    <Count>1</Count>
+    <RetMax>1</RetMax>
+    <RetStart>0</RetStart>
+    <QueryKey>1</QueryKey>
+    <WebEnv>MCID_test4_inner_html_tags</WebEnv>
+    <IdList>
+        <Id>99999999</Id>
+    </IdList>
+    <TranslationSet/>
+    <QueryTranslation>"inner html tags"[All Fields]</QueryTranslation>
+</eSearchResult>
