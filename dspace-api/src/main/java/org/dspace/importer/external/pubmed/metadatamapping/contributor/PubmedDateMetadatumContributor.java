@@ -5,7 +5,6 @@
  *
  * http://www.dspace.org/license/
  */
-
 package org.dspace.importer.external.pubmed.metadatamapping.contributor;
 
 import java.time.LocalDate;
@@ -20,7 +19,6 @@ import java.util.Locale;
 
 import org.apache.commons.lang3.StringUtils;
 import org.apache.logging.log4j.Logger;
-import org.dspace.core.I18nUtil;
 import org.dspace.importer.external.metadatamapping.MetadataFieldConfig;
 import org.dspace.importer.external.metadatamapping.MetadataFieldMapping;
 import org.dspace.importer.external.metadatamapping.MetadatumDTO;
@@ -103,8 +101,6 @@ public class PubmedDateMetadatumContributor<T> implements MetadataContributor<T>
     @Override
     public Collection<MetadatumDTO> contributeMetadata(T t) {
         List<MetadatumDTO> values = new LinkedList<>();
-        final Locale defaultLocale = I18nUtil.getDefaultLocale();
-
         try {
             LinkedList<MetadatumDTO> yearList = (LinkedList<MetadatumDTO>) year.contributeMetadata(t);
             LinkedList<MetadatumDTO> monthList = (LinkedList<MetadatumDTO>) month.contributeMetadata(t);
@@ -112,7 +108,7 @@ public class PubmedDateMetadatumContributor<T> implements MetadataContributor<T>
 
             for (int i = 0; i < yearList.size(); i++) {
                 String resultDateString = "";
-                String dateString = "";
+                String dateString;
 
                 DateTimeFormatter resultFormatter;
                 String resultType;
@@ -136,7 +132,7 @@ public class PubmedDateMetadatumContributor<T> implements MetadataContributor<T>
                 while (j < dateFormatsToAttempt.size() && StringUtils.isBlank(resultDateString)) {
                     String dateFormat = dateFormatsToAttempt.get(j);
                     try {
-                        DateTimeFormatter formatter = DateTimeFormatter.ofPattern(dateFormat);
+                        DateTimeFormatter formatter = DateTimeFormatter.ofPattern(dateFormat, Locale.ENGLISH);
                         if (resultType.equals("DAY")) {
                             LocalDate parsedDate = LocalDate.parse(dateString, formatter);
                             resultDateString = resultFormatter.format(parsedDate);
