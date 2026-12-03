@@ -372,20 +372,37 @@ public class S3BitStoreService extends BaseBitStoreService {
     }
 
     /**
-     * @param bucketName
-     * @return whether or not the specified bucket exists
+     * Checks whether the given bucket exists, distinguishing a genuinely missing
+     * bucket from a failure to access an existing one.
+     *
+     * @param bucketName the bucket to probe
+     * @return {@code true} if the bucket exists, {@code false} only when it is not found
+     * @throws RuntimeException if the probe fails for any reason other than the bucket
+     *                          being absent (e.g. an access-denied error on an existing bucket)
      */
-    public boolean doesBucketExist(String bucketName ) {
+    public boolean doesBucketExist(String bucketName) {
         try {
             s3AsyncClient.headBucket(r -> r.bucket(bucketName)).join();
             return true;
         } catch (CompletionException ce) {
-            if (!(ce.getCause() instanceof NoSuchBucketException)) {
-                log.error("headBucket(" + bucketName + ")", ce.getCause());
+            Throwable cause = ce.getCause();
+            if (isBucketNotFound(cause)) {
+                return false;
             }
-
-            return false;
+            log.error("headBucket(" + bucketName + ")", cause);
+            if (cause instanceof RuntimeException runtimeException) {
+                throw runtimeException;
+            }
+            throw ce;
         }
+    }
+
+    private boolean isBucketNotFound(Throwable cause) {
+        if (cause instanceof NoSuchBucketException) {
+            return true;
+        }
+        return cause instanceof AwsServiceException awsException &&
+                awsException.statusCode() == HttpStatusCode.NOT_FOUND;
     }
 
     /**
