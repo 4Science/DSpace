@@ -153,4 +153,12 @@ public interface MediaFilterService {
     public void setLogHandler(DSpaceRunnableHandler handler);
 
     public void setFromDate(LocalDate fromDate);
+
+    /**
+     * Set an additional Solr filter query used to restrict the items processed by
+     * {@link #applyFiltersAllItems(Context, int, String[])}.
+     *
+     * @param solrQuery the Solr query, or null to process all the archived items
+     */
+    public void setSolrQuery(String solrQuery);
 }

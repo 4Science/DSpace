@@ -8,6 +8,7 @@
 package org.dspace.app.mediafilter;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import java.io.IOException;
@@ -17,9 +18,11 @@ import java.sql.SQLException;
 import java.util.Date;
 import java.util.Iterator;
 import java.util.List;
+import java.util.UUID;
 
 import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.dspace.AbstractIntegrationTestWithDatabase;
 import org.dspace.authorize.AuthorizeException;
 import org.dspace.builder.BitstreamBuilder;
@@ -290,6 +293,111 @@ public class MediaFilterIT extends AbstractIntegrationTestWithDatabase {
         checkItemHasBeenProcessed(item1_2_1_b);
         checkItemHasBeenProcessed(item1_2_2_a);
         checkItemHasBeenProcessed(item1_2_2_b);
+    }
+
+    @Test
+    public void mediaFilterScriptSolrQueryTest() throws Exception {
+        // only the items matching the solr query must be processed
+        runDSpaceScript("filter-media", "-x",
+            "search.resourceid:(" + item1_1_a.getID() + " OR " + item2_1_b.getID() + ")");
+        reloadAllItems();
+        checkItemHasBeenProcessed(item1_1_a);
+        checkItemHasBeenProcessed(item2_1_b);
+        checkItemHasBeenNotProcessed(item1_1_b);
+        checkItemHasBeenNotProcessed(item1_2_a);
+        checkItemHasBeenNotProcessed(item2_1_a);
+        checkItemHasBeenNotProcessed(item1_2_2_b);
+
+        // a subsequent run without query must process all the remaining items
+        performMediaFilterScript((Item) null);
+        checkItemHasBeenProcessed(item1_1_b);
+        checkItemHasBeenProcessed(item1_2_a);
+        checkItemHasBeenProcessed(item2_1_a);
+        checkItemHasBeenProcessed(item1_2_2_b);
+    }
+
+    @Test
+    public void mediaFilterScriptSolrQueryCannotBeCombinedTest() throws Exception {
+        String query = "search.resourceid:" + item1_1_a.getID();
+        // the query selects the items on its own: each of these options makes the script pick a different
+        // item source, where the query would be silently discarded, so the script must refuse to start
+        assertEquals("The query option (-x) combined with the identifier (-i) must be rejected", 1,
+            runDSpaceScript("filter-media", "-x", query, "-i", item1_1_a.getHandle()));
+        assertEquals("The query option (-x) combined with the skip (-s) must be rejected", 1,
+            runDSpaceScript("filter-media", "-x", query, "-s", col1_1.getHandle()));
+        assertEquals("The query option (-x) combined with the fromdate (-d) must be rejected", 1,
+            runDSpaceScript("filter-media", "-x", query, "-d", "2020-01-01"));
+        // a rejected run must not process any item
+        reloadAllItems();
+        checkItemHasBeenNotProcessed(item1_1_a);
+        checkItemHasBeenNotProcessed(item1_1_b);
+        checkItemHasBeenNotProcessed(item2_1_a);
+    }
+
+    @Test
+    public void mediaFilterScriptBlankSolrQueryTest() throws Exception {
+        // a blank query is trimmed to null, so the script falls back to processing the whole repository
+        assertEquals(0, runDSpaceScript("filter-media", "-x", "   "));
+        reloadAllItems();
+        checkItemHasBeenProcessed(item1_1_a);
+        checkItemHasBeenProcessed(item1_1_b);
+        checkItemHasBeenProcessed(item1_2_a);
+        checkItemHasBeenProcessed(item2_1_a);
+        checkItemHasBeenProcessed(item2_1_b);
+    }
+
+    @Test
+    public void mediaFilterScriptSolrQueryWithoutMatchesTest() throws Exception {
+        // a well formed query matching no item must complete successfully without processing anything
+        assertEquals(0, runDSpaceScript("filter-media", "-x", "search.resourceid:" + UUID.randomUUID()));
+        reloadAllItems();
+        checkItemHasBeenNotProcessed(item1_1_a);
+        checkItemHasBeenNotProcessed(item1_1_b);
+        checkItemHasBeenNotProcessed(item2_1_a);
+        checkItemHasBeenNotProcessed(item2_1_b);
+    }
+
+    @Test
+    public void mediaFilterScriptInvalidSolrQueryTest() throws Exception {
+        // a malformed query must make the script fail while selecting the items, before any of them is
+        // processed; the context is aborted by the failure, so the items cannot be inspected afterwards
+        Exception exception = assertThrows(Exception.class,
+            () -> runDSpaceScript("filter-media", "-x", "search.resourceid:[unclosed"));
+        assertTrue("The script must fail because of the invalid query, but failed with: " + exception,
+                   StringUtils.contains(ExceptionUtils.getStackTrace(exception),
+                                        "search.resourceid:[unclosed"));
+    }
+
+    @Test
+    public void mediaFilterScriptSolrQueryCombinedWithLastModifiedTest() throws Exception {
+        // the query (-x) and the last modified days (-l) are both applied as filter queries on the same
+        // solr query, so they must intersect: item2_1_b matches the query but is too old to be selected
+        runDSpaceScript("filter-media", "-x",
+            "search.resourceid:(" + item2_1_a.getID() + " OR " + item2_1_b.getID() + ")",
+            "-l", String.valueOf(180 + 10));
+        reloadAllItems();
+        checkItemHasBeenProcessed(item2_1_a);
+        checkItemHasBeenNotProcessed(item2_1_b);
+        // the items excluded by the query must be untouched, even if they have been modified recently
+        checkItemHasBeenNotProcessed(item1_1_a);
+        checkItemHasBeenNotProcessed(item1_1_b);
+    }
+
+    @Test
+    public void mediaFilterScriptSolrQueryCombinedWithSkipBundleTest() throws Exception {
+        context.turnOffAuthorisationSystem();
+        BitstreamBuilder.createBitstream(context, item1_1_a, IOUtils.toInputStream("placeholder"), "TEXT")
+                        .withName("placeholder.txt").guessFormat().build();
+        context.restoreAuthSystemState();
+        // the query (-x) and the bundle exclusion (-b) are both applied as filter queries on the same
+        // solr query, so they must intersect: item1_1_a matches the query but already owns a TEXT bundle
+        runDSpaceScript("filter-media", "-x",
+            "search.resourceid:(" + item1_1_a.getID() + " OR " + item1_1_b.getID() + ")", "-b", "TEXT");
+        reloadAllItems();
+        checkItemHasDerivativePlaceholder(item1_1_a, "TEXT");
+        checkItemHasBeenProcessed(item1_1_b);
+        // the items excluded by the query must be untouched
+        checkItemHasBeenNotProcessed(item1_2_a);
     }
 
     private void checkItemHasBeenNotProcessed(Item item) throws IOException, SQLException, AuthorizeException {
