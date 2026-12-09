@@ -15,7 +15,6 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.concurrent.Callable;
-import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 import org.apache.commons.io.Charsets;
@@ -25,7 +24,6 @@ import org.apache.http.HttpStatus;
 import org.apache.http.client.config.RequestConfig;
 import org.apache.http.client.methods.HttpGet;
 import org.apache.http.impl.client.CloseableHttpClient;
-import org.apache.http.impl.client.HttpClientBuilder;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.dspace.app.client.DSpaceHttpClientFactory;
@@ -36,12 +34,10 @@ import org.dspace.importer.external.datamodel.Query;
 import org.dspace.importer.external.exception.MetadataSourceException;
 import org.dspace.importer.external.service.AbstractImportMetadataSourceService;
 import org.dspace.importer.external.service.components.QuerySource;
-import org.dspace.services.ConfigurationService;
 import org.jdom2.Document;
 import org.jdom2.Element;
 import org.jdom2.JDOMException;
 import org.jdom2.input.SAXBuilder;
-import org.springframework.beans.factory.annotation.Autowired;
 
 /**
  * Implements a data source for querying OpenAIRE
@@ -55,12 +51,6 @@ public class OpenAireProjectImportMetadataSourceServiceImpl extends AbstractImpo
     private static final String ENDPOINT_SEARCH_OPENAIRE = "http://api.openaire.eu/search/projects";
 
     private int timeout = 1000;
-
-    private Supplier<HttpClientBuilder> httpClientBuilderSupplier =
-        () -> DSpaceHttpClientFactory.getInstance().builder(true);
-
-    @Autowired
-    private ConfigurationService configurationService;
 
     /**
      * Initialize the class
@@ -184,10 +174,6 @@ public class OpenAireProjectImportMetadataSourceServiceImpl extends AbstractImpo
     private class SearchByIdCallable implements Callable<List<ImportRecord>> {
         private Query query;
 
-        private SearchByIdCallable(Query query) {
-            this.query = query;
-        }
-
         private SearchByIdCallable(String id) {
             this.query = new Query();
             query.addParameter("id", id);
@@ -225,10 +211,6 @@ public class OpenAireProjectImportMetadataSourceServiceImpl extends AbstractImpo
         }
     }
 
-    public void setHttpClientBuilderSupplier(Supplier<HttpClientBuilder> httpClientBuilderSupplier) {
-        this.httpClientBuilderSupplier = httpClientBuilderSupplier;
-    }
-
     private List<Element> splitToRecords(String recordsSrc) {
         try {
             SAXBuilder saxBuilder = XMLUtils.getSAXBuilder();
@@ -238,7 +220,7 @@ public class OpenAireProjectImportMetadataSourceServiceImpl extends AbstractImpo
                 .flatMap(results -> results.getChildren("result").stream())
                 .collect(Collectors.toList());
         } catch (JDOMException | IOException e) {
-            return new ArrayList<Element>();
+            return new ArrayList<>();
         }
     }
 }
