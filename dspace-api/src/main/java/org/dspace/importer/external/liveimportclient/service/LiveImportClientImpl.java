@@ -36,7 +36,7 @@ import org.dspace.app.client.DSpaceHttpClientFactory;
  */
 public class LiveImportClientImpl implements LiveImportClient {
 
-    private final static Logger log = LogManager.getLogger();
+    private final static Logger log = LogManager.getLogger(LiveImportClientImpl.class);
 
     public static final String URI_PARAMETERS = "uriParameters";
     public static final String HEADER_PARAMETERS = "headerParameters";
