@@ -8105,7 +8105,8 @@ public class WorkspaceItemRestRepositoryIT extends AbstractControllerIntegration
                                    matchMetadata("oairecerif.funding.endDate", "2021-02-28"),
                                    matchMetadata("oairecerif.oamandate", "true"),
                                    matchMetadata("oairecerif.fundingParent", "H2020-EINFRA-2017"),
-                                   matchMetadata("oairecerif.funding.identifier", "777541"),MetadataMatcher.matchMetadataStringStartsWith("dc.description",
+                                   matchMetadata("oairecerif.funding.identifier", "777541"),
+                                        MetadataMatcher.matchMetadataStringStartsWith("dc.description",
                                            "OpenAIRE-Advance continues the mission of OpenAIRE to support"))
                         ));
         } finally {
