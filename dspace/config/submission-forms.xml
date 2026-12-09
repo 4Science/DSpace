@@ -1197,7 +1197,7 @@ it, please enter the types and the actual numbers or codes.</hint>
           <input-type>date</input-type>
           <repeatable>false</repeatable>
           <required />
-          <hint>Date on which the application was physically received at the Patent Authority. Also named Filling Date.</hint>
+          <hint>Date on which the patent application is published (i.e. the information is available to public). This normally occurs 18 months after the filing date or, if priority is claimed, 18 months after the priority date.</hint>
         </field>
       </row>
       <row>
@@ -1215,7 +1215,7 @@ it, please enter the types and the actual numbers or codes.</hint>
         <field>
           <dc-schema>dcterms</dc-schema>
           <dc-element>dateAccepted</dc-element>
-          <label>Approval Date</label>
+          <label>Grant/Issue Date</label>
           <input-type>date</input-type>
           <repeatable>false</repeatable>
           <required />
@@ -1226,11 +1226,11 @@ it, please enter the types and the actual numbers or codes.</hint>
         <field>
           <dc-schema>dcterms</dc-schema>
           <dc-element>dateSubmitted</dc-element>
-          <label>Registration Date</label>
+          <label>Filing Date</label>
           <input-type>date</input-type>
           <repeatable>false</repeatable>
           <required />
-          <hint>Date of making available to the public by printing or similar process of a patent document on which grant has taken place on or before the said date.</hint>
+          <hint>Date on which the application was received by the Patent Authority. It corresponds to the Priority Date when no earlier priority is claimed.</hint>
         </field>
       </row>
       <row>
