@@ -15,24 +15,18 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.concurrent.Callable;
-import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 import org.apache.commons.io.Charsets;
 import org.apache.commons.io.IOUtils;
-import org.apache.commons.lang3.StringUtils;
-import org.apache.http.HttpHost;
 import org.apache.http.HttpResponse;
 import org.apache.http.HttpStatus;
-import org.apache.http.client.HttpClient;
 import org.apache.http.client.config.RequestConfig;
-import org.apache.http.client.config.RequestConfig.Builder;
 import org.apache.http.client.methods.HttpGet;
-import org.apache.http.impl.client.HttpClientBuilder;
-import org.apache.http.impl.client.HttpClients;
-import org.apache.http.impl.conn.DefaultProxyRoutePlanner;
+import org.apache.http.impl.client.CloseableHttpClient;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.dspace.app.client.DSpaceHttpClientFactory;
 import org.dspace.app.util.XMLUtils;
 import org.dspace.content.Item;
 import org.dspace.importer.external.datamodel.ImportRecord;
@@ -40,12 +34,10 @@ import org.dspace.importer.external.datamodel.Query;
 import org.dspace.importer.external.exception.MetadataSourceException;
 import org.dspace.importer.external.service.AbstractImportMetadataSourceService;
 import org.dspace.importer.external.service.components.QuerySource;
-import org.dspace.services.ConfigurationService;
 import org.jdom2.Document;
 import org.jdom2.Element;
 import org.jdom2.JDOMException;
 import org.jdom2.input.SAXBuilder;
-import org.springframework.beans.factory.annotation.Autowired;
 
 /**
  * Implements a data source for querying OpenAIRE
@@ -59,11 +51,6 @@ public class OpenAireProjectImportMetadataSourceServiceImpl extends AbstractImpo
     private static final String ENDPOINT_SEARCH_OPENAIRE = "http://api.openaire.eu/search/projects";
 
     private int timeout = 1000;
-
-    private Supplier<HttpClientBuilder> httpClientBuilderSupplier = HttpClients::custom;
-
-    @Autowired
-    private ConfigurationService configurationService;
 
     /**
      * Initialize the class
@@ -156,24 +143,11 @@ public class OpenAireProjectImportMetadataSourceServiceImpl extends AbstractImpo
         public List<ImportRecord> call() throws Exception {
             List<ImportRecord> results = new ArrayList<ImportRecord>();
             String queryString = query.getParameterAsClass("query", String.class);
-            String proxyHost = configurationService.getProperty("http.proxy.host");
-            String proxyPort = configurationService.getProperty("http.proxy.port");
             HttpGet method = null;
-            try {
-                HttpClientBuilder hcBuilder = httpClientBuilderSupplier.get();
-                Builder requestConfigBuilder = RequestConfig.custom();
-                requestConfigBuilder.setConnectionRequestTimeout(timeout);
-
-                if (StringUtils.isNotBlank(proxyHost) && StringUtils.isNotBlank(proxyPort)) {
-                    HttpHost proxy = new HttpHost(proxyHost, Integer.parseInt(proxyPort), "http");
-                    DefaultProxyRoutePlanner routePlanner = new DefaultProxyRoutePlanner(proxy);
-                    hcBuilder.setRoutePlanner(routePlanner);
-                }
-
-                HttpClient client = hcBuilder.build();
+            try (CloseableHttpClient client = DSpaceHttpClientFactory.getInstance().buildWithRequestConfig(
+                RequestConfig.custom().setConnectionRequestTimeout(timeout).build())) {
                 // open session
                 method = new HttpGet(ENDPOINT_SEARCH_OPENAIRE + "?name=" + URLEncoder.encode(queryString));
-                method.setConfig(requestConfigBuilder.build());
                 // Execute the method.
                 HttpResponse httpResponse = client.execute(method);
                 int statusCode = httpResponse.getStatusLine().getStatusCode();
@@ -200,10 +174,6 @@ public class OpenAireProjectImportMetadataSourceServiceImpl extends AbstractImpo
     private class SearchByIdCallable implements Callable<List<ImportRecord>> {
         private Query query;
 
-        private SearchByIdCallable(Query query) {
-            this.query = query;
-        }
-
         private SearchByIdCallable(String id) {
             this.query = new Query();
             query.addParameter("id", id);
@@ -213,23 +183,11 @@ public class OpenAireProjectImportMetadataSourceServiceImpl extends AbstractImpo
         public List<ImportRecord> call() throws Exception {
             List<ImportRecord> results = new ArrayList<ImportRecord>();
             String id = query.getParameterAsClass("id", String.class);
-            String proxyHost = configurationService.getProperty("http.proxy.host");
-            String proxyPort = configurationService.getProperty("http.proxy.port");
             HttpGet method = null;
-            try {
-                HttpClientBuilder hcBuilder = httpClientBuilderSupplier.get();
-                Builder requestConfigBuilder = RequestConfig.custom();
-                requestConfigBuilder.setConnectionRequestTimeout(timeout);
-
-                if (StringUtils.isNotBlank(proxyHost) && StringUtils.isNotBlank(proxyPort)) {
-                    HttpHost proxy = new HttpHost(proxyHost, Integer.parseInt(proxyPort), "http");
-                    DefaultProxyRoutePlanner routePlanner = new DefaultProxyRoutePlanner(proxy);
-                    hcBuilder.setRoutePlanner(routePlanner);
-                }
-                HttpClient client = hcBuilder.build();
+            try (CloseableHttpClient client = DSpaceHttpClientFactory.getInstance().buildWithRequestConfig(
+                RequestConfig.custom().setConnectionRequestTimeout(timeout).build())) {
                 // open session
                 method = new HttpGet(ENDPOINT_SEARCH_OPENAIRE + "?grantID=" + URLEncoder.encode(id));
-                method.setConfig(requestConfigBuilder.build());
                 // Execute the method.
                 HttpResponse httpResponse = client.execute(method);
                 int statusCode = httpResponse.getStatusLine().getStatusCode();
@@ -253,10 +211,6 @@ public class OpenAireProjectImportMetadataSourceServiceImpl extends AbstractImpo
         }
     }
 
-    public void setHttpClientBuilderSupplier(Supplier<HttpClientBuilder> httpClientBuilderSupplier) {
-        this.httpClientBuilderSupplier = httpClientBuilderSupplier;
-    }
-
     private List<Element> splitToRecords(String recordsSrc) {
         try {
             SAXBuilder saxBuilder = XMLUtils.getSAXBuilder();
@@ -266,7 +220,7 @@ public class OpenAireProjectImportMetadataSourceServiceImpl extends AbstractImpo
                 .flatMap(results -> results.getChildren("result").stream())
                 .collect(Collectors.toList());
         } catch (JDOMException | IOException e) {
-            return new ArrayList<Element>();
+            return new ArrayList<>();
         }
     }
 }
