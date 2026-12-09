@@ -1,0 +1,17 @@
+<?xml version="1.0" ?>
+<!DOCTYPE PubmedArticleSet PUBLIC "-//NLM//DTD PubMedArticle, 1st January 2019//EN" "https://dtd.nlm.nih.gov/ncbi/pubmed/out/pubmed_190101.dtd">
+<PubmedArticleSet>
+    <PubmedArticle>
+        <MedlineCitation Status="MEDLINE" Owner="NLM">
+            <PMID Version="1">99999999</PMID>
+            <Article PubModel="Print">
+                <ArticleTitle>Role of <i>Escherichia <b>coli</b></i> in <i></i>bacteria.</ArticleTitle>
+                <Abstract>
+                    <AbstractText Label="OBJECTIVE" NlmCategory="OBJECTIVE">Expression of <i>k<sub>cat</sub></i> enzymes.</AbstractText>
+                    <AbstractText Label="RESULTS" NlmCategory="RESULTS">The ratio r<sup>2</sup> with <b>deep <i>nested</i> text</b>.</AbstractText>
+                    <AbstractText Label="CONCLUSIONS" NlmCategory="CONCLUSIONS"><i>Entirely italic conclusion.</i></AbstractText>
+                </Abstract>
+            </Article>
+        </MedlineCitation>
+    </PubmedArticle>
+</PubmedArticleSet>

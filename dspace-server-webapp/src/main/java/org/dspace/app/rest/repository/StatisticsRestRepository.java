@@ -21,7 +21,7 @@ import org.dspace.app.rest.converter.ConverterService;
 import org.dspace.app.rest.exception.RepositoryMethodNotImplementedException;
 import org.dspace.app.rest.model.StatisticsSupportRest;
 import org.dspace.app.rest.model.UsageReportRest;
-import org.dspace.app.rest.projection.PreventPointsCalculationProjection;
+import org.dspace.app.rest.projection.ExcludeUsageReportPointsProjection;
 import org.dspace.app.rest.projection.Projection;
 import org.dspace.app.rest.utils.DSpaceObjectUtils;
 import org.dspace.app.rest.utils.UsageReportUtils;
@@ -88,13 +88,35 @@ public class StatisticsRestRepository extends DSpaceRestRepository<UsageReportRe
                 throw new IllegalArgumentException("The specified category doesn't exists: " + category);
             }
             Projection projection = utils.obtainProjection();
-            boolean includePoints = !(projection instanceof PreventPointsCalculationProjection);
+            boolean includePoints = !(projection instanceof ExcludeUsageReportPointsProjection);
             usageReportsOfItem = usageReportUtils.getUsageReportsOfDSO(context, dso, category, startDate, endDate,
                                                                        includePoints);
         } catch (SQLException | ParseException | SolrServerException | IOException e) {
             throw new RuntimeException(e.getMessage(), e);
         }
         return converter.toRestPage(usageReportsOfItem, pageable, usageReportsOfItem.size(), utils.obtainProjection());
+    }
+
+    @PreAuthorize("hasPermission(#id, 'usagereport', 'READ')")
+    @SearchRestMethod(name = "report")
+    public UsageReportRest findReport(@Parameter(value = "id", required = true) String id,
+                                       @Parameter(value = "startDate") String startDate,
+                                       @Parameter(value = "endDate") String endDate) {
+        UUID uuidObject = UUID.fromString(StringUtils.substringBefore(id, "_"));
+        String reportId = StringUtils.substringAfter(id, "_");
+
+        UsageReportRest usageReportRest;
+        try {
+            Context context = obtainContext();
+            DSpaceObject dso = dspaceObjectUtil.findDSpaceObject(context, uuidObject);
+            if (dso == null) {
+                throw new ResourceNotFoundException("No DSO found with uuid: " + uuidObject);
+            }
+            usageReportRest = usageReportUtils.createUsageReport(context, dso, reportId, startDate, endDate);
+        } catch (SQLException | ParseException | SolrServerException | IOException e) {
+            throw new RuntimeException(e.getMessage(), e);
+        }
+        return converter.toRest(usageReportRest, utils.obtainProjection());
     }
 
     @Override
