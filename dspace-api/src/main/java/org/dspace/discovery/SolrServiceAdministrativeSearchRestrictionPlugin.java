@@ -8,17 +8,18 @@
 package org.dspace.discovery;
 
 import java.sql.SQLException;
-import java.util.Objects;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 import org.apache.commons.lang3.StringUtils;
+import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.apache.solr.client.solrj.SolrQuery;
 import org.dspace.authorize.service.AuthorizeService;
 import org.dspace.core.Context;
 import org.dspace.core.LogHelper;
+import org.dspace.eperson.EPerson;
+import org.dspace.eperson.Group;
 import org.dspace.eperson.service.GroupService;
+import org.dspace.services.factory.DSpaceServicesFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
@@ -28,8 +29,8 @@ import org.springframework.beans.factory.annotation.Autowired;
  */
 public class SolrServiceAdministrativeSearchRestrictionPlugin implements SolrServiceSearchPlugin {
 
-    private static final Logger log =
-        org.apache.logging.log4j.LogManager.getLogger(SolrServiceAdministrativeSearchRestrictionPlugin.class);
+    private static final Logger log = LogManager.getLogger(SolrServiceAdministrativeSearchRestrictionPlugin.class);
+
     public static final String SEARCH_CONFIGURATION_PREFIX = "administrative";
 
     @Autowired
@@ -46,34 +47,44 @@ public class SolrServiceAdministrativeSearchRestrictionPlugin implements SolrSer
     @Override
     public void additionalSearchParameters(Context context, DiscoverQuery discoveryQuery, SolrQuery solrQuery) {
         try {
-
             // Only apply this plugin to administrative searches
             if (!isAdministrativeConfiguration(discoveryQuery)) {
                 return;
             }
-
             // Only apply this plugin to non-administrators
             if (isAdmin(context)) {
                 return;
             }
-
             // Only apply this plugin to community / collection administrators
             if (!isCommunityCollAdmin(context)) {
                 return;
             }
+            // Build the e-person and groups clause with the correct "e"/"g" prefixes
+            EPerson currentUser = context.getCurrentUser();
+            StringBuilder epersonAndGroupClause = new StringBuilder();
+            if (currentUser != null) {
+                epersonAndGroupClause.append("e").append(currentUser.getID());
+            }
+            for (Group group : groupService.allMemberGroupsSet(context, currentUser)) {
+                if (!epersonAndGroupClause.isEmpty()) {
+                    epersonAndGroupClause.append(" OR g").append(group.getID());
+                } else {
+                    epersonAndGroupClause.append("g").append(group.getID());
+                }
+            }
 
-            // Applies filter query to restrict search results to only those that are administrate by the current user
-            solrQuery.addFilterQuery(
-                Stream.concat(
-                          groupService.allMemberGroupsSet(context, context.getCurrentUser())
-                                      .stream()
-                                      .map(group -> "g" + group.getID()),
-                          Stream.of(context.getCurrentUser())
-                                .filter(Objects::nonNull)
-                                .map(eperson -> String.valueOf(eperson.getID()))
-                      )
-                      .collect(Collectors.joining(" OR ", "admin:(", ")"))
-            );
+            StringBuilder resourceQuery = new StringBuilder();
+            resourceQuery.append("admin:(").append(epersonAndGroupClause).append(")");
+            String locations = DSpaceServicesFactory.getInstance()
+                                                     .getServiceManager()
+                                                     .getServiceByName(SearchService.class.getName(),
+                                                                       SearchService.class)
+                                                     .createLocationQueryForAdministrableDSOs(
+                                                         epersonAndGroupClause.toString());
+            if (StringUtils.isNotBlank(locations)) {
+                resourceQuery.append(" OR ").append(locations);
+            }
+            solrQuery.addFilterQuery(resourceQuery.toString());
         } catch (SQLException e) {
             log.error(LogHelper.getHeader(context, "Error while adding resource policy information to query", ""), e);
         }
