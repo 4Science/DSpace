@@ -70,9 +70,8 @@ import org.apache.http.HttpVersion;
 import org.apache.http.client.methods.CloseableHttpResponse;
 import org.apache.http.client.methods.HttpGet;
 import org.apache.http.impl.client.CloseableHttpClient;
-import org.apache.http.impl.client.HttpClientBuilder;
-import org.apache.http.impl.client.HttpClients;
 import org.apache.http.message.BasicStatusLine;
+import org.dspace.app.client.DSpaceHttpClientFactory;
 import org.dspace.app.ldn.NotifyServiceEntity;
 import org.dspace.app.rest.converter.ItemConverter;
 import org.dspace.app.rest.matcher.CollectionMatcher;
@@ -124,7 +123,6 @@ import org.dspace.eperson.EPerson;
 import org.dspace.eperson.Group;
 import org.dspace.eperson.factory.EPersonServiceFactory;
 import org.dspace.eperson.service.GroupService;
-import org.dspace.importer.external.openaire.service.OpenAireProjectImportMetadataSourceServiceImpl;
 import org.dspace.services.ConfigurationService;
 import org.dspace.services.factory.DSpaceServicesFactory;
 import org.dspace.submit.model.AccessConditionConfiguration;
@@ -137,6 +135,7 @@ import org.hamcrest.Matchers;
 import org.junit.Before;
 import org.junit.Ignore;
 import org.junit.Test;
+import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.mock.web.MockMultipartFile;
@@ -170,9 +169,6 @@ public class WorkspaceItemRestRepositoryIT extends AbstractControllerIntegration
 
     @Autowired
     private AuthorizeService authorizeService;
-
-    @Autowired
-    private OpenAireProjectImportMetadataSourceServiceImpl openAireService;
 
     private AccessConditionConfiguration accessConditionConfiguration;
 
@@ -8052,13 +8048,9 @@ public class WorkspaceItemRestRepositoryIT extends AbstractControllerIntegration
 
     }
 
-    @Ignore
     @Test
     public void createWorkspaceItemFromExternalSourceOpenAIRE_Test() throws Exception {
-        //We turn off the authorization system in order to create the structure as defined below
         context.turnOffAuthorisationSystem();
-        //** GIVEN **
-        //1. A community-collection structure with one parent community with sub-community and two collections.
         parentCommunity = CommunityBuilder.createCommunity(context)
                                           .withName("Parent Community")
                                           .build();
@@ -8068,63 +8060,55 @@ public class WorkspaceItemRestRepositoryIT extends AbstractControllerIntegration
         Collection col1 = CollectionBuilder.createCollection(context, child1)
                                            .withName("Collection 1")
                                            .build();
-
         context.restoreAuthSystemState();
 
-        HttpClientBuilder httpClientBuilder = Mockito.mock(HttpClientBuilder.class);
-        CloseableHttpClient httpClient = Mockito.mock(CloseableHttpClient.class);
-        Mockito.when(httpClientBuilder.build()).thenReturn(httpClient);
-        InputStream openaireResponseStream = getClass().getResourceAsStream("openaire-response.xml");
-
+        // mock the OpenAIRE HTTP response
         BasicStatusLine statusLine = new BasicStatusLine(new HttpVersion(1, 1), HttpStatus.SC_OK, "OK");
         HttpEntity httpEntity = Mockito.mock(HttpEntity.class);
         CloseableHttpResponse response = Mockito.mock(CloseableHttpResponse.class);
         Mockito.when(response.getStatusLine()).thenReturn(statusLine);
         Mockito.when(response.getEntity()).thenReturn(httpEntity);
-        Mockito.when(httpEntity.getContent()).thenReturn(openaireResponseStream);
+        Mockito.when(httpEntity.getContent()).thenReturn(getClass().getResourceAsStream("openaire-response.xml"));
+        CloseableHttpClient httpClient = Mockito.mock(CloseableHttpClient.class);
         Mockito.when(httpClient.execute(Mockito.any(HttpGet.class))).thenReturn(response);
 
+        DSpaceHttpClientFactory factoryMock = Mockito.mock(DSpaceHttpClientFactory.class);
+        Mockito.when(factoryMock.buildWithRequestConfig(Mockito.any())).thenReturn(httpClient);
+
         Integer workspaceItemId = null;
-        try {
-            openAireService.setHttpClientBuilderSupplier(() -> httpClientBuilder);
-            ObjectMapper mapper = new ObjectMapper();
-            // You have to be an admin to create an Item from an ExternalDataObject
+        try (MockedStatic<DSpaceHttpClientFactory> mockedFactory = Mockito.mockStatic(DSpaceHttpClientFactory.class)) {
+            mockedFactory.when(DSpaceHttpClientFactory::getInstance).thenReturn(factoryMock);
+
             String token = getAuthToken(admin.getEmail(), password);
-            MvcResult mvcResult = getClient(token)
-                    .perform(post("/api/submission/workspaceitems?owningCollection=" + col1.getID().toString())
+            String body = getClient(token)
+                    .perform(post("/api/submission/workspaceitems")
+                                          .param("owningCollection", col1.getID().toString())
+                                          .param("embed", "item")
                             .contentType(parseMediaType(TEXT_URI_LIST_VALUE))
-                            .content("https://localhost:8080/server/api/integration/"
-                                    + "externalsources/openaireProject/entryValues/777541"))
-                    .andExpect(status().isCreated()).andReturn();
+                            .content("https://localhost:8080/server/api/integration/externalsources" +
+                                                   "/openaireProject/entryValues/777541"))
+                    .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
 
-            String content = mvcResult.getResponse().getContentAsString();
-            Map<String,Object> map = mapper.readValue(content, Map.class);
-            workspaceItemId = (Integer) map.get("id");
-            String itemUuidString = String.valueOf(((Map) ((Map) map.get("_embedded")).get("item")).get("uuid"));
-
-            getClient(token).perform(get("/api/submission/workspaceitems/" + workspaceItemId))
-                        .andExpect(status().isOk())
-                        .andExpect(jsonPath("$", Matchers.allOf(
-                                hasJsonPath("$.id", is(workspaceItemId)),
-                                hasJsonPath("$.type", is("workspaceitem")),
-                                hasJsonPath("$._embedded.item", Matchers.allOf(
-                                hasJsonPath("$.id", is(itemUuidString)),
-                                hasJsonPath("$.uuid", is(itemUuidString)),
-                                hasJsonPath("$.type", is("item")),
-                                hasJsonPath("$.metadata", Matchers.allOf(
-                                   MetadataMatcher.matchMetadata("dc.title", "OpenAIRE Advancing Open Scholarship"),
-                                   MetadataMatcher.matchMetadata("oairecerif.acronym", "OpenAIRE-Advance"),
-                                   MetadataMatcher.matchMetadata("oairecerif.funding.startDate", "2018-01-01"),
-                                   MetadataMatcher.matchMetadata("oairecerif.funding.endDate", "2021-02-28"),
-                                   MetadataMatcher.matchMetadata("oairecerif.oamandate", "true"),
-                                   MetadataMatcher.matchMetadata("oairecerif.fundingParent", "H2020-EINFRA-2017"),
-                                   MetadataMatcher.matchMetadataStringStartsWith("dc.description",
-                                           "OpenAIRE-Advance continues the mission of OpenAIRE to support"),
-                                   MetadataMatcher.matchMetadata("oairecerif.funding.identifier", "777541")
-                                )))))
+            workspaceItemId = read(body, "$.id");
+            String itemUuid = read(body, "$._embedded.item.id");
+            getClient(token).perform(get("/api/submission/workspaceitems/" + workspaceItemId)
+                        .param("embed", "item"))
+                            .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.id", is(workspaceItemId)))
+                            .andExpect(jsonPath("$.type", is("workspaceitem")))
+                            .andExpect(jsonPath("$._embedded.item.uuid", is(itemUuid)))
+                                .andExpect(jsonPath("$._embedded.item.type", is("item")))
+                                .andExpect(jsonPath("$._embedded.item.metadata", Matchers.allOf(
+                                   matchMetadata("dc.title", "OpenAIRE Advancing Open Scholarship"),
+                                   matchMetadata("oairecerif.acronym", "OpenAIRE-Advance"),
+                                   matchMetadata("oairecerif.funding.startDate", "2018-01-01"),
+                                   matchMetadata("oairecerif.funding.endDate", "2021-02-28"),
+                                   matchMetadata("oairecerif.oamandate", "true"),
+                                   matchMetadata("oairecerif.fundingParent", "H2020-EINFRA-2017"),
+                                   matchMetadata("oairecerif.funding.identifier", "777541"),MetadataMatcher.matchMetadataStringStartsWith("dc.description",
+                                           "OpenAIRE-Advance continues the mission of OpenAIRE to support"))
                         ));
         } finally {
-            openAireService.setHttpClientBuilderSupplier(HttpClients::custom);
             WorkspaceItemBuilder.deleteWorkspaceItem(workspaceItemId);
         }
     }
