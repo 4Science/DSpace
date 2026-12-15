@@ -14,6 +14,7 @@ import static org.hamcrest.Matchers.is;
 
 import java.util.Map;
 
+import org.dspace.content.Item;
 import org.hamcrest.Matcher;
 
 /**
@@ -81,6 +82,43 @@ public class ItemAuthorityMatcher {
             hasJsonPath("$.type", is(type)),
             hasJsonPath("$.otherInformation", is(otherInformation))
         );
+    }
+
+    /**
+     * Matcher for an entry of an item based lookup, whose value is always the item name.
+     *
+     * @param item             the item the entry points to
+     * @param display          the label shown to the submitter
+     * @param otherInformation the extra metadata attached to the entry
+     * @return the matcher
+     */
+    public static Matcher<? super Object> matchItemAuthorityEntry(Item item, String display,
+                                                                  Map<String, String> otherInformation) {
+        return matchItemAuthorityWithOtherInformations(item.getID().toString(), display, item.getName(),
+            "vocabularyEntry", otherInformation);
+    }
+
+    /**
+     * The extra metadata that the author affiliation generator attaches to an entry.
+     *
+     * @param orgUnit the affiliation the entry refers to
+     * @return the expected otherInformation map
+     */
+    public static Map<String, String> authorAffiliationExtras(Item orgUnit) {
+        String affiliation = orgUnit.getName() + "::" + orgUnit.getID();
+        return Map.of("oairecerif_author_affiliation", affiliation,
+                      "data-oairecerif_author_affiliation", affiliation);
+    }
+
+    /**
+     * The extra metadata that the ORCID generator attaches to an entry.
+     *
+     * @param orcid the ORCID of the person the entry refers to
+     * @return the expected otherInformation map
+     */
+    public static Map<String, String> orcidExtras(String orcid) {
+        return Map.of("person_identifier_orcid", orcid,
+                      "data-person_identifier_orcid", orcid);
     }
 
     public static Matcher<? super Object> matchItemAuthorityWithOtherInformations(String authority, String display,

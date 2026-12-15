@@ -138,7 +138,7 @@ public class ItemAuthority implements ChoiceAuthority, LinkableEntityAuthority {
 
         if (entityTypes != null && entityTypes.length > 0) {
             String filter = Arrays.stream(entityTypes)
-                .map(entityType -> "dspace.entity.type:" + entityType)
+                .map(entityType -> "search.entitytype:\"" + entityType + "\"")
                 .collect(Collectors.joining(" OR "));
             solrQuery.addFilterQuery(filter);
         }

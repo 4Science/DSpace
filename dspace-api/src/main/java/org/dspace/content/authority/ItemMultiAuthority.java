@@ -11,7 +11,6 @@ import java.sql.SQLException;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
-import java.util.Map.Entry;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
@@ -22,6 +21,7 @@ import org.apache.solr.client.solrj.SolrClient;
 import org.apache.solr.client.solrj.SolrQuery;
 import org.apache.solr.client.solrj.response.QueryResponse;
 import org.dspace.content.DSpaceObject;
+import org.dspace.content.Item;
 import org.dspace.content.authority.factory.ItemAuthorityServiceFactory;
 import org.dspace.content.authority.service.ItemAuthorityService;
 import org.dspace.content.factory.ContentServiceFactory;
@@ -39,18 +39,13 @@ import org.dspace.utils.DSpace;
  * @author Mykhaylo Boychuk (4Science.it)
  */
 public class ItemMultiAuthority implements LinkableEntityAuthority {
-    private static Logger log = LogManager.getLogger(ItemAuthority.class);
+
+    private static Logger log = LogManager.getLogger(ItemMultiAuthority.class);
 
     private ItemService itemService = ContentServiceFactory.getInstance().getItemService();
 
     /** the name assigned to the specific instance by the PluginService, @see {@link NameAwarePlugin} **/
     private String authorityName;
-
-    /**
-     * the metadata managed by the plugin instance, derived from its authority name
-     * in the form schema_element_qualifier
-     */
-    private String field;
 
     private DSpace dspace = new DSpace();
 
@@ -93,11 +88,14 @@ public class ItemMultiAuthority implements LinkableEntityAuthority {
         solrQuery.setQuery(luceneQuery);
         solrQuery.setStart(start);
         solrQuery.setRows(limit);
+        solrQuery.addFilterQuery("search.resourcetype:" + Item.class.getSimpleName());
+        solrQuery.addFilterQuery("withdrawn:false");
+        solrQuery.addFilterQuery("NOT(discoverable:false)");
 
         String[] entityTypes = getLinkedEntityTypes();
         if (entityTypes != null && entityTypes.length > 0) {
             String filter = Arrays.stream(entityTypes)
-                .map(entityType -> "dspace.entity.type:" + entityType)
+                .map(entityType -> "search.entitytype:\"" + entityType + "\"")
                 .collect(Collectors.joining(" OR "));
             solrQuery.addFilterQuery(filter);
         }
@@ -149,15 +147,6 @@ public class ItemMultiAuthority implements LinkableEntityAuthority {
     @Override
     public void setPluginInstanceName(String name) {
         authorityName = name;
-        for (Entry conf : configurationService.getProperties().entrySet()) {
-            if (StringUtils.startsWith((String) conf.getKey(), ChoiceAuthorityServiceImpl.CHOICES_PLUGIN_PREFIX)
-                    && StringUtils.equals((String) conf.getValue(), authorityName)) {
-                field = ((String) conf.getKey()).substring(ChoiceAuthorityServiceImpl.CHOICES_PLUGIN_PREFIX.length())
-                        .replace(".", "_");
-                // exit the look immediately as we have found it
-                break;
-            }
-        }
     }
 
     @Override
@@ -167,7 +156,7 @@ public class ItemMultiAuthority implements LinkableEntityAuthority {
 
     @Override
     public String[] getLinkedEntityTypes() {
-        return configurationService.getArrayProperty("cris.ItemAuthority." + field + ".entityType");
+        return configurationService.getArrayProperty("cris.ItemAuthority." + authorityName + ".entityType");
     }
 
     @Override

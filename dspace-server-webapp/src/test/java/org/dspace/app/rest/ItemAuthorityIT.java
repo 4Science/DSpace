@@ -7,7 +7,10 @@
  */
 package org.dspace.app.rest;
 
+import static org.dspace.app.rest.matcher.ItemAuthorityMatcher.authorAffiliationExtras;
+import static org.dspace.app.rest.matcher.ItemAuthorityMatcher.matchItemAuthorityEntry;
 import static org.dspace.app.rest.matcher.ItemAuthorityMatcher.matchItemAuthorityProperties;
+import static org.dspace.app.rest.matcher.ItemAuthorityMatcher.orcidExtras;
 import static org.hamcrest.Matchers.contains;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -82,39 +85,39 @@ public class ItemAuthorityIT extends AbstractControllerIntegrationTest {
         context.turnOffAuthorisationSystem();
 
         parentCommunity = CommunityBuilder.createCommunity(context).build();
-        Collection col1 = CollectionBuilder.createCollection(context, parentCommunity)
+        Collection personCollection = CollectionBuilder.createCollection(context, parentCommunity)
                 .withName("Test collection")
+                .withEntityType("Person")
+                .build();
+        Collection orgUnitCollection = CollectionBuilder.createCollection(context, parentCommunity)
+                .withName("Test OrgUnit collection")
+                .withEntityType("OrgUnit")
                 .build();
 
-        Item orgUnit_1 = ItemBuilder.createItem(context, col1)
+        Item orgUnit_1 = ItemBuilder.createItem(context, orgUnitCollection)
                 .withTitle("OrgUnit_1")
-                .withEntityType("orgunit")
                 .build();
 
-        Item orgUnit_2 = ItemBuilder.createItem(context, col1)
+        Item orgUnit_2 = ItemBuilder.createItem(context, orgUnitCollection)
                 .withTitle("OrgUnit_2")
-                .withEntityType("orgunit")
                 .build();
 
-        Item author_1 = ItemBuilder.createItem(context, col1)
+        Item author_1 = ItemBuilder.createItem(context, personCollection)
                 .withTitle("Author 1")
-                .withEntityType("person")
                 .withPersonMainAffiliation(orgUnit_1.getName(), orgUnit_1.getID().toString())
                 .withPersonAffiliation(orgUnit_1.getName(), orgUnit_1.getID().toString())
                 .build();
 
-        Item author_2 = ItemBuilder.createItem(context, col1)
+        Item author_2 = ItemBuilder.createItem(context, personCollection)
                 .withTitle("Author 2")
                 .withPersonMainAffiliation(orgUnit_1.getName(), orgUnit_1.getID().toString())
                 .withPersonAffiliation(orgUnit_1.getName(), orgUnit_1.getID().toString())
-                .withEntityType("person")
                 .build();
 
-        Item author_3 = ItemBuilder.createItem(context, col1)
+        Item author_3 = ItemBuilder.createItem(context, personCollection)
                 .withTitle("Author 3")
                 .withPersonMainAffiliation(orgUnit_2.getName(), orgUnit_2.getID().toString())
                 .withPersonAffiliation(orgUnit_2.getName(), orgUnit_2.getID().toString())
-                .withEntityType("person")
                 .build();
 
         context.restoreAuthSystemState();
@@ -122,7 +125,7 @@ public class ItemAuthorityIT extends AbstractControllerIntegrationTest {
         String token = getAuthToken(eperson.getEmail(), password);
         getClient(token).perform(get("/api/submission/vocabularies/AuthorAuthority/entries")
                         .param("metadata", "dc.contributor.author")
-                        .param("collection", col1.getID().toString())
+                        .param("collection", personCollection.getID().toString())
                         .param("filter", "author"))
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$._embedded.entries", Matchers.containsInAnyOrder(
@@ -147,38 +150,40 @@ public class ItemAuthorityIT extends AbstractControllerIntegrationTest {
                         )))
                         .andExpect(jsonPath("$.page.totalElements", Matchers.is(3)));
     }
+
     @Test
     public void alternativeNamesAuthorityTest() throws Exception {
         context.turnOffAuthorisationSystem();
 
         parentCommunity = CommunityBuilder.createCommunity(context).build();
-        Collection col1 = CollectionBuilder.createCollection(context, parentCommunity)
+        Collection personCollection = CollectionBuilder.createCollection(context, parentCommunity)
                 .withName("Test collection")
+                .withEntityType("Person")
+                .build();
+        Collection orgUnitCollection = CollectionBuilder.createCollection(context, parentCommunity)
+                .withName("Test OrgUnit collection")
+                .withEntityType("OrgUnit")
                 .build();
 
-        Item orgUnit_1 = ItemBuilder.createItem(context, col1)
+        Item orgUnit_1 = ItemBuilder.createItem(context, orgUnitCollection)
                 .withTitle("OrgUnit_1")
-                .withEntityType("orgunit")
                 .build();
 
-        Item author_1 = ItemBuilder.createItem(context, col1)
+        Item author_1 = ItemBuilder.createItem(context, personCollection)
                 .withTitle("Author 1")
                 .withVariantName("Author Variant")
-                .withEntityType("person")
                 .withPersonAffiliation(orgUnit_1.getName(), orgUnit_1.getID().toString())
                 .build();
 
-        Item author_2 = ItemBuilder.createItem(context, col1)
+        Item author_2 = ItemBuilder.createItem(context, personCollection)
                 .withTitle("Author 2")
                 .withVariantName("Author 2 Variant")
                 .withPersonAffiliation(orgUnit_1.getName(), orgUnit_1.getID().toString())
-                .withEntityType("person")
                 .build();
 
-        Item author_3 = ItemBuilder.createItem(context, col1)
+        Item author_3 = ItemBuilder.createItem(context, personCollection)
                 .withTitle("Author 3")
                 .withPersonAffiliation(orgUnit_1.getName(), orgUnit_1.getID().toString())
-                .withEntityType("person")
                 .build();
 
         context.restoreAuthSystemState();
@@ -195,7 +200,7 @@ public class ItemAuthorityIT extends AbstractControllerIntegrationTest {
         String token = getAuthToken(eperson.getEmail(), password);
         getClient(token).perform(get("/api/submission/vocabularies/AuthorAuthority/entries")
                         .param("metadata", "dc.contributor.author")
-                        .param("collection", col1.getID().toString())
+                        .param("collection", personCollection.getID().toString())
                         .param("filter", "author"))
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$._embedded.entries", Matchers.containsInAnyOrder(
@@ -216,19 +221,13 @@ public class ItemAuthorityIT extends AbstractControllerIntegrationTest {
        context.turnOffAuthorisationSystem();
 
        configurationService.setProperty("plugin.named.org.dspace.content.authority.ChoiceAuthority",
-                new String[] {
-                        "org.dspace.content.authority.ItemMultiAuthority = AuthorAuthority",
-                        "org.dspace.content.authority.ItemAuthority = OrgUnitAuthority"
-                });
+                         new String[] { "org.dspace.content.authority.ItemMultiAuthority = AuthorAuthority" });
 
-       configurationService.setProperty("solr.authority.server", "${solr.server}/authority");
        configurationService.setProperty("choices.plugin.dc.contributor.author", "AuthorAuthority");
        configurationService.setProperty("choices.presentation.dc.contributor.author", "authorLookup");
        configurationService.setProperty("authority.controlled.dc.contributor.author", "true");
 
-       configurationService.setProperty("choices.plugin.person.affiliation.name", "OrgUnitAuthority");
-       configurationService.setProperty("choices.presentation.person.affiliation.name", "authorLookup");
-       configurationService.setProperty("authority.controlled.person.affiliation.name", "true");
+       configurationService.setProperty("cris.ItemAuthority.AuthorAuthority.entityType", "Person");
 
        // These clears have to happen so that the config is actually reloaded in those classes. This is needed for
        // the properties that we're altering above and this is only used within the tests
@@ -236,64 +235,63 @@ public class ItemAuthorityIT extends AbstractControllerIntegrationTest {
        choiceAuthorityService.clearCache();
 
        parentCommunity = CommunityBuilder.createCommunity(context).build();
-       Collection col1 = CollectionBuilder.createCollection(context, parentCommunity).build();
 
-       Item orgUnit_1 = ItemBuilder.createItem(context, col1)
-                                   .withTitle("OrgUnit_1")
-                                   .withEntityType("orgunit")
+       Collection personCollection = CollectionBuilder.createCollection(context, parentCommunity)
+                                                      .withEntityType("Person")
+                                                      .build();
+
+       Collection orgUnitCollection = CollectionBuilder.createCollection(context, parentCommunity)
+                                                       .withEntityType("OrgUnit")
+                                                       .build();
+
+       Item orgUnit_1 = ItemBuilder.createItem(context, orgUnitCollection)
+                                   .withTitle("Università di Bologna")
                                    .build();
 
-       Item orgUnit_2 = ItemBuilder.createItem(context, col1)
-                                   .withTitle("OrgUnit_2")
-                                   .withEntityType("orgunit")
+       Item orgUnit_2 = ItemBuilder.createItem(context, orgUnitCollection)
+                                   .withTitle("Consiglio Nazionale delle Ricerche")
                                    .build();
 
-       Item author_1 = ItemBuilder.createItem(context, col1)
-                                  .withTitle("Author 1")
+       Item author_1 = ItemBuilder.createItem(context, personCollection)
+                                  .withTitle("Rossi, Marco")
                                   .withPersonAffiliation(orgUnit_1.getName(), orgUnit_1.getID().toString())
                                   .withPersonAffiliation(orgUnit_2.getName(), orgUnit_2.getID().toString())
-                                  .withEntityType("person")
+                                  .withOrcidIdentifier("0000-0002-9079-5932")
                                   .build();
 
-       Item author_2 = ItemBuilder.createItem(context, col1)
-                                  .withTitle("Author 2")
+       Item author_2 = ItemBuilder.createItem(context, personCollection)
+                                  .withTitle("Rossi, Giulia")
                                   .withPersonAffiliation(orgUnit_2.getName(), orgUnit_2.getID().toString())
-                                  .withEntityType("person")
+                                  .withOrcidIdentifier("0000-0001-5000-0007")
                                   .build();
+
+       // Matches the lookup text but is not a Person: the entity type filter must exclude it
+       ItemBuilder.createItem(context, orgUnitCollection)
+                  .withTitle("Fondazione Rossi")
+                  .build();
 
        context.restoreAuthSystemState();
 
        String token = getAuthToken(eperson.getEmail(), password);
        getClient(token).perform(get("/api/submission/vocabularies/AuthorAuthority/entries")
                        .param("metadata", "dc.contributor.author")
-                       .param("collection", col1.getID().toString())
-                       .param("filter", "author"))
+                       .param("collection", personCollection.getID().toString())
+                       .param("filter", "Rossi"))
                        .andExpect(status().isOk())
                        .andExpect(jsonPath("$._embedded.entries", Matchers.containsInAnyOrder(
-                               // filled with AuthorAuthority extra metadata generator
-                               ItemAuthorityMatcher.matchItemAuthorityWithOtherInformations(author_1.getID().toString(),
-                               "Author 1(OrgUnit_1)", "Author 1", "vocabularyEntry",
-                               Map.of("data-oairecerif_author_affiliation", "OrgUnit_1::" + orgUnit_1.getID(),
-                                   "oairecerif_author_affiliation", "OrgUnit_1::" + orgUnit_1.getID())),
-                               ItemAuthorityMatcher.matchItemAuthorityWithOtherInformations(author_1.getID().toString(),
-                               "Author 1(OrgUnit_2)", "Author 1", "vocabularyEntry",
-                               Map.of("data-oairecerif_author_affiliation", "OrgUnit_2::" + orgUnit_2.getID(),
-                                   "oairecerif_author_affiliation", "OrgUnit_2::" + orgUnit_2.getID())),
-                               ItemAuthorityMatcher.matchItemAuthorityWithOtherInformations(author_2.getID().toString(),
-                               "Author 2(OrgUnit_2)", "Author 2", "vocabularyEntry",
-                               Map.of("data-oairecerif_author_affiliation", "OrgUnit_2::" + orgUnit_2.getID(),
-                                   "oairecerif_author_affiliation", "OrgUnit_2::" + orgUnit_2.getID())),
-                               ItemAuthorityMatcher.matchItemAuthorityWithOtherInformations(author_1.getID().toString(),
-                               "Author 1", "Author 1", "vocabularyEntry",
-                               Map.of()),
-                               ItemAuthorityMatcher.matchItemAuthorityWithOtherInformations(author_2.getID().toString(),
-                               "Author 2", "Author 2", "vocabularyEntry",
-                               Map.of()),
-                               // filled with EditorAuthority extra metadata generator
-                               ItemAuthorityMatcher.matchItemAuthorityWithOtherInformations(author_1.getID().toString(),
-                               "Author 1", "Author 1", "vocabularyEntry", Map.of()),
-                               ItemAuthorityMatcher.matchItemAuthorityWithOtherInformations(author_2.getID().toString(),
-                               "Author 2", "Author 2", "vocabularyEntry", Map.of())
+                               // affiliation generator: one entry per affiliation, carrying that affiliation
+                               matchItemAuthorityEntry(author_1, "Rossi, Marco(Università di Bologna)",
+                                       authorAffiliationExtras(orgUnit_1)),
+                               matchItemAuthorityEntry(author_1, "Rossi, Marco(Consiglio Nazionale delle Ricerche)",
+                                       authorAffiliationExtras(orgUnit_2)),
+                               matchItemAuthorityEntry(author_2, "Rossi, Giulia(Consiglio Nazionale delle Ricerche)",
+                                       authorAffiliationExtras(orgUnit_2)),
+                               // orcid generator: a single entry per author, carrying the ORCID
+                               matchItemAuthorityEntry(author_1, "Rossi, Marco", orcidExtras("0000-0002-9079-5932")),
+                               matchItemAuthorityEntry(author_2, "Rossi, Giulia", orcidExtras("0000-0001-5000-0007")),
+                               // EditorAuthority generator: another authority, so a bare entry per author
+                               matchItemAuthorityEntry(author_1, "Rossi, Marco", Map.of()),
+                               matchItemAuthorityEntry(author_2, "Rossi, Giulia", Map.of())
                                )))
                        .andExpect(jsonPath("$.page.totalElements", Matchers.is(7)));
     }
@@ -303,13 +301,13 @@ public class ItemAuthorityIT extends AbstractControllerIntegrationTest {
        context.turnOffAuthorisationSystem();
 
        parentCommunity = CommunityBuilder.createCommunity(context).build();
-       Collection col1 = CollectionBuilder.createCollection(context, parentCommunity)
+       Collection personCollection = CollectionBuilder.createCollection(context, parentCommunity)
                                           .withName("Test collection")
+                                          .withEntityType("Person")
                                           .build();
 
-       Item author_1 = ItemBuilder.createItem(context, col1)
+       Item author_1 = ItemBuilder.createItem(context, personCollection)
                                   .withTitle("Author 1")
-                                  .withEntityType("person")
                                   .build();
 
        context.restoreAuthSystemState();
@@ -317,7 +315,7 @@ public class ItemAuthorityIT extends AbstractControllerIntegrationTest {
        String token = getAuthToken(eperson.getEmail(), password);
        getClient(token).perform(get("/api/submission/vocabularies/AuthorAuthority/entries")
                        .param("metadata", "dc.contributor.author")
-                       .param("collection", col1.getID().toString())
+                       .param("collection", personCollection.getID().toString())
                        .param("filter", "author"))
                        .andExpect(status().isOk())
                        .andExpect(jsonPath("$._embedded.entries", Matchers.contains(
@@ -1049,6 +1047,260 @@ public class ItemAuthorityIT extends AbstractControllerIntegrationTest {
                                         "Author 1", "Author 1", "vocabularyEntry"),
                                 ItemAuthorityMatcher.matchItemAuthorityProperties(person2.getID().toString(),
                                         "Author 2", "Author 2", "vocabularyEntry"))));
+    }
+
+    /**
+     * Verifies that an authority bound to the entity type <code>Funding</code> does not also return
+     * items of entity type <code>FundingProgram</code>.
+     */
+    @Test
+    public void entityTypeFilterMustNotLeakEntityTypesSharingACamelCasePrefix() throws Exception {
+        context.turnOffAuthorisationSystem();
+
+        configurationService.setProperty("plugin.named.org.dspace.content.authority.ChoiceAuthority",
+                          new String[] { "org.dspace.content.authority.ItemAuthority = FundingAuthority" });
+
+        configurationService.setProperty("choices.plugin.dc.contributor.author", "FundingAuthority");
+        configurationService.setProperty("choices.presentation.dc.contributor.author", "suggest");
+        configurationService.setProperty("authority.controlled.dc.contributor.author", "true");
+
+        configurationService.setProperty("cris.ItemAuthority.FundingAuthority.entityType", "Funding");
+
+        // These clears have to happen so that the config is actually reloaded in those classes
+        pluginService.clearNamedPluginClasses();
+        choiceAuthorityService.clearCache();
+
+        parentCommunity = CommunityBuilder.createCommunity(context).build();
+        Collection fundingCollection = CollectionBuilder.createCollection(context, parentCommunity)
+                                                        .withEntityType("Funding")
+                                                        .build();
+        Collection fundingProgramCollection = CollectionBuilder.createCollection(context, parentCommunity)
+                                                               .withEntityType("FundingProgram")
+                                                               .build();
+
+        Item funding = ItemBuilder.createItem(context, fundingCollection)
+                                  .withTitle("Horizon Europe")
+                                  .build();
+
+        // Same title prefix, different entity type: must NOT be proposed by FundingAuthority
+        ItemBuilder.createItem(context, fundingProgramCollection)
+                   .withTitle("Horizon Europe Programme")
+                   .build();
+
+        context.restoreAuthSystemState();
+
+        String token = getAuthToken(eperson.getEmail(), password);
+        getClient(token).perform(get("/api/submission/vocabularies/FundingAuthority/entries")
+                        .param("filter", "Horizon"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.page.totalElements", Matchers.is(1)))
+                        .andExpect(jsonPath("$._embedded.entries", Matchers.containsInAnyOrder(
+                                ItemAuthorityMatcher.matchItemAuthorityProperties(funding.getID().toString(),
+                                                              "Horizon Europe", "Horizon Europe", "vocabularyEntry")
+                        )));
+    }
+
+    /**
+     * Verifies that an authority bound to the entity type <code>Person</code> does not also return
+     * items of entity type <code>PersonalPath</code>.
+     */
+    @Test
+    public void entityTypeFilterMustNotLeakEntityTypesSharingAStem() throws Exception {
+        context.turnOffAuthorisationSystem();
+
+        configurationService.setProperty("plugin.named.org.dspace.content.authority.ChoiceAuthority",
+                          new String[] { "org.dspace.content.authority.ItemAuthority = PersonAuthority" });
+
+        configurationService.setProperty("choices.plugin.dc.contributor.author", "PersonAuthority");
+        configurationService.setProperty("choices.presentation.dc.contributor.author", "suggest");
+        configurationService.setProperty("authority.controlled.dc.contributor.author", "true");
+
+        configurationService.setProperty("cris.ItemAuthority.PersonAuthority.entityType", "Person");
+
+        // These clears have to happen so that the config is actually reloaded in those classes
+        pluginService.clearNamedPluginClasses();
+        choiceAuthorityService.clearCache();
+
+        parentCommunity = CommunityBuilder.createCommunity(context).build();
+        Collection personCollection = CollectionBuilder.createCollection(context, parentCommunity)
+                                                       .withEntityType("Person")
+                                                       .build();
+        Collection personalPathCollection = CollectionBuilder.createCollection(context, parentCommunity)
+                                                             .withEntityType("PersonalPath")
+                                                             .build();
+
+        Item person = ItemBuilder.createItem(context, personCollection)
+                                 .withTitle("Rossi, Mario")
+                                 .build();
+
+        // "Personal" is stemmed to "person": must NOT be proposed by PersonAuthority
+        ItemBuilder.createItem(context, personalPathCollection)
+                   .withTitle("Rossi, Mario - personal path")
+                   .build();
+
+        context.restoreAuthSystemState();
+
+        String token = getAuthToken(eperson.getEmail(), password);
+        getClient(token).perform(get("/api/submission/vocabularies/PersonAuthority/entries")
+                        .param("filter", "Rossi"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.page.totalElements", Matchers.is(1)))
+                        .andExpect(jsonPath("$._embedded.entries", Matchers.containsInAnyOrder(
+                                ItemAuthorityMatcher.matchItemAuthorityProperties(person.getID().toString(),
+                                                                      "Rossi, Mario", "Rossi, Mario", "vocabularyEntry")
+                        )));
+    }
+
+    /**
+     * Verifies that the multi value authority does not return withdrawn or non discoverable items.
+     */
+    @Test
+    public void multiItemAuthorityIgnoresWithdrawnAndNonDiscoverableItemsTest() throws Exception {
+        context.turnOffAuthorisationSystem();
+
+        configurationService.setProperty("plugin.named.org.dspace.content.authority.ChoiceAuthority",
+                new String[] { "org.dspace.content.authority.ItemMultiAuthority = AuthorAuthority" });
+
+        configurationService.setProperty("choices.plugin.dc.contributor.author", "AuthorAuthority");
+        configurationService.setProperty("choices.presentation.dc.contributor.author", "authorLookup");
+        configurationService.setProperty("authority.controlled.dc.contributor.author", "true");
+
+        configurationService.setProperty("cris.ItemAuthority.AuthorAuthority.entityType", "Person");
+
+        pluginService.clearNamedPluginClasses();
+        choiceAuthorityService.clearCache();
+
+        parentCommunity = CommunityBuilder.createCommunity(context).build();
+        Collection personCollection = CollectionBuilder.createCollection(context, parentCommunity)
+                                                       .withEntityType("Person")
+                                                       .build();
+
+        Item visible_1 = ItemBuilder.createItem(context, personCollection)
+                                    .withTitle("Rossi, Marco")
+                                    .build();
+
+        Item visible_2 = ItemBuilder.createItem(context, personCollection)
+                                    .withTitle("Rossi, Giulia")
+                                    .build();
+
+        ItemBuilder.createItem(context, personCollection)
+                   .withTitle("Rossi, Anna")
+                   .makeUnDiscoverable()
+                   .build();
+
+        ItemBuilder.createItem(context, personCollection)
+                   .withTitle("Rossi, Paolo")
+                   .withdrawn()
+                   .build();
+
+        context.restoreAuthSystemState();
+
+        String token = getAuthToken(eperson.getEmail(), password);
+        getClient(token).perform(get("/api/submission/vocabularies/AuthorAuthority/entries")
+                        .param("filter", "Rossi"))
+                        .andExpect(status().isOk())
+                        // 3 entries per item: one per generator, none of them carrying extra metadata here
+                        .andExpect(jsonPath("$.page.totalElements", Matchers.is(6)))
+                        .andExpect(jsonPath("$._embedded.entries[*].authority",
+                                Matchers.everyItem(Matchers.oneOf(visible_1.getID().toString(),
+                                        visible_2.getID().toString()))));
+    }
+
+    /**
+     * Verifies that the multi value authority returns the items of every configured entity type.
+     */
+    @Test
+    public void multiItemAuthorityWithMultipleEntityTypesTest() throws Exception {
+        context.turnOffAuthorisationSystem();
+
+        configurationService.setProperty("plugin.named.org.dspace.content.authority.ChoiceAuthority",
+                new String[] { "org.dspace.content.authority.ItemMultiAuthority = AuthorAuthority" });
+
+        configurationService.setProperty("choices.plugin.dc.contributor.author", "AuthorAuthority");
+        configurationService.setProperty("choices.presentation.dc.contributor.author", "authorLookup");
+        configurationService.setProperty("authority.controlled.dc.contributor.author", "true");
+
+        configurationService.setProperty("cris.ItemAuthority.AuthorAuthority.entityType",
+                new String[] { "Person", "OrgUnit" });
+
+        pluginService.clearNamedPluginClasses();
+        choiceAuthorityService.clearCache();
+
+        parentCommunity = CommunityBuilder.createCommunity(context).build();
+        Collection personCollection = CollectionBuilder.createCollection(context, parentCommunity)
+                                                       .withEntityType("Person")
+                                                       .build();
+        Collection orgUnitCollection = CollectionBuilder.createCollection(context, parentCommunity)
+                                                        .withEntityType("OrgUnit")
+                                                        .build();
+        Collection publicationCollection = CollectionBuilder.createCollection(context, parentCommunity)
+                                                            .withEntityType("Publication")
+                                                            .build();
+
+        Item person = ItemBuilder.createItem(context, personCollection)
+                                 .withTitle("Rossi, Marco")
+                                 .build();
+
+        Item orgUnit = ItemBuilder.createItem(context, orgUnitCollection)
+                                  .withTitle("Rossi Foundation")
+                                  .build();
+
+        // A third entity type, not configured on the authority: must be excluded
+        ItemBuilder.createItem(context, publicationCollection)
+                   .withTitle("Rossi and the art of testing")
+                   .build();
+
+        context.restoreAuthSystemState();
+
+        String token = getAuthToken(eperson.getEmail(), password);
+        getClient(token).perform(get("/api/submission/vocabularies/AuthorAuthority/entries")
+                        .param("filter", "Rossi"))
+                        .andExpect(status().isOk())
+                        // 3 entries per item: one per generator, none of them carrying extra metadata here
+                        .andExpect(jsonPath("$.page.totalElements", Matchers.is(6)))
+                        .andExpect(jsonPath("$._embedded.entries[*].authority",
+                                Matchers.everyItem(Matchers.oneOf(person.getID().toString(),
+                                        orgUnit.getID().toString()))))
+                        .andExpect(jsonPath("$._embedded.entries[*].authority",
+                                Matchers.hasItems(person.getID().toString(), orgUnit.getID().toString())));
+    }
+
+    /**
+     * Verifies the entity exposed by the multi value authority: the configured primary entity type,
+     * or the only linked entity type when no primary one is configured.
+     */
+    @Test
+    public void multiItemAuthorityPrimaryEntityTypeTest() throws Exception {
+        configurationService.setProperty("plugin.named.org.dspace.content.authority.ChoiceAuthority",
+                new String[] { "org.dspace.content.authority.ItemMultiAuthority = AuthorAuthority" });
+
+        configurationService.setProperty("choices.plugin.dc.contributor.author", "AuthorAuthority");
+        configurationService.setProperty("choices.presentation.dc.contributor.author", "authorLookup");
+        configurationService.setProperty("authority.controlled.dc.contributor.author", "true");
+
+        // several entity types with an explicit primary one: the primary one wins
+        configurationService.setProperty("cris.ItemAuthority.AuthorAuthority.entityType",
+                new String[] { "Person", "OrgUnit" });
+        configurationService.setProperty("cris.ItemAuthority.AuthorAuthority.primaryEntityType", "Person");
+
+        pluginService.clearNamedPluginClasses();
+        choiceAuthorityService.clearCache();
+
+        String token = getAuthToken(eperson.getEmail(), password);
+        getClient(token).perform(get("/api/submission/vocabularies/AuthorAuthority"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.entity", Matchers.is("Person")));
+
+        // a single entity type and no primary one: the only linked entity type is used
+        configurationService.setProperty("cris.ItemAuthority.AuthorAuthority.entityType", "OrgUnit");
+        configurationService.setProperty("cris.ItemAuthority.AuthorAuthority.primaryEntityType", null);
+
+        pluginService.clearNamedPluginClasses();
+        choiceAuthorityService.clearCache();
+
+        getClient(token).perform(get("/api/submission/vocabularies/AuthorAuthority"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.entity", Matchers.is("OrgUnit")));
     }
 
     @Override
