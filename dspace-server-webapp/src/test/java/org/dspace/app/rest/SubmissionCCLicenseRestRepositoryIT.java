@@ -83,7 +83,7 @@ public class SubmissionCCLicenseRestRepositoryIT extends AbstractControllerInteg
     public void findOneCC30Test() throws Exception {
         String epersonToken = getAuthToken(eperson.getEmail(), password);
 
-        // cc.license.jurisdiction = us, so only that jurisdiction can be selected
+        // CRIS ships cc.license.jurisdiction empty, so the only option is the generic (unported) one
         getClient(epersonToken).perform(get("/api/config/submissioncclicenses/license1"))
                 .andExpect(status().isOk())
                 .andExpect(content().contentType(contentType))
@@ -94,7 +94,7 @@ public class SubmissionCCLicenseRestRepositoryIT extends AbstractControllerInteg
                 .andExpect(jsonPath("$.fields[1].id", Matchers.is("derivatives")))
                 .andExpect(jsonPath("$.fields[2].id", Matchers.is("jurisdiction")))
                 .andExpect(jsonPath("$.fields[2].enums", Matchers.hasSize(1)))
-                .andExpect(jsonPath("$.fields[2].enums[0].id", Matchers.is("us")));
+                .andExpect(jsonPath("$.fields[2].enums[0].id", Matchers.isEmptyString()));
     }
 
     @Test
