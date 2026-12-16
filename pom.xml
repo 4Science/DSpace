@@ -170,37 +170,17 @@
                     <artifactId>maven-compiler-plugin</artifactId>
                     <version>3.16.0</version>
                     <configuration>
+                        <!-- incremental-compiler-maven-extension (branch task/main/incremental-build):
+                             ErrorProne (fork=true + -J args) e' incompatibile con il compilatore
+                             in-process dell'estensione, quindi qui e' disattivato.
+                             Vedi HANDOFF.md. -->
                         <release>${java.version}</release>
-                        <!-- Turn on http://errorprone.info (requires fork=true & below compilerArgs)-->
-                        <fork>true</fork>
                         <compilerArgs>
-                            <arg>-XDcompilePolicy=simple</arg>
-                            <arg>--should-stop=ifError=FLOW</arg>
-                            <arg>-Xplugin:ErrorProne</arg>
-                            <!-- Required by Error Prone on JDK 21+: enables javac fix for JDK-8225377 -->
-                            <arg>-XDaddTypeAnnotationsToSymbol=true</arg>
-                            <arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED</arg>
-                            <arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.file=ALL-UNNAMED</arg>
-                            <arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.main=ALL-UNNAMED</arg>
-                            <arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.model=ALL-UNNAMED</arg>
-                            <arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.parser=ALL-UNNAMED</arg>
-                            <arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.processing=ALL-UNNAMED</arg>
-                            <arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.tree=ALL-UNNAMED</arg>
-                            <arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.util=ALL-UNNAMED</arg>
-                            <arg>-J--add-opens=jdk.compiler/com.sun.tools.javac.code=ALL-UNNAMED</arg>
-                            <arg>-J--add-opens=jdk.compiler/com.sun.tools.javac.comp=ALL-UNNAMED</arg>
                             <arg>-Xpkginfo:always</arg>
                             <!-- Allows for the Reflection API to retrieve parameter names from methods. For example,
                                  it enables @PathVariable annotations to use parameter names automatically. -->
                             <arg>-parameters</arg>
                         </compilerArgs>
-                        <annotationProcessorPaths>
-                            <path>
-                                <groupId>com.google.errorprone</groupId>
-                                <artifactId>error_prone_core</artifactId>
-                                <version>${errorprone.version}</version>
-                            </path>
-                        </annotationProcessorPaths>
                     </configuration>
                 </plugin>
                 <!-- Used to package all DSpace JARs -->
