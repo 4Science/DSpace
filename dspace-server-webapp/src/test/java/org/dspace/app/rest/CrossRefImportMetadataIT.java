@@ -12,6 +12,7 @@ import static org.hamcrest.Matchers.is;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -29,15 +30,10 @@ import org.dspace.importer.external.liveimportclient.service.LiveImportClient;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
-import org.mockito.Mock;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.test.util.ReflectionTestUtils;
 
 public class CrossRefImportMetadataIT extends AbstractControllerIntegrationTest {
 
-    @Mock
-    private LiveImportClient liveImportClient;
+    private final LiveImportClient liveImportClient = mock(LiveImportClient.class);
 
     @Autowired
     @Qualifier("CrossRefImportService")
@@ -46,15 +42,13 @@ public class CrossRefImportMetadataIT extends AbstractControllerIntegrationTest 
     private Object originalLiveImportClient;
 
     @Before
-    public void setUp() throws Exception {
-        super.setUp();
-        originalLiveImportClient =
-            ReflectionTestUtils.getField(crossRefImportService, "liveImportClient");
+    public void mockLiveImportClient() {
+        originalLiveImportClient = ReflectionTestUtils.getField(crossRefImportService, "liveImportClient");
         ReflectionTestUtils.setField(crossRefImportService, "liveImportClient", liveImportClient);
     }
 
     @After
-    public void after() {
+    public void restoreLiveImportClient() {
         ReflectionTestUtils.setField(crossRefImportService, "liveImportClient", originalLiveImportClient);
     }
 
