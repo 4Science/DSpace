@@ -869,10 +869,10 @@ public class WorkflowItemRestRepositoryIT extends AbstractControllerIntegrationT
                     .withIssueDate("2017-10-17")
                     .grantLicense()
                     .build();
-            // 4. a workspace item in an unauthorized collection
+            // 4. a workspace item in an unauthorized collection (distinct metadata to avoid duplicate detection)
             WorkspaceItem wsitem2 = WorkspaceItemBuilder.createWorkspaceItem(context, col2)
-                    .withTitle("Submission Item")
-                    .withIssueDate("2017-10-17")
+                    .withTitle("Unauthorized Submission Item")
+                    .withIssueDate("2017-10-18")
                     .grantLicense()
                     .build();
 
