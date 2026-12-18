@@ -57,6 +57,7 @@ import org.dspace.builder.CommunityBuilder;
 import org.dspace.builder.GroupBuilder;
 import org.dspace.builder.ItemBuilder;
 import org.dspace.content.Bitstream;
+import org.dspace.content.BitstreamMetadataUtils;
 import org.dspace.content.Bundle;
 import org.dspace.content.Collection;
 import org.dspace.content.Community;
@@ -1638,6 +1639,168 @@ public class BulkAccessControlIT extends AbstractIntegrationTestWithDatabase {
         // Unlike the previous bundles, we expect TEXT bundle and bitstreams to inherit NO policies from the
         // item as TEXT is in the default "restricted bundles" list.
         assertThat(textBundle.getBitstreams().get(0).getResourcePolicies(), hasSize(0));
+    }
+
+    @Test
+    public void performBulkAccessUpdatesMetadataLinkedDerivativeWithNonStandardNameTest() throws Exception {
+        context.turnOffAuthorisationSystem();
+
+        Group anonymousGroup = groupService.findByName(context, Group.ANONYMOUS);
+
+        Community community = CommunityBuilder.createCommunity(context)
+                                              .withName("community")
+                                              .build();
+
+        Collection collection = CollectionBuilder.createCollection(context, community)
+                                                 .withName("collection")
+                                                 .build();
+
+        Item item = ItemBuilder.createItem(context, collection).build();
+
+        Bundle originalBundle = BundleBuilder.createBundle(context, item)
+                                             .withName("ORIGINAL")
+                                             .build();
+
+        Bitstream source;
+        try (InputStream is = IOUtils.toInputStream("Dummy content", CharEncoding.UTF_8)) {
+            source = BitstreamBuilder.createBitstream(context, originalBundle, is)
+                                     .withName("source.pdf")
+                                     .withFormat("TEXT")
+                                     .withMimeType("text/plain")
+                                     .build();
+        }
+
+        Bundle thumbnailBundle = BundleBuilder.createBundle(context, item)
+                                              .withName("THUMBNAIL")
+                                              .build();
+
+        Bitstream derivative;
+        try (InputStream is = IOUtils.toInputStream("Dummy thumbnail", CharEncoding.UTF_8)) {
+            derivative = BitstreamBuilder.createBitstream(context, thumbnailBundle, is)
+                                         .withName("custom-thumbnail-name.dat")
+                                         .withMetadata(BitstreamMetadataUtils.METADATA_MASTER_ARRAY[0],
+                                             BitstreamMetadataUtils.METADATA_MASTER_ARRAY[1],
+                                             BitstreamMetadataUtils.METADATA_MASTER_ARRAY[2],
+                                             null, source.getID().toString())
+                                         .build();
+        }
+
+        MediaFilterServiceFactory.getInstance().getMediaFilterService().setFilterClasses(null);
+        context.restoreAuthSystemState();
+
+        String json = "{ \"bitstream\": {\n" +
+            "      \"mode\": \"replace\",\n" +
+            "      \"accessConditions\": [\n" +
+            "          {\n" +
+            "            \"name\": \"openaccess\"\n" +
+            "          }\n" +
+            "      ]\n" +
+            "   }}\n";
+
+        buildJsonFile(json);
+
+        String[] args = new String[] {
+            "bulk-access-control",
+            "-u", item.getID().toString(),
+            "-f", tempFilePath,
+            "-e", admin.getEmail()
+        };
+
+        TestDSpaceRunnableHandler testDSpaceRunnableHandler = new TestDSpaceRunnableHandler();
+        ScriptLauncher.handleScript(args, ScriptLauncher.getConfig(kernelImpl), testDSpaceRunnableHandler, kernelImpl);
+
+        assertThat(testDSpaceRunnableHandler.getErrorMessages(), empty());
+        assertThat(testDSpaceRunnableHandler.getWarningMessages(), empty());
+
+        source = context.reloadEntity(source);
+        derivative = context.reloadEntity(derivative);
+
+        assertThat(source.getResourcePolicies(), hasItem(
+            matches(READ, anonymousGroup, "openaccess", TYPE_CUSTOM)
+        ));
+        assertThat(derivative.getResourcePolicies(), hasItem(
+            matches(READ, anonymousGroup, "openaccess", TYPE_CUSTOM)
+        ));
+        assertThat(derivative.getResourcePolicies(), hasSize(source.getResourcePolicies().size()));
+    }
+
+    @Test
+    public void performBulkAccessUpdatesDerivativeWithoutMetadataUsingFilenameFallbackTest() throws Exception {
+        context.turnOffAuthorisationSystem();
+
+        Group anonymousGroup = groupService.findByName(context, Group.ANONYMOUS);
+
+        Community community = CommunityBuilder.createCommunity(context)
+                                              .withName("community")
+                                              .build();
+
+        Collection collection = CollectionBuilder.createCollection(context, community)
+                                                 .withName("collection")
+                                                 .build();
+
+        Item item = ItemBuilder.createItem(context, collection).build();
+
+        Bundle originalBundle = BundleBuilder.createBundle(context, item)
+                                             .withName("ORIGINAL")
+                                             .build();
+
+        Bitstream source;
+        try (InputStream is = IOUtils.toInputStream("Dummy content", CharEncoding.UTF_8)) {
+            source = BitstreamBuilder.createBitstream(context, originalBundle, is)
+                                     .withName("source.pdf")
+                                     .withFormat("TEXT")
+                                     .withMimeType("text/plain")
+                                     .build();
+        }
+
+        Bundle thumbnailBundle = BundleBuilder.createBundle(context, item)
+                                              .withName("THUMBNAIL")
+                                              .build();
+
+        Bitstream derivative;
+        try (InputStream is = IOUtils.toInputStream("Dummy thumbnail", CharEncoding.UTF_8)) {
+            derivative = BitstreamBuilder.createBitstream(context, thumbnailBundle, is)
+                                         .withName("source.pdf.jpg")
+                                         .build();
+        }
+
+        MediaFilterServiceFactory.getInstance().getMediaFilterService().setFilterClasses(null);
+        context.restoreAuthSystemState();
+
+        String json = "{ \"bitstream\": {\n" +
+            "      \"mode\": \"replace\",\n" +
+            "      \"accessConditions\": [\n" +
+            "          {\n" +
+            "            \"name\": \"openaccess\"\n" +
+            "          }\n" +
+            "      ]\n" +
+            "   }}\n";
+
+        buildJsonFile(json);
+
+        String[] args = new String[] {
+            "bulk-access-control",
+            "-u", item.getID().toString(),
+            "-f", tempFilePath,
+            "-e", admin.getEmail()
+        };
+
+        TestDSpaceRunnableHandler testDSpaceRunnableHandler = new TestDSpaceRunnableHandler();
+        ScriptLauncher.handleScript(args, ScriptLauncher.getConfig(kernelImpl), testDSpaceRunnableHandler, kernelImpl);
+
+        assertThat(testDSpaceRunnableHandler.getErrorMessages(), empty());
+        assertThat(testDSpaceRunnableHandler.getWarningMessages(), empty());
+
+        source = context.reloadEntity(source);
+        derivative = context.reloadEntity(derivative);
+
+        assertThat(source.getResourcePolicies(), hasItem(
+            matches(READ, anonymousGroup, "openaccess", TYPE_CUSTOM)
+        ));
+        assertThat(derivative.getResourcePolicies(), hasItem(
+            matches(READ, anonymousGroup, "openaccess", TYPE_CUSTOM)
+        ));
+        assertThat(derivative.getResourcePolicies(), hasSize(source.getResourcePolicies().size()));
     }
 
     @Test

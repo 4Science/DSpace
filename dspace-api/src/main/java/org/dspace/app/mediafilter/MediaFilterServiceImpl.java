@@ -44,6 +44,7 @@ import org.dspace.content.service.ItemService;
 import org.dspace.core.Constants;
 import org.dspace.core.Context;
 import org.dspace.core.SelfNamedPlugin;
+import org.dspace.core.factory.CoreServiceFactory;
 import org.dspace.eperson.Group;
 import org.dspace.eperson.service.GroupService;
 import org.dspace.scripts.handler.DSpaceRunnableHandler;
@@ -490,15 +491,36 @@ public class MediaFilterServiceImpl implements MediaFilterService, InitializingB
     public void updatePoliciesOfDerivativeBitstreams(Context context, Item item, Bitstream source)
         throws SQLException, AuthorizeException {
 
-        if (filterClasses == null) {
-            return;
-        }
-
-        for (FormatFilter formatFilter : filterClasses) {
+        for (FormatFilter formatFilter : getFilterClasses()) {
             for (Bitstream bitstream : getDerivativeBitstreams(item, source, formatFilter)) {
                 updatePoliciesOfDerivativeBitstream(context, bitstream, formatFilter, source);
             }
         }
+    }
+
+    /**
+     * Return the format filters currently configured for filtering, loading them from the
+     * {@code filter.plugins} configuration when they have not been set by the filter-media script.
+     * This allows callers such as bulk access control to propagate policies to derivatives too.
+     *
+     * @return list of configured format filters
+     */
+    private List<FormatFilter> getFilterClasses() {
+        if (filterClasses == null) {
+            List<FormatFilter> configuredFilters = new ArrayList<>();
+            String[] filterNames = configurationService.getArrayProperty("filter.plugins");
+            if (filterNames != null) {
+                for (String filterName : filterNames) {
+                    FormatFilter filter = (FormatFilter) CoreServiceFactory.getInstance().getPluginService()
+                                                       .getNamedPlugin(FormatFilter.class, filterName);
+                    if (filter != null) {
+                        configuredFilters.add(filter);
+                    }
+                }
+            }
+            filterClasses = configuredFilters;
+        }
+        return filterClasses;
     }
 
     /**

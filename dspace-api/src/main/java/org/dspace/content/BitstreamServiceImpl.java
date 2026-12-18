@@ -258,7 +258,7 @@ public class BitstreamServiceImpl extends DSpaceObjectServiceImpl<Bitstream> imp
             }
             try {
                 List<Bitstream> derivedBitstreamList =
-                    mediaFilterService.getBitstreamsDerivedFromFilter(item, bitstream, filter).getLeft();
+                    mediaFilterService.getDerivativeBitstreams(item, bitstream, filter);
                 for (Bitstream derivedBitstream : derivedBitstreamList) {
                     delete(context, derivedBitstream);
                 }
