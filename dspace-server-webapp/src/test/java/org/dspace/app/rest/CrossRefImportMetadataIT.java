@@ -30,6 +30,9 @@ import org.dspace.importer.external.liveimportclient.service.LiveImportClient;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.test.util.ReflectionTestUtils;
 
 public class CrossRefImportMetadataIT extends AbstractControllerIntegrationTest {
 
