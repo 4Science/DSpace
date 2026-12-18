@@ -31,8 +31,10 @@ public class IIIFSharedUtils {
 
     // metadata used to enable the iiif features on the item
     public static final String METADATA_IIIF_ENABLED = "dspace.iiif.enabled";
+    // metadata used to enable the iiif search on the item
+    public static final String METADATA_IIIF_SEARCHABLE = "iiif.search.enabled";
     // The DSpace bundle for other content related to item.
-    protected static final String OTHER_CONTENT_BUNDLE = "OtherContent";
+    public static final String OTHER_CONTENT_BUNDLE = "OtherContent";
     // The IIIF image server url from configuration
     protected static final String IMAGE_SERVER_PATH = "iiif.image.server";
     // IIIF metadata definitions
@@ -84,6 +86,19 @@ public class IIIFSharedUtils {
      */
     public static boolean isIIIFItem(Item item) {
         return hasIIIFEnabledFlag(item);
+    }
+
+    /**
+     * This method checks if the iiif search is enabled on the item.
+     * Based on the {@link #METADATA_IIIF_SEARCHABLE} metadata.
+     *
+     * @param item the DSpace item
+     * @return true if the iiif search is enabled
+     */
+    public static boolean isIIIFSearchable(Item item) {
+        return item.getMetadata().stream()
+                   .filter(m -> m.getMetadataField().toString('.').contentEquals(METADATA_IIIF_SEARCHABLE))
+                   .anyMatch(m -> m.getValue().equalsIgnoreCase("true") || m.getValue().equalsIgnoreCase("yes"));
     }
 
     /**
