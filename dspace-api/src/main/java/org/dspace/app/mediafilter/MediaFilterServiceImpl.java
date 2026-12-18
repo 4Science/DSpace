@@ -17,6 +17,8 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.Strings;
@@ -32,6 +34,7 @@ import org.dspace.content.Collection;
 import org.dspace.content.Community;
 import org.dspace.content.DCDate;
 import org.dspace.content.Item;
+import org.dspace.content.MetadataValue;
 import org.dspace.content.service.BitstreamFormatService;
 import org.dspace.content.service.BitstreamService;
 import org.dspace.content.service.BundleService;
@@ -423,20 +426,59 @@ public class MediaFilterServiceImpl implements MediaFilterService, InitializingB
     }
 
     @Override
-    public Pair<List<Bitstream>, Bundle> getBitstreamsDerivedFromFilter(Item item, Bitstream sourceBitstream,
-                                                                        FormatFilter formatFilter) throws Exception {
-        Bundle lastBundle = null;
+    public List<Bitstream> getDerivativeBitstreams(Item item, Bitstream sourceBitstream, FormatFilter formatFilter)
+        throws SQLException {
+        String sourceId = sourceBitstream.getID() != null ? sourceBitstream.getID().toString() : null;
         String filteredName = formatFilter.getFilteredName(sourceBitstream.getName());
         List<Bitstream> derivedBitstreams = new ArrayList<>();
-        List<Bundle> bundleList = itemService.getBundles(item, formatFilter.getBundleName());
-        if (!bundleList.isEmpty()) {
-            // only finds the last matching bundle and all matching bitstreams in the proper bundle(s)
-            for (Bundle bundle : bundleList) {
-                List<Bitstream> bitstreamList = bundle.getBitstreams();
-                for (Bitstream bitstream : bitstreamList) {
-                    if (bitstream.getName().trim().equals(filteredName.trim())) {
+        for (Bundle bundle : itemService.getBundles(item, formatFilter.getBundleName())) {
+            for (Bitstream bitstream : bundle.getBitstreams()) {
+                if (isDerivativeOf(bitstream, sourceId, filteredName)) {
+                    derivedBitstreams.add(bitstream);
+                }
+            }
+        }
+        return derivedBitstreams;
+    }
+
+    /**
+     * Check whether a candidate bitstream is a derivative of the given source.
+     * Metadata-linked derivatives are matched by the {@code bitstream.master} value regardless of name;
+     * candidates without that metadata fall back to filename matching.
+     */
+    private boolean isDerivativeOf(Bitstream candidate, String sourceId, String filteredName) {
+        List<MetadataValue> masterValues = bitstreamService.getMetadata(candidate,
+                BitstreamMetadataUtils.METADATA_MASTER_ARRAY[0],
+                BitstreamMetadataUtils.METADATA_MASTER_ARRAY[1],
+                BitstreamMetadataUtils.METADATA_MASTER_ARRAY[2], Item.ANY);
+        if (masterValues != null && !masterValues.isEmpty()) {
+            for (MetadataValue masterValue : masterValues) {
+                if (Strings.CS.equals(masterValue.getValue(), sourceId)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+        if (candidate.getName() == null || filteredName == null) {
+            return false;
+        }
+        return Strings.CS.equals(candidate.getName().trim(), filteredName.trim());
+    }
+
+    @Override
+    public Pair<List<Bitstream>, Bundle> getBitstreamsDerivedFromFilter(Item item, Bitstream sourceBitstream,
+                                                                        FormatFilter formatFilter) throws Exception {
+        List<Bitstream> derivedBitstreams = getDerivativeBitstreams(item, sourceBitstream, formatFilter);
+        Bundle lastBundle = null;
+        if (!derivedBitstreams.isEmpty()) {
+            Set<UUID> derivedIds = derivedBitstreams.stream()
+                    .map(Bitstream::getID)
+                    .collect(Collectors.toSet());
+            for (Bundle bundle : itemService.getBundles(item, formatFilter.getBundleName())) {
+                for (Bitstream bitstream : bundle.getBitstreams()) {
+                    if (derivedIds.contains(bitstream.getID())) {
                         lastBundle = bundle;
-                        derivedBitstreams.add(bitstream);
+                        break;
                     }
                 }
             }
@@ -453,33 +495,10 @@ public class MediaFilterServiceImpl implements MediaFilterService, InitializingB
         }
 
         for (FormatFilter formatFilter : filterClasses) {
-            for (Bitstream bitstream : findDerivativeBitstreams(item, source, formatFilter)) {
+            for (Bitstream bitstream : getDerivativeBitstreams(item, source, formatFilter)) {
                 updatePoliciesOfDerivativeBitstream(context, bitstream, formatFilter, source);
             }
         }
-    }
-
-    /**
-     * find derivative bitstreams related to source bitstream
-     *
-     * @param item item containing bitstreams
-     * @param source source bitstream
-     * @param formatFilter formatFilter
-     * @return list of derivative bitstreams from source bitstream
-     * @throws SQLException If something goes wrong in the database
-     */
-    private List<Bitstream> findDerivativeBitstreams(Item item, Bitstream source, FormatFilter formatFilter)
-        throws SQLException {
-
-        String bitstreamName = formatFilter.getFilteredName(source.getName());
-        List<Bundle> bundles = itemService.getBundles(item, formatFilter.getBundleName());
-
-        return bundles.stream()
-                      .flatMap(bundle ->
-                          bundle.getBitstreams().stream())
-                      .filter(bitstream ->
-                          Strings.CS.equals(bitstream.getName().trim(), bitstreamName.trim()))
-                      .collect(Collectors.toList());
     }
 
     /**

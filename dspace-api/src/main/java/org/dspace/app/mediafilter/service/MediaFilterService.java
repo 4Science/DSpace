@@ -97,6 +97,24 @@ public interface MediaFilterService {
         throws Exception;
 
     /**
+     * Returns the derivatives of {@code sourceBitstream} produced by {@code formatFilter}.
+     * <p>
+     * Candidates are looked up in the bundles named by {@code formatFilter.getBundleName()}.
+     * A candidate carrying the {@code bitstream.master} metadata field is considered a
+     * derivative only when its value matches {@code sourceBitstream}'s UUID, regardless of
+     * its filename. A candidate without {@code bitstream.master} metadata falls back to the
+     * legacy filename-based matching using {@code formatFilter.getFilteredName(source.getName())}.
+     *
+     * @param item            item containing the candidate derivative bitstreams
+     * @param sourceBitstream original bitstream
+     * @param formatFilter    filter that produced (or would produce) the derivatives
+     * @return list of derivative bitstreams of {@code sourceBitstream} for {@code formatFilter}
+     * @throws SQLException if something goes wrong in the database
+     */
+    public List<Bitstream> getDerivativeBitstreams(Item item, Bitstream sourceBitstream, FormatFilter formatFilter)
+        throws SQLException;
+
+    /**
      * Returns all {@code item}'s bitstreams that are derived from {@code formatFilter}.
      *
      * @param item

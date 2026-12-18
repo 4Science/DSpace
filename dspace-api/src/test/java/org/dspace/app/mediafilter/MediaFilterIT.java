@@ -21,9 +21,13 @@ import java.util.UUID;
 
 import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.Strings;
+import org.apache.commons.lang3.tuple.Pair;
 import org.dspace.AbstractIntegrationTestWithDatabase;
+import org.dspace.app.mediafilter.factory.MediaFilterServiceFactory;
+import org.dspace.app.mediafilter.service.MediaFilterService;
 import org.dspace.authorize.AuthorizeException;
 import org.dspace.builder.BitstreamBuilder;
+import org.dspace.builder.BundleBuilder;
 import org.dspace.builder.CollectionBuilder;
 import org.dspace.builder.CommunityBuilder;
 import org.dspace.builder.ItemBuilder;
@@ -222,6 +226,74 @@ public class MediaFilterIT extends AbstractIntegrationTestWithDatabase {
         checkItemHasBeenProcessed(item1_1_a);
         assertNotEquals("The derivative bitstream should have been regenerated",
                 initialDerivativeId, getDerivativeBitstream(item1_1_a).getID());
+    }
+
+    @Test
+    public void getDerivativeBitstreamsWithMasterMetadataAndNonStandardNameTest() throws Exception {
+        Bitstream source = getOriginalBitstream(item1_1_b);
+        context.turnOffAuthorisationSystem();
+        Bundle textBundle = BundleBuilder.createBundle(context, item1_1_b).withName("TEXT").build();
+        Bitstream nonStandardNamedDerivative = BitstreamBuilder.createBitstream(context, textBundle,
+                getClass().getResourceAsStream("test.txt"))
+                .withName("custom-extracted-text.dat")
+                .withMetadata(BitstreamMetadataUtils.METADATA_MASTER_ARRAY[0],
+                        BitstreamMetadataUtils.METADATA_MASTER_ARRAY[1],
+                        BitstreamMetadataUtils.METADATA_MASTER_ARRAY[2],
+                        null, source.getID().toString())
+                .build();
+        // A standard-named bitstream whose master metadata points to another source must not match.
+        BitstreamBuilder.createBitstream(context, textBundle, getClass().getResourceAsStream("test.txt"))
+                .withName("test.txt.txt")
+                .withMetadata(BitstreamMetadataUtils.METADATA_MASTER_ARRAY[0],
+                        BitstreamMetadataUtils.METADATA_MASTER_ARRAY[1],
+                        BitstreamMetadataUtils.METADATA_MASTER_ARRAY[2],
+                        null, UUID.randomUUID().toString())
+                .build();
+        context.restoreAuthSystemState();
+
+        FormatFilter filter = new TikaTextExtractionFilter();
+        MediaFilterService mediaFilterService = MediaFilterServiceFactory.getInstance().getMediaFilterService();
+        List<Bitstream> derivatives = mediaFilterService.getDerivativeBitstreams(item1_1_b, source, filter);
+        assertEquals("Only the metadata-linked derivative should be found", 1, derivatives.size());
+        assertEquals("The non-standard-named metadata-linked derivative should be found",
+                nonStandardNamedDerivative.getID(), derivatives.get(0).getID());
+
+        Pair<List<Bitstream>, Bundle> derivativesAndBundle =
+                mediaFilterService.getBitstreamsDerivedFromFilter(item1_1_b, source, filter);
+        assertEquals(1, derivativesAndBundle.getLeft().size());
+        assertEquals(nonStandardNamedDerivative.getID(), derivativesAndBundle.getLeft().get(0).getID());
+        assertEquals(textBundle.getID(), derivativesAndBundle.getRight().getID());
+    }
+
+    @Test
+    public void getDerivativeBitstreamsWithoutMasterMetadataFallsBackToFilenameTest() throws Exception {
+        Bitstream source = getOriginalBitstream(item1_1_b);
+        context.turnOffAuthorisationSystem();
+        Bundle textBundle = BundleBuilder.createBundle(context, item1_1_b).withName("TEXT").build();
+        Bitstream matchingDerivative = BitstreamBuilder.createBitstream(context, textBundle,
+                getClass().getResourceAsStream("test.txt"))
+                .withName("test.txt.txt")
+                .build();
+        Bitstream nonMatchingDerivative = BitstreamBuilder.createBitstream(context, textBundle,
+                getClass().getResourceAsStream("test.txt"))
+                .withName("different-name.txt")
+                .build();
+        context.restoreAuthSystemState();
+
+        FormatFilter filter = new TikaTextExtractionFilter();
+        MediaFilterService mediaFilterService = MediaFilterServiceFactory.getInstance().getMediaFilterService();
+        List<Bitstream> derivatives = mediaFilterService.getDerivativeBitstreams(item1_1_b, source, filter);
+        assertEquals("Only the filename-matching derivative should be found", 1, derivatives.size());
+        assertEquals("The filename-matching derivative should be found",
+                matchingDerivative.getID(), derivatives.get(0).getID());
+
+        Pair<List<Bitstream>, Bundle> derivativesAndBundle =
+                mediaFilterService.getBitstreamsDerivedFromFilter(item1_1_b, source, filter);
+        assertEquals(1, derivativesAndBundle.getLeft().size());
+        assertEquals(matchingDerivative.getID(), derivativesAndBundle.getLeft().get(0).getID());
+        assertEquals(textBundle.getID(), derivativesAndBundle.getRight().getID());
+        assertTrue("The non-matching derivative should not be returned",
+                derivatives.stream().noneMatch(b -> b.getID().equals(nonMatchingDerivative.getID())));
     }
 
     private Bitstream getOriginalBitstream(Item item) throws SQLException {
