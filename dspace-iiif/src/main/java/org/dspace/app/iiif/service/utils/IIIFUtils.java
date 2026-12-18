@@ -46,8 +46,6 @@ public class IIIFUtils {
 
     private static final Logger log = org.apache.logging.log4j.LogManager.getLogger(IIIFUtils.class);
 
-    // The DSpace bundle for other content related to item.
-    protected static final String OTHER_CONTENT_BUNDLE = "OtherContent";
     // The canvas position will be appended to this string.
     private static final String CANVAS_PATH_BASE = "/canvas/c";
     // metadata used to override the title/name exposed as label to iiif client
@@ -155,16 +153,13 @@ public class IIIFUtils {
 
     /**
      * Checks to see if the item is searchable. Based on the
-     * {@link #METADATA_IIIF_SEARCH_ENABLED} metadata.
+     * {@link IIIFSharedUtils#METADATA_IIIF_SEARCHABLE} metadata.
      *
      * @param item DSpace item
      * @return true if the iiif search is enabled
      */
     public boolean isSearchable(Item item) {
-        return item.getMetadata().stream()
-                .filter(m -> m.getMetadataField().toString('.').contentEquals("iiif.search.enabled"))
-                .anyMatch(m -> m.getValue().equalsIgnoreCase("true")  ||
-                        m.getValue().equalsIgnoreCase("yes"));
+        return IIIFSharedUtils.isIIIFSearchable(item);
     }
 
     /**
@@ -237,7 +232,7 @@ public class IIIFUtils {
      */
     public List<Bitstream> getSeeAlsoBitstreams(Item item) {
         List<Bitstream> seeAlsoBitstreams = new ArrayList<>();
-        List<Bundle> bundles = item.getBundles(OTHER_CONTENT_BUNDLE);
+        List<Bundle> bundles = item.getBundles(IIIFSharedUtils.OTHER_CONTENT_BUNDLE);
         if (bundles.size() > 0) {
             for (Bundle bundle : bundles) {
                 List<Bitstream> bitstreams = bundle.getBitstreams();
