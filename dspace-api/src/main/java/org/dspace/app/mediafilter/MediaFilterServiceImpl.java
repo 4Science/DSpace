@@ -26,6 +26,7 @@ import org.dspace.authorize.AuthorizeException;
 import org.dspace.authorize.service.AuthorizeService;
 import org.dspace.content.Bitstream;
 import org.dspace.content.BitstreamFormat;
+import org.dspace.content.BitstreamMetadataUtils;
 import org.dspace.content.Bundle;
 import org.dspace.content.Collection;
 import org.dspace.content.Community;
@@ -389,6 +390,13 @@ public class MediaFilterServiceImpl implements MediaFilterService, InitializingB
                     formatFilter.getFormatString());
             bitstreamService.setFormat(context, b, bf);
             bitstreamService.update(context, b);
+
+            // Record the original bitstream as the master of the derivative
+            bitstreamService.setMetadataSingleValue(context, b,
+                    BitstreamMetadataUtils.METADATA_MASTER_ARRAY[0],
+                    BitstreamMetadataUtils.METADATA_MASTER_ARRAY[1],
+                    BitstreamMetadataUtils.METADATA_MASTER_ARRAY[2],
+                    null, source.getID().toString());
 
             //Set permissions on the derivative bitstream
             updatePoliciesOfDerivativeBitstream(context, b, formatFilter, source);

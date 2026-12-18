@@ -7,6 +7,8 @@
  */
 package org.dspace.app.mediafilter;
 
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 
 import java.io.IOException;
@@ -15,6 +17,7 @@ import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
 import java.util.Iterator;
 import java.util.List;
+import java.util.UUID;
 
 import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.Strings;
@@ -25,11 +28,13 @@ import org.dspace.builder.CollectionBuilder;
 import org.dspace.builder.CommunityBuilder;
 import org.dspace.builder.ItemBuilder;
 import org.dspace.content.Bitstream;
+import org.dspace.content.BitstreamMetadataUtils;
 import org.dspace.content.Bundle;
 import org.dspace.content.Collection;
 import org.dspace.content.Community;
 import org.dspace.content.DSpaceObject;
 import org.dspace.content.Item;
+import org.dspace.content.MetadataValue;
 import org.dspace.content.factory.ContentServiceFactory;
 import org.dspace.content.service.BitstreamService;
 import org.dspace.content.service.ItemService;
@@ -204,6 +209,51 @@ public class MediaFilterIT extends AbstractIntegrationTestWithDatabase {
                 Strings.CS.equals(bitstreams.get(0).getName(), expectedFileName));
         assertTrue("The text bitstream in the " + item.getName() + " doesn't contain the proper content ["
                 + expectedContent + "]", Strings.CS.contains(getContent(bitstreams.get(0)), expectedContent));
+        assertHasMasterMetadata(bitstreams.get(0), getOriginalBitstream(item), item);
+    }
+
+    @Test
+    public void mediaFilterScriptForceRegeneratesMasterMetadataTest() throws Exception {
+        performMediaFilterScript(item1_1_a);
+        checkItemHasBeenProcessed(item1_1_a);
+        UUID initialDerivativeId = getDerivativeBitstream(item1_1_a).getID();
+
+        performMediaFilterScript(item1_1_a, true);
+        checkItemHasBeenProcessed(item1_1_a);
+        assertNotEquals("The derivative bitstream should have been regenerated",
+                initialDerivativeId, getDerivativeBitstream(item1_1_a).getID());
+    }
+
+    private Bitstream getOriginalBitstream(Item item) throws SQLException {
+        List<Bundle> originalBundles = item.getBundles("ORIGINAL");
+        assertEquals("The item " + item.getName() + " should have exactly one ORIGINAL bundle",
+                1, originalBundles.size());
+        List<Bitstream> bitstreams = originalBundles.get(0).getBitstreams();
+        assertEquals("The item " + item.getName() + " should have exactly one original bitstream",
+                1, bitstreams.size());
+        return bitstreams.get(0);
+    }
+
+    private Bitstream getDerivativeBitstream(Item item) throws SQLException {
+        List<Bundle> textBundles = item.getBundles("TEXT");
+        assertEquals("The item " + item.getName() + " should have exactly one TEXT bundle",
+                1, textBundles.size());
+        List<Bitstream> bitstreams = textBundles.get(0).getBitstreams();
+        assertEquals("The item " + item.getName() + " should have exactly one derivative bitstream",
+                1, bitstreams.size());
+        return bitstreams.get(0);
+    }
+
+    private void assertHasMasterMetadata(Bitstream derivative, Bitstream original, Item item) throws SQLException {
+        List<MetadataValue> masterMetadata = bitstreamService.getMetadata(derivative,
+                BitstreamMetadataUtils.METADATA_MASTER_ARRAY[0],
+                BitstreamMetadataUtils.METADATA_MASTER_ARRAY[1],
+                BitstreamMetadataUtils.METADATA_MASTER_ARRAY[2], null);
+        assertEquals("The derivative bitstream in the " + item.getName()
+                + " should have exactly one bitstream.master value", 1, masterMetadata.size());
+        assertEquals("The bitstream.master of the derivative bitstream in the " + item.getName()
+                + " should be the original bitstream UUID",
+                original.getID().toString(), masterMetadata.get(0).getValue());
     }
 
     private CharSequence getContent(Bitstream bitstream) throws IOException, SQLException, AuthorizeException {
@@ -217,8 +267,16 @@ public class MediaFilterIT extends AbstractIntegrationTestWithDatabase {
     }
 
     private void performMediaFilterScript(DSpaceObject dso) throws Exception {
-        if (dso != null) {
+        performMediaFilterScript(dso, false);
+    }
+
+    private void performMediaFilterScript(DSpaceObject dso, boolean force) throws Exception {
+        if (dso != null && force) {
+            runDSpaceScript("filter-media", "-i", dso.getHandle(), "-f");
+        } else if (dso != null) {
             runDSpaceScript("filter-media", "-i", dso.getHandle());
+        } else if (force) {
+            runDSpaceScript("filter-media", "-f");
         } else {
             runDSpaceScript("filter-media");
         }
