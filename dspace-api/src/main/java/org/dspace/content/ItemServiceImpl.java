@@ -219,8 +219,7 @@ public class ItemServiceImpl extends DSpaceObjectServiceImpl<Item> implements It
                 return null;
             }
 
-            thumbBitstream = bitstreamService
-                .getBitstreamByName(item, "THUMBNAIL", primaryBitstream.getName() + ".jpg");
+            thumbBitstream = getThumbnailBitstream(item, primaryBitstream);
 
         } else {
             if (requireOriginal) {
@@ -235,6 +234,34 @@ public class ItemServiceImpl extends DSpaceObjectServiceImpl<Item> implements It
         }
 
         return null;
+    }
+
+    private Bitstream getThumbnailBitstream(Item item, Bitstream primaryBitstream) throws SQLException {
+        String primaryId = primaryBitstream.getID().toString();
+        String legacyName = primaryBitstream.getName() + ".jpg";
+        Bitstream legacyMatch = null;
+
+        for (Bundle thumbnails : getBundles(item, "THUMBNAIL")) {
+            for (Bitstream thumbnail : thumbnails.getBitstreams()) {
+                List<MetadataValue> masterValues = bitstreamService.getMetadata(thumbnail,
+                        BitstreamMetadataUtils.METADATA_MASTER_ARRAY[0],
+                        BitstreamMetadataUtils.METADATA_MASTER_ARRAY[1],
+                        BitstreamMetadataUtils.METADATA_MASTER_ARRAY[2],
+                        Item.ANY);
+                if (CollectionUtils.isNotEmpty(masterValues)) {
+                    if (masterValues.stream()
+                            .anyMatch(value -> Strings.CS.equals(primaryId, value.getValue()))) {
+                        return thumbnail;
+                    }
+                    continue;
+                }
+                if (legacyMatch == null && Strings.CS.equals(thumbnail.getName(), legacyName)) {
+                    legacyMatch = thumbnail;
+                }
+            }
+        }
+
+        return legacyMatch;
     }
 
     @Override
