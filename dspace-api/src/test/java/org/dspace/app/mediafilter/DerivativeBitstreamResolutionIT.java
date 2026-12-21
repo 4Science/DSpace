@@ -28,6 +28,7 @@ import org.dspace.authorize.service.AuthorizeService;
 import org.dspace.builder.BitstreamBuilder;
 import org.dspace.builder.CollectionBuilder;
 import org.dspace.builder.CommunityBuilder;
+import org.dspace.builder.GroupBuilder;
 import org.dspace.builder.ItemBuilder;
 import org.dspace.content.Bitstream;
 import org.dspace.content.BitstreamMetadataUtils;
@@ -299,6 +300,77 @@ public class DerivativeBitstreamResolutionIT extends AbstractIntegrationTestWith
             assertDerivativePolicyMatchesSource(original, derivative);
             assertTrue("A legacy derivative with a different filename should not receive policies",
                 authorizeService.getPolicies(context, nonMatching).isEmpty());
+        } finally {
+            context.restoreAuthSystemState();
+        }
+    }
+
+    @Test
+    public void updatePoliciesPropagatesCustomWritePolicyToDerivativeMatchingByNameTest() throws Exception {
+        context.turnOffAuthorisationSystem();
+        try {
+            Item item = createItem();
+            Bitstream original = createOriginalBitstream(item, "document.pdf");
+            Bitstream derivative = createDerivative(item, "THUMBNAIL", "document.pdf.jpg", null);
+            Group group = GroupBuilder.createGroup(context).withName("Thumbnail writers").build();
+            authorizeService.removeAllPolicies(context, original);
+            authorizeService.addPolicy(context, original, Constants.WRITE, group);
+            authorizeService.removeAllPolicies(context, derivative);
+
+            mediaFilterService.setFilterClasses(List.of(new PDFBoxThumbnail()));
+            mediaFilterService.updatePoliciesOfDerivativeBitstreams(context, item, original);
+
+            List<ResourcePolicy> derivativePolicies = authorizeService.getPolicies(context, derivative);
+            assertEquals(1, derivativePolicies.size());
+            assertEquals(Constants.WRITE, derivativePolicies.get(0).getAction());
+            assertNotNull(derivativePolicies.get(0).getGroup());
+            assertEquals(group.getID(), derivativePolicies.get(0).getGroup().getID());
+        } finally {
+            context.restoreAuthSystemState();
+        }
+    }
+
+    @Test
+    public void updatePoliciesOnlyAffectsDerivativeInFilterBundleTest() throws Exception {
+        context.turnOffAuthorisationSystem();
+        try {
+            Item item = createItem();
+            Bitstream original = createOriginalBitstream(item, "document.pdf");
+            Bitstream derivative = createDerivative(item, "THUMBNAIL", "document.pdf.jpg", null);
+            Bitstream decoy = createDerivative(item, "MISC", "document.pdf.jpg", null);
+            prepareSourcePolicyAndClearDerivativePolicies(original, derivative);
+            authorizeService.removeAllPolicies(context, decoy);
+
+            mediaFilterService.setFilterClasses(List.of(new PDFBoxThumbnail()));
+            mediaFilterService.updatePoliciesOfDerivativeBitstreams(context, item, original);
+
+            assertDerivativePolicyMatchesSource(original, derivative);
+            assertTrue("A same-named bitstream in another bundle should not receive policies",
+                authorizeService.getPolicies(context, decoy).isEmpty());
+        } finally {
+            context.restoreAuthSystemState();
+        }
+    }
+
+    @Test
+    public void updatePoliciesWithoutDerivativeBundleLeavesSourceUnchangedTest() throws Exception {
+        context.turnOffAuthorisationSystem();
+        try {
+            Item item = createItem();
+            Bitstream original = createOriginalBitstream(item, "document.pdf");
+            Group anonymous = groupService.findByName(context, Group.ANONYMOUS);
+            authorizeService.removeAllPolicies(context, original);
+            authorizeService.addPolicy(context, original, Constants.READ, anonymous);
+
+            mediaFilterService.setFilterClasses(List.of(new PDFBoxThumbnail()));
+            mediaFilterService.updatePoliciesOfDerivativeBitstreams(context, item, original);
+
+            assertTrue(mediaFilterService.getDerivativeBitstreams(item, original, new PDFBoxThumbnail())
+                .isEmpty());
+            List<ResourcePolicy> sourcePolicies = authorizeService.getPolicies(context, original);
+            assertEquals(1, sourcePolicies.size());
+            assertEquals(Constants.READ, sourcePolicies.get(0).getAction());
+            assertEquals(anonymous.getID(), sourcePolicies.get(0).getGroup().getID());
         } finally {
             context.restoreAuthSystemState();
         }
