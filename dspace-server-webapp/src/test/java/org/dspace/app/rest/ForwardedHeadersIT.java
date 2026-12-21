@@ -92,8 +92,16 @@ public class ForwardedHeadersIT extends AbstractWebClientIntegrationTest {
         // Links are built for the public URL of the proxy
         String selfLink = JsonPath.read(response.getBody(), "$._links.self.href");
         assertThat(selfLink, startsWith("https://repository.example.org/"));
-        // The request is seen as secure by every filter, including Spring Security which sets the CSRF cookie
-        assertThat(response.getHeaders().get(HttpHeaders.SET_COOKIE),
+
+        // The request is seen as secure by every filter, including Spring Security which sets the CSRF cookie.
+        // The CSRF token is loaded lazily, so the dedicated endpoint is used to force the cookie to be written.
+        RequestEntity<Void> csrfRequest = RequestEntity.get(URI.create(getURL("/api/security/csrf")))
+                                                       .header("X-Forwarded-Proto", "https")
+                                                       .header("X-Forwarded-Host", "repository.example.org")
+                                                       .build();
+        ResponseEntity<String> csrfResponse = responseAsString(csrfRequest);
+        assertThat(csrfResponse.getStatusCode(), is(HttpStatus.NO_CONTENT));
+        assertThat(csrfResponse.getHeaders().get(HttpHeaders.SET_COOKIE),
                    hasItem(allOf(startsWith("DSPACE-XSRF-COOKIE="), containsString("Secure"),
                                  containsString("SameSite=None"))));
     }
