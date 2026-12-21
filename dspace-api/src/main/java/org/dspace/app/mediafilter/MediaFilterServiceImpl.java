@@ -519,21 +519,21 @@ public class MediaFilterServiceImpl implements MediaFilterService, InitializingB
      * @return list of configured format filters
      */
     private List<FormatFilter> getFilterClasses() {
-        if (filterClasses == null) {
-            List<FormatFilter> configuredFilters = new ArrayList<>();
-            String[] filterNames = configurationService.getArrayProperty("filter.plugins");
-            if (filterNames != null) {
-                for (String filterName : filterNames) {
-                    FormatFilter filter = (FormatFilter) CoreServiceFactory.getInstance().getPluginService()
-                                                       .getNamedPlugin(FormatFilter.class, filterName);
-                    if (filter != null) {
-                        configuredFilters.add(filter);
-                    }
+        if (filterClasses != null) {
+            return filterClasses;
+        }
+        List<FormatFilter> configuredFilters = new ArrayList<>();
+        String[] filterNames = configurationService.getArrayProperty("filter.plugins");
+        if (filterNames != null) {
+            for (String filterName : filterNames) {
+                FormatFilter filter = (FormatFilter) CoreServiceFactory.getInstance().getPluginService()
+                                                   .getNamedPlugin(FormatFilter.class, filterName);
+                if (filter != null) {
+                    configuredFilters.add(filter);
                 }
             }
-            filterClasses = configuredFilters;
         }
-        return filterClasses;
+        return configuredFilters;
     }
 
     /**

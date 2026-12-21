@@ -21,6 +21,7 @@ import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasItems;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.not;
 
 import java.io.File;
 import java.io.IOException;
@@ -50,6 +51,8 @@ import org.dspace.app.mediafilter.factory.MediaFilterServiceFactory;
 import org.dspace.app.mediafilter.service.MediaFilterService;
 import org.dspace.app.scripts.handler.impl.TestDSpaceRunnableHandler;
 import org.dspace.authorize.ResourcePolicy;
+import org.dspace.authorize.factory.AuthorizeServiceFactory;
+import org.dspace.authorize.service.AuthorizeService;
 import org.dspace.builder.BitstreamBuilder;
 import org.dspace.builder.BundleBuilder;
 import org.dspace.builder.CollectionBuilder;
@@ -98,6 +101,7 @@ public class BulkAccessControlIT extends AbstractIntegrationTestWithDatabase {
     private Path tempDir;
     private String tempFilePath;
 
+    private AuthorizeService authorizeService = AuthorizeServiceFactory.getInstance().getAuthorizeService();
     private GroupService groupService = EPersonServiceFactory.getInstance().getGroupService();
     private SearchService searchService = SearchUtils.getSearchService();
     private ConfigurationService configurationService = DSpaceServicesFactory.getInstance().getConfigurationService();
@@ -115,8 +119,56 @@ public class BulkAccessControlIT extends AbstractIntegrationTestWithDatabase {
     @After
     @Override
     public void destroy() throws Exception {
+        MediaFilterServiceFactory.getInstance().getMediaFilterService().setFilterClasses(null);
         PathUtils.deleteDirectory(tempDir);
         super.destroy();
+    }
+
+    @Test
+    public void updatePoliciesOfDerivativesPicksUpFilterPluginsChangesTest() throws Exception {
+        MediaFilterService mediaFilterService = MediaFilterServiceFactory.getInstance().getMediaFilterService();
+        mediaFilterService.setFilterClasses(null);
+        String[] originalPlugins = configurationService.getArrayProperty(MEDIA_FILTER_PLUGINS_KEY);
+
+        context.turnOffAuthorisationSystem();
+        try {
+            Community community = CommunityBuilder.createCommunity(context).withName("community").build();
+            Collection collection = CollectionBuilder.createCollection(context, community)
+                                                     .withName("collection").build();
+            Item item = ItemBuilder.createItem(context, collection).build();
+            Bundle originalBundle = BundleBuilder.createBundle(context, item).withName("ORIGINAL").build();
+            Bundle thumbnailBundle = BundleBuilder.createBundle(context, item).withName("THUMBNAIL").build();
+            Bitstream source;
+            Bitstream derivative;
+            try (InputStream is = IOUtils.toInputStream("content", CharEncoding.UTF_8);
+                 InputStream is2 = IOUtils.toInputStream("thumb", CharEncoding.UTF_8)) {
+                source = BitstreamBuilder.createBitstream(context, originalBundle, is)
+                                         .withName("source.pdf").build();
+                derivative = BitstreamBuilder.createBitstream(context, thumbnailBundle, is2)
+                                             .withName("source.pdf.jpg")
+                                             .withMetadata(BitstreamMetadataUtils.METADATA_MASTER_ARRAY[0],
+                                                           BitstreamMetadataUtils.METADATA_MASTER_ARRAY[1],
+                                                           BitstreamMetadataUtils.METADATA_MASTER_ARRAY[2],
+                                                           null, source.getID().toString())
+                                             .build();
+            }
+            authorizeService.removeAllPolicies(context, source);
+            authorizeService.addPolicy(context, source, READ, groupService.findByName(context, Group.ANONYMOUS));
+            authorizeService.removeAllPolicies(context, derivative);
+
+            // No configured filter writes to THUMBNAIL: derivative is not reached
+            configurationService.setProperty(MEDIA_FILTER_PLUGINS_KEY, new String[] {"Text Extractor"});
+            mediaFilterService.updatePoliciesOfDerivativeBitstreams(context, item, source);
+            assertThat(authorizeService.getPolicies(context, derivative), empty());
+
+            // Changing the configuration must be picked up by the next call
+            configurationService.setProperty(MEDIA_FILTER_PLUGINS_KEY, new String[] {"PDFBox JPEG Thumbnail"});
+            mediaFilterService.updatePoliciesOfDerivativeBitstreams(context, item, source);
+            assertThat(authorizeService.getPolicies(context, derivative), not(empty()));
+        } finally {
+            configurationService.setProperty(MEDIA_FILTER_PLUGINS_KEY, originalPlugins);
+            context.restoreAuthSystemState();
+        }
     }
 
     @Test
