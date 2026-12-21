@@ -241,7 +241,6 @@ public class ItemServiceImpl extends DSpaceObjectServiceImpl<Item> implements It
             return null;
         }
         String legacyName = primaryBitstream.getName() + ".jpg";
-        Bitstream legacyMatch = null;
 
         for (Bundle thumbnails : getBundles(item, "THUMBNAIL")) {
             for (Bitstream thumbnail : thumbnails.getBitstreams()) {
@@ -252,13 +251,13 @@ public class ItemServiceImpl extends DSpaceObjectServiceImpl<Item> implements It
                     }
                     continue;
                 }
-                if (legacyMatch == null && Strings.CS.equals(thumbnail.getName(), legacyName)) {
-                    legacyMatch = thumbnail;
+                if (Strings.CS.equals(thumbnail.getName(), legacyName)) {
+                    return thumbnail;
                 }
             }
         }
 
-        return legacyMatch;
+        return null;
     }
 
     @Override

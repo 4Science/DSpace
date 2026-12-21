@@ -601,7 +601,6 @@ public class BitstreamServiceImpl extends DSpaceObjectServiceImpl<Bitstream> imp
             return null;
         }
         Pattern pattern = getBitstreamNamePattern(bitstream);
-        Bitstream legacyMatch = null;
 
         for (Bundle bundle : bitstream.getBundles()) {
             for (Item item : bundle.getItems()) {
@@ -614,16 +613,16 @@ public class BitstreamServiceImpl extends DSpaceObjectServiceImpl<Bitstream> imp
                             }
                             continue;
                         }
-                        if (legacyMatch == null && thumbnail.getName() != null
+                        if (thumbnail.getName() != null
                                 && pattern.matcher(thumbnail.getName()).matches()) {
-                            legacyMatch = thumbnail;
+                            return thumbnail;
                         }
                     }
                 }
             }
         }
 
-        return legacyMatch;
+        return null;
     }
 
     protected Pattern getBitstreamNamePattern(Bitstream bitstream) {

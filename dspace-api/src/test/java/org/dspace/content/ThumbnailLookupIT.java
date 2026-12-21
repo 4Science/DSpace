@@ -78,19 +78,52 @@ public class ThumbnailLookupIT extends AbstractIntegrationTestWithDatabase {
     }
 
     @Test
-    public void bitstreamThumbnailMasterMetadataTakesPrecedenceOverFileNameMatch() throws Exception {
+    public void bitstreamThumbnailFirstMatchWinsWhenLegacyNameComesBeforeMasterLink() throws Exception {
         context.turnOffAuthorisationSystem();
         Item item = createItem("Item");
         Bitstream original = createBitstream(item, "ORIGINAL", "document.pdf");
-        createBitstream(item, "THUMBNAIL", "document.pdf.jpg");
+        Bitstream legacyThumbnail = createBitstream(item, "THUMBNAIL", "document.pdf.jpg");
         Bitstream metadataThumbnail = createBitstream(item, "THUMBNAIL", ".preview.jpg");
         setMasterMetadata(metadataThumbnail, original);
         context.restoreAuthSystemState();
 
         Bitstream result = bitstreamService.getThumbnail(context, original);
 
-        assertNotNull("The metadata-linked thumbnail should be resolved", result);
+        assertNotNull("A thumbnail should be resolved", result);
+        assertEquals(legacyThumbnail.getID(), result.getID());
+    }
+
+    @Test
+    public void bitstreamThumbnailFirstMatchWinsWhenMasterLinkComesBeforeLegacyName() throws Exception {
+        context.turnOffAuthorisationSystem();
+        Item item = createItem("Item");
+        Bitstream original = createBitstream(item, "ORIGINAL", "document.pdf");
+        Bitstream metadataThumbnail = createBitstream(item, "THUMBNAIL", ".preview.jpg");
+        setMasterMetadata(metadataThumbnail, original);
+        createBitstream(item, "THUMBNAIL", "document.pdf.jpg");
+        context.restoreAuthSystemState();
+
+        Bitstream result = bitstreamService.getThumbnail(context, original);
+
+        assertNotNull("A thumbnail should be resolved", result);
         assertEquals(metadataThumbnail.getID(), result.getID());
+    }
+
+    @Test
+    public void itemThumbnailFirstMatchWinsWhenLegacyNameComesBeforeMasterLink() throws Exception {
+        context.turnOffAuthorisationSystem();
+        Item item = createItem("Item");
+        Bitstream original = createBitstream(item, "ORIGINAL", "document.pdf");
+        setPrimaryBitstream(item, original);
+        Bitstream legacyThumbnail = createBitstream(item, "THUMBNAIL", "document.pdf.jpg");
+        Bitstream metadataThumbnail = createBitstream(item, "THUMBNAIL", ".preview.jpg");
+        setMasterMetadata(metadataThumbnail, original);
+        context.restoreAuthSystemState();
+
+        Thumbnail result = itemService.getThumbnail(context, item, false);
+
+        assertNotNull("A thumbnail should be resolved", result);
+        assertEquals(legacyThumbnail.getID(), result.getThumb().getID());
     }
 
     @Test
