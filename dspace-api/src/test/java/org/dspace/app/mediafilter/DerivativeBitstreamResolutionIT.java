@@ -9,12 +9,14 @@ package org.dspace.app.mediafilter;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.UUID;
 
 import org.apache.commons.io.IOUtils;
 import org.dspace.AbstractIntegrationTestWithDatabase;
@@ -42,6 +44,7 @@ import org.dspace.eperson.factory.EPersonServiceFactory;
 import org.dspace.eperson.service.GroupService;
 import org.dspace.services.ConfigurationService;
 import org.dspace.services.factory.DSpaceServicesFactory;
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
@@ -71,6 +74,118 @@ public class DerivativeBitstreamResolutionIT extends AbstractIntegrationTestWith
         parentCommunity = CommunityBuilder.createCommunity(context).withName("Community").build();
         collection = CollectionBuilder.createCollection(context, parentCommunity).withName("Collection").build();
         context.restoreAuthSystemState();
+    }
+
+    @After
+    public void resetMediaFilterService() {
+        mediaFilterService.setForce(false);
+    }
+
+    @Test
+    public void sharedBundleFiltersWithoutForceBothCreateTheirDerivativeTest() throws Exception {
+        context.turnOffAuthorisationSystem();
+        try {
+            Item item = createItem();
+            Bitstream original = createOriginalBitstream(item, "source.txt");
+            StubFilterA filterA = new StubFilterA();
+            StubFilterB filterB = new StubFilterB();
+            mediaFilterService.setForce(false);
+
+            assertTrue(mediaFilterService.processBitstream(context, item, original, filterA));
+            assertTrue("Filter B must not be skipped because of filter A's output",
+                mediaFilterService.processBitstream(context, item, original, filterB));
+            assertEquals(2, itemService.getBundles(item, "TEXT").get(0).getBitstreams().size());
+
+            assertFalse("Filter A must skip when its own output exists",
+                mediaFilterService.processBitstream(context, item, original, filterA));
+            assertFalse("Filter B must skip when its own output exists",
+                mediaFilterService.processBitstream(context, item, original, filterB));
+            assertEquals(2, itemService.getBundles(item, "TEXT").get(0).getBitstreams().size());
+        } finally {
+            context.restoreAuthSystemState();
+        }
+    }
+
+    @Test
+    public void sharedBundleFiltersWithForceReplaceOnlyTheirOwnDerivativeTest() throws Exception {
+        context.turnOffAuthorisationSystem();
+        try {
+            Item item = createItem();
+            Bitstream original = createOriginalBitstream(item, "source.txt");
+            StubFilterA filterA = new StubFilterA();
+            StubFilterB filterB = new StubFilterB();
+            assertTrue(mediaFilterService.processBitstream(context, item, original, filterA));
+            assertTrue(mediaFilterService.processBitstream(context, item, original, filterB));
+            UUID oldA = mediaFilterService.getDerivativeBitstreams(item, original, filterA).get(0).getID();
+            UUID oldB = mediaFilterService.getDerivativeBitstreams(item, original, filterB).get(0).getID();
+
+            mediaFilterService.setForce(true);
+            assertTrue(mediaFilterService.processBitstream(context, item, original, filterA));
+
+            List<Bitstream> derivedA = mediaFilterService.getDerivativeBitstreams(item, original, filterA);
+            List<Bitstream> derivedB = mediaFilterService.getDerivativeBitstreams(item, original, filterB);
+            assertEquals(1, derivedA.size());
+            assertNotEquals("Filter A's derivative should be replaced", oldA, derivedA.get(0).getID());
+            assertEquals(1, derivedB.size());
+            assertEquals("Filter B's derivative should be untouched", oldB, derivedB.get(0).getID());
+            assertEquals(2, itemService.getBundles(item, "TEXT").get(0).getBitstreams().size());
+
+            assertTrue(mediaFilterService.processBitstream(context, item, original, filterB));
+            derivedA = mediaFilterService.getDerivativeBitstreams(item, original, filterA);
+            derivedB = mediaFilterService.getDerivativeBitstreams(item, original, filterB);
+            assertEquals(1, derivedA.size());
+            assertEquals(1, derivedB.size());
+            assertNotEquals(oldB, derivedB.get(0).getID());
+            assertEquals(2, itemService.getBundles(item, "TEXT").get(0).getBitstreams().size());
+        } finally {
+            context.restoreAuthSystemState();
+        }
+    }
+
+    @Test
+    public void getDerivativeBitstreamsReturnsOnlyOwnFilterOutputTest() throws Exception {
+        context.turnOffAuthorisationSystem();
+        try {
+            Item item = createItem();
+            Bitstream original = createOriginalBitstream(item, "source.txt");
+            StubFilterA filterA = new StubFilterA();
+            StubFilterB filterB = new StubFilterB();
+            mediaFilterService.processBitstream(context, item, original, filterA);
+            mediaFilterService.processBitstream(context, item, original, filterB);
+
+            List<Bitstream> derivedA = mediaFilterService.getDerivativeBitstreams(item, original, filterA);
+            List<Bitstream> derivedB = mediaFilterService.getDerivativeBitstreams(item, original, filterB);
+            assertEquals(1, derivedA.size());
+            assertEquals("source.txt.a", derivedA.get(0).getName());
+            assertEquals(1, derivedB.size());
+            assertEquals("source.txt.b", derivedB.get(0).getName());
+        } finally {
+            context.restoreAuthSystemState();
+        }
+    }
+
+    @Test
+    public void sameOutputNameFromDifferentFilterClassesIsDistinguishedTest() throws Exception {
+        context.turnOffAuthorisationSystem();
+        try {
+            Item item = createItem();
+            Bitstream original = createOriginalBitstream(item, "source.txt");
+            StubFilterA filterA = new StubFilterA();
+            StubFilterA2 filterA2 = new StubFilterA2();
+            assertTrue(mediaFilterService.processBitstream(context, item, original, filterA));
+            assertTrue("A different filter class with the same output name must not be skipped",
+                mediaFilterService.processBitstream(context, item, original, filterA2));
+
+            List<Bitstream> derivedA = mediaFilterService.getDerivativeBitstreams(item, original, filterA);
+            List<Bitstream> derivedA2 = mediaFilterService.getDerivativeBitstreams(item, original, filterA2);
+            assertEquals(1, derivedA.size());
+            assertEquals(1, derivedA2.size());
+            assertNotEquals(derivedA.get(0).getID(), derivedA2.get(0).getID());
+            assertTrue(derivedA.get(0).getSource().contains(StubFilterA.class.getName() + " "));
+            assertTrue(derivedA2.get(0).getSource().contains(StubFilterA2.class.getName() + " "));
+        } finally {
+            context.restoreAuthSystemState();
+        }
     }
 
     @Test
@@ -230,5 +345,58 @@ public class DerivativeBitstreamResolutionIT extends AbstractIntegrationTestWith
                 policy.getAction() == Constants.READ
                     && policy.getGroup() != null
                     && anonymous.getID().equals(policy.getGroup().getID())));
+    }
+
+    /** Stub filter writing a TEXT derivative named after the source plus a fixed suffix. */
+    public abstract static class AbstractStubFilter extends MediaFilter {
+        private final String suffix;
+
+        protected AbstractStubFilter(String suffix) {
+            this.suffix = suffix;
+        }
+
+        @Override
+        public String getFilteredName(String sourceName) {
+            return sourceName + suffix;
+        }
+
+        @Override
+        public String getBundleName() {
+            return "TEXT";
+        }
+
+        @Override
+        public String getFormatString() {
+            return "Text";
+        }
+
+        @Override
+        public String getDescription() {
+            return "stub";
+        }
+
+        @Override
+        public InputStream getDestinationStream(Item item, InputStream source, boolean verbose) {
+            return IOUtils.toInputStream("filtered", StandardCharsets.UTF_8);
+        }
+    }
+
+    public static class StubFilterA extends AbstractStubFilter {
+        public StubFilterA() {
+            super(".a");
+        }
+    }
+
+    public static class StubFilterB extends AbstractStubFilter {
+        public StubFilterB() {
+            super(".b");
+        }
+    }
+
+    /** Different class producing the same output name as {@link StubFilterA}. */
+    public static class StubFilterA2 extends AbstractStubFilter {
+        public StubFilterA2() {
+            super(".a");
+        }
     }
 }

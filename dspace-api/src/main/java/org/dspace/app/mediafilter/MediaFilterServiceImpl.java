@@ -92,6 +92,8 @@ public class MediaFilterServiceImpl implements MediaFilterService, InitializingB
 
     protected List<FormatFilter> filterClasses = null;
 
+    private static final String FILTER_SOURCE_PREFIX = "Written by FormatFilter ";
+
     protected Map<String, List<String>> filterFormats = new HashMap<>();
 
     protected List<String> skipList = null; //list of identifiers to skip during processing
@@ -386,7 +388,7 @@ public class MediaFilterServiceImpl implements MediaFilterService, InitializingB
             Bitstream b = bitstreamService.create(context, targetBundle, destStream);
             // set the name, source and description of the bitstream
             b.setName(context, newName);
-            b.setSource(context, "Written by FormatFilter " + formatFilter.getClass().getName() +
+            b.setSource(context, FILTER_SOURCE_PREFIX + formatFilter.getClass().getName() +
                     " on " + DCDate.getCurrent() + " (GMT).");
             b.setDescription(context, formatFilter.getDescription());
             // Set the format of the bitstream
@@ -434,7 +436,7 @@ public class MediaFilterServiceImpl implements MediaFilterService, InitializingB
         List<Bitstream> derivedBitstreams = new ArrayList<>();
         for (Bundle bundle : itemService.getBundles(item, formatFilter.getBundleName())) {
             for (Bitstream bitstream : bundle.getBitstreams()) {
-                if (isDerivativeOf(bitstream, sourceId, filteredName)) {
+                if (isDerivativeOf(bitstream, sourceId, filteredName, formatFilter)) {
                     derivedBitstreams.add(bitstream);
                 }
             }
@@ -446,8 +448,10 @@ public class MediaFilterServiceImpl implements MediaFilterService, InitializingB
      * Check whether a candidate bitstream is a derivative of the given source.
      * Metadata-linked derivatives are matched by the {@code bitstream.master} value regardless of name;
      * candidates without that metadata fall back to filename matching.
+     * A master-linked candidate whose source records another FormatFilter class is not matched.
      */
-    private boolean isDerivativeOf(Bitstream candidate, String sourceId, String filteredName) {
+    private boolean isDerivativeOf(Bitstream candidate, String sourceId, String filteredName,
+                                   FormatFilter formatFilter) {
         List<MetadataValue> masterValues = bitstreamService.getMetadata(candidate,
                 BitstreamMetadataUtils.METADATA_MASTER_ARRAY[0],
                 BitstreamMetadataUtils.METADATA_MASTER_ARRAY[1],
@@ -455,7 +459,7 @@ public class MediaFilterServiceImpl implements MediaFilterService, InitializingB
         if (masterValues != null && !masterValues.isEmpty()) {
             for (MetadataValue masterValue : masterValues) {
                 if (Strings.CS.equals(masterValue.getValue(), sourceId)) {
-                    return true;
+                    return isProducedByFilterOrUnknown(candidate, formatFilter);
                 }
             }
             return false;
@@ -464,6 +468,14 @@ public class MediaFilterServiceImpl implements MediaFilterService, InitializingB
             return false;
         }
         return Strings.CS.equals(candidate.getName().trim(), filteredName.trim());
+    }
+
+    private boolean isProducedByFilterOrUnknown(Bitstream candidate, FormatFilter formatFilter) {
+        String candidateSource = candidate.getSource();
+        if (candidateSource == null || !candidateSource.startsWith(FILTER_SOURCE_PREFIX)) {
+            return true;
+        }
+        return candidateSource.startsWith(FILTER_SOURCE_PREFIX + formatFilter.getClass().getName() + " ");
     }
 
     @Override

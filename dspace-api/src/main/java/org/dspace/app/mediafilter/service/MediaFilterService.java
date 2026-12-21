@@ -102,7 +102,9 @@ public interface MediaFilterService {
      * Candidates are looked up in the bundles named by {@code formatFilter.getBundleName()}.
      * A candidate carrying the {@code bitstream.master} metadata field is considered a
      * derivative only when its value matches {@code sourceBitstream}'s UUID, regardless of
-     * its filename. A candidate without {@code bitstream.master} metadata falls back to the
+     * its filename, and its {@code source} does not record a different FormatFilter class
+     * ("Written by FormatFilter &lt;class&gt; ..."). Derivatives with no such source text are accepted.
+     * A candidate without {@code bitstream.master} metadata falls back to the
      * legacy filename-based matching using {@code formatFilter.getFilteredName(source.getName())}.
      *
      * @param item            item containing the candidate derivative bitstreams
