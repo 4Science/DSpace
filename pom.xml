@@ -64,7 +64,8 @@
         <!-- Jena is used by both RDF and SWORDv2 -->
         <jena.version>4.10.0</jena.version>
 
-        <s3mock-testcontainers.version>4.10.0</s3mock-testcontainers.version>
+        <s3mock-testcontainers.version>4.12.4</s3mock-testcontainers.version>
+        <testcontainers.version>2.0.3</testcontainers.version>
         <software.amazon.awssdk.version>2.32.31</software.amazon.awssdk.version>
         <software.amazon.awssdk.crt.version>0.38.12</software.amazon.awssdk.crt.version>
 
@@ -2189,6 +2190,14 @@
                 <groupId>net.minidev</groupId>
                 <artifactId>json-smart</artifactId>
                 <version>${json-smart.version}</version>
+            </dependency>
+            <!-- Override version of testcontainers that is used by s3mock-testcontainers dependency below.
+            Needed to find the Docker environment on recent GitHub runners. -->
+            <dependency>
+                <groupId>org.testcontainers</groupId>
+                <artifactId>testcontainers</artifactId>
+                <version>${testcontainers.version}</version>
+                <scope>test</scope>
             </dependency>
             <dependency>
                 <groupId>com.adobe.testing</groupId>
