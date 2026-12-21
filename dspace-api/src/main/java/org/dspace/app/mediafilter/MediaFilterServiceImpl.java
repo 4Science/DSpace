@@ -34,7 +34,6 @@ import org.dspace.content.Collection;
 import org.dspace.content.Community;
 import org.dspace.content.DCDate;
 import org.dspace.content.Item;
-import org.dspace.content.MetadataValue;
 import org.dspace.content.service.BitstreamFormatService;
 import org.dspace.content.service.BitstreamService;
 import org.dspace.content.service.BundleService;
@@ -432,7 +431,10 @@ public class MediaFilterServiceImpl implements MediaFilterService, InitializingB
     @Override
     public List<Bitstream> getDerivativeBitstreams(Item item, Bitstream sourceBitstream, FormatFilter formatFilter)
         throws SQLException {
-        String sourceId = sourceBitstream.getID() != null ? sourceBitstream.getID().toString() : null;
+        if (sourceBitstream.getName() == null) {
+            return new ArrayList<>();
+        }
+        UUID sourceId = sourceBitstream.getID();
         String filteredName = formatFilter.getFilteredName(sourceBitstream.getName());
         List<Bitstream> derivedBitstreams = new ArrayList<>();
         for (Bundle bundle : itemService.getBundles(item, formatFilter.getBundleName())) {
@@ -451,19 +453,11 @@ public class MediaFilterServiceImpl implements MediaFilterService, InitializingB
      * candidates without that metadata fall back to filename matching.
      * A master-linked candidate whose source records another FormatFilter class is not matched.
      */
-    private boolean isDerivativeOf(Bitstream candidate, String sourceId, String filteredName,
+    private boolean isDerivativeOf(Bitstream candidate, UUID sourceId, String filteredName,
                                    FormatFilter formatFilter) {
-        List<MetadataValue> masterValues = bitstreamService.getMetadata(candidate,
-                BitstreamMetadataUtils.METADATA_MASTER_ARRAY[0],
-                BitstreamMetadataUtils.METADATA_MASTER_ARRAY[1],
-                BitstreamMetadataUtils.METADATA_MASTER_ARRAY[2], Item.ANY);
-        if (masterValues != null && !masterValues.isEmpty()) {
-            for (MetadataValue masterValue : masterValues) {
-                if (Strings.CS.equals(masterValue.getValue(), sourceId)) {
-                    return isProducedByFilterOrUnknown(candidate, formatFilter);
-                }
-            }
-            return false;
+        Boolean linked = BitstreamMetadataUtils.isDerivativeOf(candidate, sourceId);
+        if (linked != null) {
+            return linked && isProducedByFilterOrUnknown(candidate, formatFilter);
         }
         if (candidate.getName() == null || filteredName == null) {
             return false;

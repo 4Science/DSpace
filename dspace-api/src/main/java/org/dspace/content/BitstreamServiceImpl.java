@@ -597,23 +597,25 @@ public class BitstreamServiceImpl extends DSpaceObjectServiceImpl<Bitstream> imp
 
     @Override
     public Bitstream getThumbnail(Context context, Bitstream bitstream) throws SQLException {
+        if (bitstream.getName() == null) {
+            return null;
+        }
         Pattern pattern = getBitstreamNamePattern(bitstream);
-        String originalId = bitstream.getID().toString();
         Bitstream legacyMatch = null;
 
         for (Bundle bundle : bitstream.getBundles()) {
             for (Item item : bundle.getItems()) {
                 for (Bundle thumbnails : itemService.getBundles(item, "THUMBNAIL")) {
                     for (Bitstream thumbnail : thumbnails.getBitstreams()) {
-                        List<MetadataValue> masterValues = getMasterMetadata(thumbnail);
-                        if (CollectionUtils.isNotEmpty(masterValues)) {
-                            if (masterValues.stream()
-                                    .anyMatch(value -> Strings.CS.equals(originalId, value.getValue()))) {
+                        Boolean linked = BitstreamMetadataUtils.isDerivativeOf(thumbnail, bitstream.getID());
+                        if (linked != null) {
+                            if (linked) {
                                 return thumbnail;
                             }
                             continue;
                         }
-                        if (legacyMatch == null && pattern.matcher(thumbnail.getName()).matches()) {
+                        if (legacyMatch == null && thumbnail.getName() != null
+                                && pattern.matcher(thumbnail.getName()).matches()) {
                             legacyMatch = thumbnail;
                         }
                     }
@@ -622,14 +624,6 @@ public class BitstreamServiceImpl extends DSpaceObjectServiceImpl<Bitstream> imp
         }
 
         return legacyMatch;
-    }
-
-    private List<MetadataValue> getMasterMetadata(Bitstream thumbnail) {
-        return getMetadata(thumbnail,
-                BitstreamMetadataUtils.METADATA_MASTER_ARRAY[0],
-                BitstreamMetadataUtils.METADATA_MASTER_ARRAY[1],
-                BitstreamMetadataUtils.METADATA_MASTER_ARRAY[2],
-                Item.ANY);
     }
 
     protected Pattern getBitstreamNamePattern(Bitstream bitstream) {

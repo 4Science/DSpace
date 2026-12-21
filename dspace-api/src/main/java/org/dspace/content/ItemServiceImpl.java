@@ -237,20 +237,17 @@ public class ItemServiceImpl extends DSpaceObjectServiceImpl<Item> implements It
     }
 
     private Bitstream getThumbnailBitstream(Item item, Bitstream primaryBitstream) throws SQLException {
-        String primaryId = primaryBitstream.getID().toString();
+        if (primaryBitstream.getName() == null) {
+            return null;
+        }
         String legacyName = primaryBitstream.getName() + ".jpg";
         Bitstream legacyMatch = null;
 
         for (Bundle thumbnails : getBundles(item, "THUMBNAIL")) {
             for (Bitstream thumbnail : thumbnails.getBitstreams()) {
-                List<MetadataValue> masterValues = bitstreamService.getMetadata(thumbnail,
-                        BitstreamMetadataUtils.METADATA_MASTER_ARRAY[0],
-                        BitstreamMetadataUtils.METADATA_MASTER_ARRAY[1],
-                        BitstreamMetadataUtils.METADATA_MASTER_ARRAY[2],
-                        Item.ANY);
-                if (CollectionUtils.isNotEmpty(masterValues)) {
-                    if (masterValues.stream()
-                            .anyMatch(value -> Strings.CS.equals(primaryId, value.getValue()))) {
+                Boolean linked = BitstreamMetadataUtils.isDerivativeOf(thumbnail, primaryBitstream.getID());
+                if (linked != null) {
+                    if (linked) {
                         return thumbnail;
                     }
                     continue;

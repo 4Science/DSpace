@@ -111,6 +111,47 @@ public class ImageMagickThumbnailFilterIT extends AbstractIntegrationTestWithDat
                 filter.preProcessBitstream(context, item, fileLongOriginal, false));
     }
 
+    @Test
+    public void preProcessLegacyThumbnailWithNonStandardExtensionTest() throws Exception {
+        context.turnOffAuthorisationSystem();
+        Item item;
+        Bitstream pdfOriginal;
+        Bitstream pdf2Original;
+        try {
+            item = ItemBuilder.createItem(context, collection).withTitle("Legacy extension").build();
+            pdfOriginal = createOriginal(item, "a.pdf");
+            pdf2Original = createOriginal(item, "a.pdf2");
+            Bundle thumbnailBundle = BundleBuilder.createBundle(context, item).withName("THUMBNAIL").build();
+            createThumbnail(thumbnailBundle, "a.pdf.jpg2", "Custom Thumbnail");
+        } finally {
+            context.restoreAuthSystemState();
+        }
+
+        ImageMagickImageThumbnailFilter filter = new ImageMagickImageThumbnailFilter();
+
+        assertFalse("A legacy thumbnail without master blocks regeneration for its source",
+                filter.preProcessBitstream(context, item, pdfOriginal, false));
+        assertTrue("A legacy thumbnail of another source must not block 'a.pdf2'",
+                filter.preProcessBitstream(context, item, pdf2Original, false));
+    }
+
+    @Test
+    public void preProcessIgnoresLegacyNameWhenLinkedToOtherMasterTest() throws Exception {
+        context.turnOffAuthorisationSystem();
+        Item item;
+        Bitstream pdfOriginal;
+        try {
+            item = ItemBuilder.createItem(context, collection).withTitle("Other master").build();
+            pdfOriginal = createOriginal(item, "a.pdf");
+            Bundle thumbnailBundle = BundleBuilder.createBundle(context, item).withName("THUMBNAIL").build();
+            createMetadataLinkedThumbnail(thumbnailBundle, "a.pdf.jpg2", UUID.randomUUID(), "Custom Thumbnail");
+        } finally {
+            context.restoreAuthSystemState();
+        }
+
+        assertTrue(new ImageMagickImageThumbnailFilter().preProcessBitstream(context, item, pdfOriginal, false));
+    }
+
     private Bitstream createOriginal(Item item, String name) throws Exception {
         return BitstreamBuilder.createBitstream(context, item, getClass().getResourceAsStream("test.txt"))
                 .withName(name)

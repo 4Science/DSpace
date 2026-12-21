@@ -17,9 +17,9 @@ import java.util.regex.PatternSyntaxException;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
-import org.dspace.app.mediafilter.factory.MediaFilterServiceFactory;
-import org.dspace.app.mediafilter.service.MediaFilterService;
 import org.dspace.content.Bitstream;
+import org.dspace.content.BitstreamMetadataUtils;
+import org.dspace.content.Bundle;
 import org.dspace.content.Item;
 import org.dspace.content.factory.ContentServiceFactory;
 import org.dspace.content.service.ItemService;
@@ -190,45 +190,66 @@ public abstract class ImageMagickThumbnailFilter extends MediaFilter {
         return f2;
     }
 
-    @Override
     public boolean preProcessBitstream(Context c, Item item, Bitstream source, boolean verbose) throws Exception {
         String nsrc = source.getName();
-        MediaFilterService mediaFilterService = MediaFilterServiceFactory.getInstance().getMediaFilterService();
-        for (Bitstream bit : mediaFilterService.getDerivativeBitstreams(item, source, this)) {
-            String n = bit.getName();
-            String description = bit.getDescription();
-            // If anything other than a generated thumbnail
-            // is found, halt processing
-            Pattern replaceRegex;
-            try {
-                String patt = configurationService.getProperty(PRE + ".replaceRegex", DEFAULT_PATTERN);
-                replaceRegex = Pattern.compile(patt == null ? DEFAULT_PATTERN : patt);
-            } catch (PatternSyntaxException e) {
-                System.err.println("Invalid thumbnail replacement pattern: " + e.getMessage());
-                throw e;
-            }
-            if (description != null) {
-                if (replaceRegex.matcher(description).matches()) {
-                    if (verbose) {
-                        System.out.format("%s %s matches pattern and is replaceable.%n",
-                                description, n);
-                    }
+        if (nsrc == null) {
+            return true;
+        }
+        Pattern replaceRegex;
+        try {
+            String patt = configurationService.getProperty(PRE + ".replaceRegex", DEFAULT_PATTERN);
+            replaceRegex = Pattern.compile(patt == null ? DEFAULT_PATTERN : patt);
+        } catch (PatternSyntaxException e) {
+            System.err.println("Invalid thumbnail replacement pattern: " + e.getMessage());
+            throw e;
+        }
+        for (Bundle bundle : itemService.getBundles(item, getBundleName())) {
+            for (Bitstream bit : bundle.getBitstreams()) {
+                if (!isExistingThumbnailOf(bit, source)) {
                     continue;
                 }
-                if (description.equals(getDescription())) {
-                    if (verbose) {
-                        System.out.format("%s %s is replaceable.%n",
-                                getDescription(), n);
+                String n = bit.getName();
+                String description = bit.getDescription();
+                // If anything other than a generated thumbnail
+                // is found, halt processing
+                if (description != null) {
+                    if (replaceRegex.matcher(description).matches()) {
+                        if (verbose) {
+                            System.out.format("%s %s matches pattern and is replaceable.%n",
+                                    description, n);
+                        }
+                        continue;
                     }
-                    continue;
+                    if (description.equals(getDescription())) {
+                        if (verbose) {
+                            System.out.format("%s %s is replaceable.%n",
+                                    getDescription(), n);
+                        }
+                        continue;
+                    }
                 }
+                System.out.format("Custom thumbnail exists for %s for item %s. Thumbnail will not be generated.%n",
+                        nsrc, item.getHandle());
+                return false;
             }
-            System.out.format("Custom thumbnail exists for %s for item %s. Thumbnail will not be generated.%n",
-                    nsrc, item.getHandle());
-            return false;
         }
 
         return true; // assume that the thumbnail is a custom one
+    }
+
+    private boolean isExistingThumbnailOf(Bitstream candidate, Bitstream source) {
+        Boolean linked = BitstreamMetadataUtils.isDerivativeOf(candidate, source.getID());
+        if (linked != null) {
+            return linked;
+        }
+        String candidateName = candidate.getName();
+        String sourceName = source.getName();
+        if (candidateName == null || sourceName == null) {
+            return false;
+        }
+        String filteredName = getFilteredName(sourceName);
+        return candidateName.trim().equals(filteredName == null ? null : filteredName.trim())
+                || candidateName.startsWith(sourceName + ".");
     }
 
 }
