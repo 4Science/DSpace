@@ -395,14 +395,15 @@ public class MediaFilterServiceImpl implements MediaFilterService, InitializingB
             BitstreamFormat bf = bitstreamFormatService.findByShortDescription(context,
                     formatFilter.getFormatString());
             bitstreamService.setFormat(context, b, bf);
-            bitstreamService.update(context, b);
 
             // Record the original bitstream as the master of the derivative
+            // (before update, so that a single update persists it and fires the events)
             bitstreamService.setMetadataSingleValue(context, b,
                     BitstreamMetadataUtils.METADATA_MASTER_ARRAY[0],
                     BitstreamMetadataUtils.METADATA_MASTER_ARRAY[1],
                     BitstreamMetadataUtils.METADATA_MASTER_ARRAY[2],
                     null, source.getID().toString());
+            bitstreamService.update(context, b);
 
             //Set permissions on the derivative bitstream
             updatePoliciesOfDerivativeBitstream(context, b, formatFilter, source);

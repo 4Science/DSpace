@@ -189,6 +189,29 @@ public class DerivativeBitstreamResolutionIT extends AbstractIntegrationTestWith
     }
 
     @Test
+    public void processBitstreamPersistsMasterAfterCommitTest() throws Exception {
+        context.turnOffAuthorisationSystem();
+        try {
+            Item item = createItem();
+            Bitstream original = createOriginalBitstream(item, "source.txt");
+            StubFilterA filterA = new StubFilterA();
+            assertTrue(mediaFilterService.processBitstream(context, item, original, filterA));
+
+            Bitstream derivative = mediaFilterService.getDerivativeBitstreams(item, original, filterA).get(0);
+            // note: DSpaceObject never resets isMetadataModified(), so it cannot be asserted here
+            UUID derivativeId = derivative.getID();
+            context.commit();
+            context.reloadEntity(derivative);
+            Bitstream reloaded = bitstreamService.find(context, derivativeId);
+            assertEquals(original.getID().toString(), bitstreamService.getMetadataFirstValue(reloaded,
+                BitstreamMetadataUtils.METADATA_MASTER_ARRAY[0], BitstreamMetadataUtils.METADATA_MASTER_ARRAY[1],
+                BitstreamMetadataUtils.METADATA_MASTER_ARRAY[2], Item.ANY));
+        } finally {
+            context.restoreAuthSystemState();
+        }
+    }
+
+    @Test
     public void replaceRemovesMetadataLinkedDerivativeWithNonStandardNameTest() throws Exception {
         configurationService.setProperty("replace-bitstream.enabled", true);
         context.turnOffAuthorisationSystem();
