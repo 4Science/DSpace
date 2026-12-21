@@ -12,6 +12,7 @@ import static org.dspace.app.rest.matcher.MetadataMatcher.matchMetadata;
 import static org.dspace.app.rest.matcher.MetadataMatcher.matchMetadataDoesNotExist;
 import static org.dspace.app.rest.matcher.MetadataMatcher.matchMetadataWithAuthority;
 import static org.hamcrest.Matchers.allOf;
+import static org.hamcrest.Matchers.anyOf;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.is;
 import static org.junit.Assert.assertEquals;
@@ -196,52 +197,54 @@ public class ItemImportIT extends AbstractEntityIntegrationTest {
         MockMultipartFile bitstreamFile = new MockMultipartFile("file", "saf-bitstreams.zip",
             MediaType.APPLICATION_OCTET_STREAM_VALUE, getClass().getResourceAsStream("saf-bitstreams.zip"));
 
-        // perform multiple imports
-        AtomicReference<Integer> idRefProcess1 = scheduleImportScript(parameters, bitstreamFile);
-        AtomicReference<Integer> idRefProcess2 = scheduleImportScript(parameters, bitstreamFile);
+        try {
+            // perform multiple imports
+            AtomicReference<Integer> idRefProcess1 = scheduleImportScript(parameters, bitstreamFile);
+            AtomicReference<Integer> idRefProcess2 = scheduleImportScript(parameters, bitstreamFile);
 
-        // wait until the scheduled processes are finished
-        boolean isFirstProcessCompleted = false;
-        boolean isSecondProcessCompleted = false;
-        do {
-            try {
-                if (!isFirstProcessCompleted) {
-                    isProcessCompleted(idRefProcess1.get(), parameters);
-                    isFirstProcessCompleted = true;
+            // wait until the scheduled processes are finished
+            boolean isFirstProcessCompleted = false;
+            boolean isSecondProcessCompleted = false;
+            do {
+                try {
+                    if (!isFirstProcessCompleted) {
+                        isProcessCompleted(idRefProcess1.get(), parameters);
+                        isFirstProcessCompleted = true;
+                    }
+                    if (!isSecondProcessCompleted) {
+                        isProcessCompleted(idRefProcess2.get(), parameters);
+                        isSecondProcessCompleted = true;
+                    }
+                } catch (AssertionError e) {
+                    // nothing to do since we are looping until the process are finished
                 }
-                if (!isSecondProcessCompleted) {
-                    isProcessCompleted(idRefProcess2.get(), parameters);
-                    isSecondProcessCompleted = true;
-                }
-            } catch (AssertionError e) {
-                // nothing to do since we are looping until the process are finished
-            }
-        } while (!isFirstProcessCompleted || !isSecondProcessCompleted);
+            } while (!isFirstProcessCompleted || !isSecondProcessCompleted);
 
-        // check results
-        Iterator<Item> items = itemService.findArchivedByMetadataField(
-            context, "dc", "title", null, publicationTitle);
-        assertTrue(items.hasNext());
-        Item item1 = items.next();
-        assertTrue(items.hasNext());
-        Item item2 = items.next();
-        checkMetadata(item1);
-        checkMetadata(item2);
-        checkMetadataWithAnotherSchema(item1);
-        checkMetadataWithAnotherSchema(item2);
-        item1 = context.reloadEntity(item1);
-        item2 = context.reloadEntity(item2);
-        Bitstream bitstreamOfItem1 = itemService.getBundles(item1, "ORIGINAL").get(0).getBitstreams().get(0);
-        Bitstream bitstreamOfItem2 = itemService.getBundles(item2, "ORIGINAL").get(0).getBitstreams().get(0);
-        checkBitstream(bitstreamOfItem1);
-        checkBitstream(bitstreamOfItem2);
+            // check results
+            Iterator<Item> items = itemService.findArchivedByMetadataField(
+                context, "dc", "title", null, publicationTitle);
+            assertTrue(items.hasNext());
+            Item item1 = items.next();
+            assertTrue(items.hasNext());
+            Item item2 = items.next();
+            checkMetadata(item1);
+            checkMetadata(item2);
+            checkMetadataWithAnotherSchema(item1);
+            checkMetadataWithAnotherSchema(item2);
+            item1 = context.reloadEntity(item1);
+            item2 = context.reloadEntity(item2);
+            Bitstream bitstreamOfItem1 = itemService.getBundles(item1, "ORIGINAL").get(0).getBitstreams().get(0);
+            Bitstream bitstreamOfItem2 = itemService.getBundles(item2, "ORIGINAL").get(0).getBitstreams().get(0);
+            checkBitstream(bitstreamOfItem1);
+            checkBitstream(bitstreamOfItem2);
 
-        // confirm that TEMP_DIR still exists
-        File workTempDir = new File(workDir + File.separator + TEMP_DIR);
-        assertTrue(workTempDir.exists());
-
-        // reinstate old configuration
-        configurationService.setProperty("dspace.task.executor", oldExecutor);
+            // confirm that TEMP_DIR still exists
+            File workTempDir = new File(workDir + File.separator + TEMP_DIR);
+            assertTrue(workTempDir.exists());
+        } finally {
+            // reinstate old configuration, also when an assertion fails: it is shared with the other tests
+            configurationService.setProperty("dspace.task.executor", oldExecutor);
+        }
     }
 
     @Test
@@ -502,10 +505,14 @@ public class ItemImportIT extends AbstractEntityIntegrationTest {
                 .file(bitstreamFile)
                 .param("properties", new ObjectMapper().writeValueAsString(list)))
             .andExpect(status().isAccepted())
-            .andExpect(jsonPath("$", is(
+            // with the pool executor the script may already be running when the response is built
+            .andExpect(jsonPath("$", anyOf(
                 ProcessMatcher.matchProcess("import",
                     String.valueOf(admin.getID()), parameters,
-                    ProcessStatus.SCHEDULED))))
+                    ProcessStatus.SCHEDULED),
+                ProcessMatcher.matchProcess("import",
+                    String.valueOf(admin.getID()), parameters,
+                    ProcessStatus.RUNNING))))
             .andDo(result -> idRef
                 .set(read(result.getResponse().getContentAsString(), "$.processId")));
 
