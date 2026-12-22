@@ -842,12 +842,10 @@ public class WorkflowItemRestRepositoryIT extends AbstractControllerIntegrationT
         AtomicReference<Integer> idRef = new AtomicReference<Integer>();
         try {
             //** GIVEN **
-            //1. A community with one collection.
+            //1. A community with two collections.
             parentCommunity = CommunityBuilder.createCommunity(context)
                                               .withName("Parent Community")
                                               .build();
-            Collection col1 = CollectionBuilder.createCollection(context, parentCommunity).withName("Collection 1")
-                    .withWorkflowGroup(1, admin).build();
 
             //2. create a normal user to use as submitter
             EPerson submitter = EPersonBuilder.createEPerson(context)
@@ -855,12 +853,26 @@ public class WorkflowItemRestRepositoryIT extends AbstractControllerIntegrationT
                     .withPassword("dspace")
                     .build();
 
+            // the submitter is allowed to deposit in col1 (reviewers configured)
+            Collection col1 = CollectionBuilder.createCollection(context, parentCommunity).withName("Collection 1")
+                    .withSubmitterGroup(submitter)
+                    .withWorkflowGroup(1, admin).build();
+            // the submitter is not allowed to deposit in col2 (only admin can submit)
+            Collection col2 = CollectionBuilder.createCollection(context, parentCommunity).withName("Collection 2")
+                    .withSubmitterGroup(admin).build();
+
             context.setCurrentUser(submitter);
 
             //3. a workspace item
-            WorkspaceItem wsitem = WorkspaceItemBuilder.createWorkspaceItem(context, col1)
+            WorkspaceItem wsitem1 = WorkspaceItemBuilder.createWorkspaceItem(context, col1)
                     .withTitle("Submission Item")
                     .withIssueDate("2017-10-17")
+                    .grantLicense()
+                    .build();
+            // 4. a workspace item in an unauthorized collection (distinct metadata to avoid duplicate detection)
+            WorkspaceItem wsitem2 = WorkspaceItemBuilder.createWorkspaceItem(context, col2)
+                    .withTitle("Unauthorized Submission Item")
+                    .withIssueDate("2017-10-18")
                     .grantLicense()
                     .build();
 
@@ -869,10 +881,17 @@ public class WorkflowItemRestRepositoryIT extends AbstractControllerIntegrationT
             // get the submitter auth token
             String authToken = getAuthToken(submitter.getEmail(), "dspace");
 
+            // Test aunauthorized submission
+            getClient(authToken)
+                .perform(post(BASE_REST_SERVER_URL + "/api/workflow/workflowitems")
+                    .content("/api/submission/workspaceitems/" + wsitem2.getID())
+                    .contentType(textUriContentType))
+                .andExpect(status().isForbidden());
+
             // submit the workspaceitem to start the workflow
             getClient(authToken)
                     .perform(post(BASE_REST_SERVER_URL + "/api/workflow/workflowitems")
-                            .content("/api/submission/workspaceitems/" + wsitem.getID())
+                            .content("/api/submission/workspaceitems/" + wsitem1.getID())
                             .contentType(textUriContentType))
                     .andExpect(status().isCreated())
                     .andExpect(jsonPath("$",
@@ -2500,6 +2519,7 @@ public class WorkflowItemRestRepositoryIT extends AbstractControllerIntegrationT
 
         Collection collection1 = CollectionBuilder.createCollection(context, parentCommunity)
                                                   .withName("Collection 1")
+                                                  .withSubmitterGroup(submitter)
                                                   .withWorkflowGroup(1, reviewer1)
                                                   .build();
 
@@ -2637,6 +2657,7 @@ public class WorkflowItemRestRepositoryIT extends AbstractControllerIntegrationT
 
         Collection collection1 = CollectionBuilder.createCollection(context, parentCommunity)
                                                   .withName("Collection 1")
+                                                  .withSubmitterGroup(submitter)
                                                   .withWorkflowGroup(1, reviewer1)
                                                   .build();
 

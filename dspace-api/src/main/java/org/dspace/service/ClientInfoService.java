@@ -7,6 +7,8 @@
  */
 package org.dspace.service;
 
+import java.util.Set;
+
 import jakarta.servlet.http.HttpServletRequest;
 
 /**
@@ -43,4 +45,30 @@ public interface ClientInfoService {
      */
     boolean isRequestFromTrustedProxy(String ipAddress);
 
+    /**
+     * Get the trusted proxies as a regular expression, for components that are configured with a pattern of
+     * addresses. When "useProxies" is enabled, the expression matches an IPv4 address (in its canonical
+     * dotted-quad form, e.g. 10.1.0.1 and not 10.01.0.1) exactly when
+     * {@link #isRequestFromTrustedProxy(String)} is true for it.
+     * @return the regular expression, or null if no proxy is trusted (e.g. because "useProxies" is disabled)
+     */
+    String getTrustedProxiesRegex();
+
+    /**
+     * Get the number of proxies in front of DSpace (configured via "proxies.trusted.hops"), for when the proxies
+     * are trusted by their number instead of by their addresses (e.g. behind a CDN such as AWS CloudFront, whose
+     * addresses cannot be listed). The client address of a request is then the X-Forwarded-For entry appended by
+     * the outermost proxy, whatever the proxy addresses. The two ways of trusting the proxies are exclusive: when
+     * this number is set, "proxies.trusted.ipranges" and "proxies.trusted.include_ui_ip" are not used to resolve
+     * the client address.
+     * @return the number of trusted proxy hops, or 0 (the default) when the proxies are trusted by address
+     */
+    int getTrustedProxyHops();
+    /**
+     * Get the host names that a proxy may send in the X-Forwarded-Host header, i.e. the public host names of
+     * DSpace: the host of "dspace.server.url" and those listed in "proxies.trusted.forwarded_hosts". An
+     * X-Forwarded-Host header naming another host is ignored, as it may come from the client.
+     * @return the allowed host names, in lower case and without port
+     */
+    Set<String> getAllowedForwardedHosts();
 }

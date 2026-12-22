@@ -295,14 +295,11 @@ public class SubmissionService {
                     "Start workflow failed due to validation error on workspaceitem");
         }
 
-        context.turnOffAuthorisationSystem();
         try {
             wi = workflowService.start(context, wsi);
         } catch (IOException e) {
             throw new RuntimeException("The workflow could not be started for workspaceItem with" +
                                                " id:  " + id, e);
-        } finally {
-            context.restoreAuthSystemState();
         }
 
         return wi;
@@ -480,7 +477,8 @@ public class SubmissionService {
      * @param op      the patch operation
      */
     public void evaluatePatchToInprogressSubmission(Context context, HttpServletRequest request,
-            InProgressSubmission source, AInprogressSubmissionRest wsi, String section, Operation op) {
+            InProgressSubmission source, AInprogressSubmissionRest wsi, String section, Operation op)
+        throws AuthorizeException {
         boolean sectionExist = false;
         SubmissionConfig submissionConfig = submissionConfigService
                 .getSubmissionConfigByName(wsi.getSubmissionDefinition().getName());
@@ -534,7 +532,7 @@ public class SubmissionService {
             DataProcessingStep step = (DataProcessingStep) stepInstanceAndCfg[0];
             try {
                 step.doPatchProcessing(context, request, source, op, stepConfig);
-            } catch (UnprocessableEntityException e) {
+            } catch (UnprocessableEntityException | AuthorizeException e) {
                 throw e;
             } catch (Exception e) {
                 log.error(e.getMessage(), e);
