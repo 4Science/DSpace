@@ -87,6 +87,72 @@ public final class IpAddressUtils {
     }
 
     /**
+     * Get the client address from a header which a CDN sets to the address of the viewer, e.g.
+     * {@code CloudFront-Viewer-Address}, {@code CF-Connecting-IP}, {@code True-Client-IP} or
+     * {@code Fastly-Client-IP}. Unlike X-Forwarded-For, such a header holds a single value, which the CDN replaces
+     * when the viewer sends the same header. The value is an IP address, optionally followed by the source port:
+     * {@code 198.51.100.10}, {@code 198.51.100.10:46532}, {@code 2001:db8::1}, {@code [2001:db8::1]} or
+     * {@code [2001:db8::1]:46532}.
+     * <P>
+     * The header is not trusted and null is returned when it is missing, has more than one value or line, or its
+     * value is not one of the forms above.
+     *
+     * @param headerValues the values of the header, one per header line
+     * @return the client IP address, without the port, or null when it cannot be trusted
+     */
+    public static String getClientAddressFromHeader(List<String> headerValues) {
+        if (headerValues == null || headerValues.size() != 1) {
+            return null;
+        }
+        String value = StringUtils.trimToNull(headerValues.get(0));
+        if (value == null || value.contains(",")) {
+            return null;
+        }
+        String address;
+        String port = null;
+        if (value.startsWith("[")) {
+            // Bracketed IPv6 address, with an optional port
+            int end = value.indexOf(']');
+            if (end < 0) {
+                return null;
+            }
+            address = value.substring(1, end);
+            String rest = value.substring(end + 1);
+            if (!rest.isEmpty()) {
+                if (!rest.startsWith(":")) {
+                    return null;
+                }
+                port = rest.substring(1);
+            }
+            if (!isValidIpAddress(address) || isIpv4Address(address)) {
+                return null;
+            }
+        } else if (StringUtils.countMatches(value, ':') == 1) {
+            // IPv4 address with a port
+            address = StringUtils.substringBefore(value, ":");
+            port = StringUtils.substringAfter(value, ":");
+            if (!isIpv4Address(address)) {
+                return null;
+            }
+        } else {
+            // IPv4 address, or IPv6 address without a port
+            address = value;
+            if (!isValidIpAddress(address)) {
+                return null;
+            }
+        }
+        if (port != null && !isValidPort(port)) {
+            return null;
+        }
+        return address;
+    }
+
+    private static boolean isValidPort(String port) {
+        // ASCII digits only
+        return port.matches("[0-9]{1,5}") && Integer.parseInt(port) <= 65535;
+    }
+
+    /**
      * Whether the value is a valid IPv4 or IPv6 address. Host names, ports and bracketed IPv6 addresses are not
      * accepted.
      *

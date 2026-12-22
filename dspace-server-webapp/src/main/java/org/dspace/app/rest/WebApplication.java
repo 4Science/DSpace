@@ -21,6 +21,7 @@ import org.apache.logging.log4j.Logger;
 import org.dspace.app.ldn.LDNQueueExtractor;
 import org.dspace.app.ldn.LDNQueueTimeoutChecker;
 import org.dspace.app.rest.filter.AllowedHostRemoteIpFilter;
+import org.dspace.app.rest.filter.ClientIpHeaderRemoteIpFilter;
 import org.dspace.app.rest.filter.DSpaceRequestContextFilter;
 import org.dspace.app.rest.filter.TrustedHopsRemoteIpFilter;
 import org.dspace.app.rest.model.hateoas.DSpaceLinkRelationProvider;
@@ -197,6 +198,10 @@ public class WebApplication {
      * Alternatively, when "proxies.trusted.hops" is set (and "useProxies" is enabled), the proxies are trusted by
      * their number instead of their addresses (e.g. behind a CDN whose addresses cannot be listed), see
      * {@link TrustedHopsRemoteIpFilter}: the trusted proxy addresses are then not used.
+     * <P>
+     * When "proxies.trusted.client_ip_header" is set (and "useProxies" is enabled), the client address is read from
+     * that header, which a CDN sets to the address of the viewer, see {@link ClientIpHeaderRemoteIpFilter}: it takes
+     * precedence over "proxies.trusted.hops" and the trusted proxy addresses, and X-Forwarded-For is not used.
      *
      * @return the configured RemoteIpFilter
      */
@@ -204,8 +209,15 @@ public class WebApplication {
         int hops = clientInfoService.getTrustedProxyHops();
         // In both modes, X-Forwarded-Host is only applied for the public hosts of DSpace
         Set<String> allowedHosts = clientInfoService.getAllowedForwardedHosts();
+        String clientIpHeader = clientInfoService.getClientIpHeader();
         RemoteIpFilter remoteIpFilter;
-        if (hops > 0 && clientInfoService.isUseProxiesEnabled()) {
+        if (clientIpHeader != null && clientInfoService.isUseProxiesEnabled()) {
+            log.info("RemoteIpFilter reads the client address from the {} header "
+                         + "(proxies.trusted.client_ip_header): X-Forwarded-For, the trusted proxy addresses "
+                         + "(proxies.trusted.ipranges) and the number of proxies (proxies.trusted.hops) are not used "
+                         + "for the client address", clientIpHeader);
+            remoteIpFilter = new ClientIpHeaderRemoteIpFilter(clientIpHeader, allowedHosts);
+        } else if (hops > 0 && clientInfoService.isUseProxiesEnabled()) {
             log.info("RemoteIpFilter trusts {} proxy hop(s) in front of DSpace (proxies.trusted.hops): the trusted "
                          + "proxy addresses (proxies.trusted.ipranges) are not used for the X-Forwarded-* headers",
                      hops);
