@@ -275,6 +275,56 @@ public class ClientInfoServiceImplTest extends AbstractDSpaceTest {
     }
 
     @Test
+    public void getClientIpHeader() {
+        configurationService.setProperty("useProxies", true);
+        try {
+            configurationService.setProperty("proxies.trusted.client_ip_header", null);
+            assertNull("Not set by default",
+                       new ClientInfoServiceImpl(configurationService).getClientIpHeader());
+
+            configurationService.setProperty("proxies.trusted.client_ip_header", " CloudFront-Viewer-Address ");
+            assertEquals("CloudFront-Viewer-Address",
+                         new ClientInfoServiceImpl(configurationService).getClientIpHeader());
+
+            // Not a header name, or a header which the client can write to
+            configurationService.setProperty("proxies.trusted.client_ip_header", "Not a header");
+            assertNull(new ClientInfoServiceImpl(configurationService).getClientIpHeader());
+            configurationService.setProperty("proxies.trusted.client_ip_header", "x-forwarded-for");
+            assertNull(new ClientInfoServiceImpl(configurationService).getClientIpHeader());
+
+            // Nothing is read from a header when the proxies are not used
+            configurationService.setProperty("proxies.trusted.client_ip_header", "CloudFront-Viewer-Address");
+            configurationService.setProperty("useProxies", false);
+            assertNull(new ClientInfoServiceImpl(configurationService).getClientIpHeader());
+        } finally {
+            configurationService.setProperty("useProxies", true);
+            configurationService.setProperty("proxies.trusted.client_ip_header", null);
+        }
+    }
+
+    @Test
+    public void getClientIpWithClientIpHeaderIgnoresXForwardedFor() {
+        configurationService.setProperty("useProxies", true);
+        // Neither of them is used when the client address is read from a header
+        configurationService.setProperty("proxies.trusted.ipranges", "10.0.1");
+        try {
+            configurationService.setProperty("proxies.trusted.hops", 2);
+            configurationService.setProperty("proxies.trusted.client_ip_header", "CloudFront-Viewer-Address");
+            clientInfoService = new ClientInfoServiceImpl(configurationService);
+
+            // The filter put the address read from the header in the remote address: X-Forwarded-For is not read
+            assertEquals("198.51.100.7",
+                         clientInfoService.getClientIp("198.51.100.7", "203.0.113.1, 198.51.100.8, 130.176.0.1"));
+            assertEquals("10.0.1.10", clientInfoService.getClientIp("10.0.1.10", "203.0.113.1, 130.176.0.1"));
+            assertEquals("198.51.100.7", clientInfoService.getClientIp("198.51.100.7", null));
+        } finally {
+            configurationService.setProperty("proxies.trusted.ipranges", null);
+            configurationService.setProperty("proxies.trusted.hops", null);
+            configurationService.setProperty("proxies.trusted.client_ip_header", null);
+        }
+    }
+
+    @Test
     public void getClientIpWithoutTrustedProxiesAndTrustedUI() {
         // Ensure proxies are on, but no trusted proxies defined & our UI is trusted
         configurationService.setProperty("useProxies", true);
