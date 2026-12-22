@@ -87,6 +87,8 @@ public class OAIHarvesterValidatorImpl implements OAIHarvesterValidator {
         Schema schema = SCHEMA_CACHE.get(xsdPath);
         if (schema == null) {
             SchemaFactory factory = XMLUtils.getSchemaFactory(XMLConstants.W3C_XML_SCHEMA_NS_URI);
+            // Allow the configured local XSDs to import sibling schema files
+            factory.setProperty(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "file,http,https");
             schema = factory.newSchema(new File(xsdPath));
             SCHEMA_CACHE.put(xsdPath, schema);
         }

@@ -108,11 +108,11 @@ public class DSpaceControlledVocabularyTest extends AbstractDSpaceTest {
 
         children = instance.getChoicesByParent("farm", "s40", 0, 10, null);
         assertEquals(1, children.values.length);
-        assertEquals("pond", children.values[0].authority);
+        assertEquals("farm:pond", children.values[0].authority);
 
         Choice parent = instance.getParentChoice("farm", "pond", null);
         assertNotNull(parent);
-        assertEquals("s40", parent.authority);
+        assertEquals("farm:s40", parent.authority);
         // ... and here the parent of 'pond'
         assertNull(instance.getParentChoice("farm", "x' or @id='pond", null));
     }
