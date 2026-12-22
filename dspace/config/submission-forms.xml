@@ -1197,7 +1197,7 @@ it, please enter the types and the actual numbers or codes.</hint>
           <input-type>date</input-type>
           <repeatable>false</repeatable>
           <required />
-          <hint>Date on which the application was physically received at the Patent Authority. Also named Filling Date.</hint>
+          <hint>Date of making available to the public by printing or similar process of a patent document on which grant has taken place on or before the said date.</hint>
         </field>
       </row>
       <row>
@@ -1230,7 +1230,7 @@ it, please enter the types and the actual numbers or codes.</hint>
           <input-type>date</input-type>
           <repeatable>false</repeatable>
           <required />
-          <hint>Date of making available to the public by printing or similar process of a patent document on which grant has taken place on or before the said date.</hint>
+          <hint>Date on which the application was physically received at the Patent Authority. Also named Filling Date.</hint>
         </field>
       </row>
       <row>
