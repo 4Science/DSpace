@@ -8052,5 +8052,4 @@ public class DiscoveryRestControllerIT extends AbstractControllerIntegrationTest
                    .andExpect(status().isOk())
                    .andExpect(jsonPath("$._embedded.searchResult.page.totalElements", is(2)));
     }
-
 }

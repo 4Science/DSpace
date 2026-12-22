@@ -214,7 +214,7 @@ public class OREIngestionCrosswalk
                 }
                 if (response.getStatusLine().getStatusCode() != HttpStatus.SC_OK) {
                     throw new FileNotFoundException(processedURL
-                                                        + " returned a " + response.getStatusLine() + " response");
+                            + " returned a " + response.getStatusLine() + " response");
                 }
                 if (response.getEntity() == null || response.getEntity().getContent() == null) {
                     throw new FileNotFoundException(processedURL + " returned an empty body");

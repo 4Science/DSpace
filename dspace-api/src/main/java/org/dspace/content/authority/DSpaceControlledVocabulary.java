@@ -76,9 +76,9 @@ public class DSpaceControlledVocabulary extends SelfNamedPlugin implements Hiera
         xpathTemplate = "//node[contains(translate(@label,'" + upper + "','" + lower + "'),%s)]";
     }
     protected static String idTemplate = "//node[@id = %s]";
-    protected static String idTemplateQuoted = "//node[@id = '%s']";
+    protected static String idTemplateQuoted = "//node[@id = $nodeId]";
     protected static String labelTemplate = "//node[@label = %s]";
-    protected static String idParentTemplate = "//node[@id = '%s']/parent::isComposedBy/parent::node";
+    protected static String idParentTemplate = "//node[@id = $nodeId]/parent::isComposedBy/parent::node";
     protected static String rootTemplate = "/node";
     protected static String idAttribute = "id";
     protected static String labelAttribute = "label";
@@ -306,8 +306,7 @@ public class DSpaceControlledVocabulary extends SelfNamedPlugin implements Hiera
     public Choices getChoicesByParent(String authorityName, String parentAuthKey, int start, int limit, String locale) {
         init(locale);
         String parentId = getNodeIdFromAuthorityKey(parentAuthKey);
-        String xpathExpression = String.format(idTemplateQuoted, parentId);
-        return getChoicesByXpath(authorityName, xpathExpression, start, limit, locale);
+        return getChoicesByXpathWithId(authorityName, idTemplateQuoted, parentId, start, limit);
     }
 
     @Override
@@ -315,8 +314,7 @@ public class DSpaceControlledVocabulary extends SelfNamedPlugin implements Hiera
         init(locale);
         try {
             String childId = getNodeIdFromAuthorityKey(childAuthKey);
-            String xpathExpression = String.format(idParentTemplate, childId);
-            Choice choice = createChoiceFromNode(authorityName, getNodeFromXPath(xpathExpression, locale));
+            Choice choice = createChoiceFromNode(authorityName, getNodeByIdFromXPath(idParentTemplate, childId));
             return choice;
         } catch (XPathExpressionException e) {
             log.error(e.getMessage(), e);
@@ -346,15 +344,18 @@ public class DSpaceControlledVocabulary extends SelfNamedPlugin implements Hiera
 
     private Node getNode(String key, String locale) throws XPathExpressionException {
         init(locale);
-        String xpathExpression = String.format(idTemplateQuoted, key);
-        Node node = getNodeFromXPath(xpathExpression, locale);
-        return node;
+        return getNodeByIdFromXPath(idTemplateQuoted, key);
     }
 
-    private Node getNodeFromXPath(String xpathExpression, String locale) throws XPathExpressionException {
+    private Node getNodeByIdFromXPath(String xpathTemplate, String nodeId) throws XPathExpressionException {
         XPath xpath = XPathFactory.newInstance().newXPath();
-        Node node = (Node) xpath.evaluate(xpathExpression, vocabulary, XPathConstants.NODE);
-        return node;
+        xpath.setXPathVariableResolver(variableName -> {
+            if ("nodeId".equals(variableName.getLocalPart())) {
+                return nodeId;
+            }
+            throw new IllegalArgumentException("Unexpected variable: " + variableName);
+        });
+        return (Node) xpath.evaluate(xpathTemplate, vocabulary, XPathConstants.NODE);
     }
 
     private List<Choice> getChoicesFromNodeList(NodeList results, int start, int limit) {
@@ -529,6 +530,44 @@ public class DSpaceControlledVocabulary extends SelfNamedPlugin implements Hiera
                 }
                 return new Choices(choices.toArray(new Choice[choices.size()]), start, count,
                                    Choices.CF_AMBIGUOUS, false);
+            }
+        } catch (XPathExpressionException e) {
+            log.warn(e.getMessage(), e);
+            return new Choices(true);
+        }
+        return new Choices(false);
+    }
+
+    private Choices getChoicesByXpathWithId(String authorityName, String xpathTemplate, String nodeId,
+            int start, int limit) {
+        List<Choice> choices = new ArrayList<>();
+        XPath xpath = XPathFactory.newInstance().newXPath();
+        xpath.setXPathVariableResolver(variableName -> {
+            if ("nodeId".equals(variableName.getLocalPart())) {
+                return nodeId;
+            }
+            throw new IllegalArgumentException("Unexpected variable: " + variableName);
+        });
+        try {
+            Node parentNode = (Node) xpath.evaluate(xpathTemplate, vocabulary, XPathConstants.NODE);
+            int count = 0;
+            if (parentNode != null) {
+                NodeList childNodes = (NodeList) xpath.evaluate(".//isComposedBy", parentNode, XPathConstants.NODE);
+                if (null != childNodes) {
+                    for (int i = 0; i < childNodes.getLength(); i++) {
+                        Node childNode = childNodes.item(i);
+                        if (childNode != null && "node".equals(childNode.getNodeName())) {
+                            if (count < start || choices.size() >= limit) {
+                                count++;
+                                continue;
+                            }
+                            count++;
+                            choices.add(createChoiceFromNode(authorityName, childNode));
+                        }
+                    }
+                }
+                return new Choices(choices.toArray(new Choice[choices.size()]), start, count,
+                        Choices.CF_AMBIGUOUS, false);
             }
         } catch (XPathExpressionException e) {
             log.warn(e.getMessage(), e);

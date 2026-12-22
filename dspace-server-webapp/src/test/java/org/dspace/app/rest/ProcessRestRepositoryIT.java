@@ -956,8 +956,10 @@ public class ProcessRestRepositoryIT extends AbstractControllerIntegrationTest {
 
         Process process1 = ProcessBuilder.createProcess(context, eperson, "mock-script", parameters)
                                          .withStartAndEndTime("1990-01-10", "1990-01-20").build();
+        context.setCurrentUser(admin);
         ProcessBuilder.createProcess(context, admin, "mock-script", parameters)
                       .withStartAndEndTime("1990-01-11", "1990-01-19").build();
+        context.setCurrentUser(eperson);
         Process process3 = ProcessBuilder.createProcess(context, eperson, "mock-script", parameters)
                                          .withStartAndEndTime("1990-01-12", "1990-01-18").build();
 

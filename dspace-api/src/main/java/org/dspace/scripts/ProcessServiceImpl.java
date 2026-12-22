@@ -406,10 +406,10 @@ public class ProcessServiceImpl implements ProcessService {
             EPerson currentUser = context.getCurrentUser();
             EPerson processOwner = process.getEPerson();
             // DSC-332: a process with no owner is the anonymous export flow (e.g. item-export /
-            // bulk-item-export started by a not-logged-in user). Its own handler must be able to
-            // update/append to it, so such a process stays actionable by everyone.
+            // bulk-item-export started by a not-logged-in user). Its own handler runs with an
+            // anonymous context, so only an anonymous context or an administrator may act on it.
             if (processOwner == null) {
-                return true;
+                return currentUser == null || authorizeService.isAdmin(context);
             }
             // Otherwise only the process owner or an administrator may perform any action
             boolean isOwner = currentUser != null

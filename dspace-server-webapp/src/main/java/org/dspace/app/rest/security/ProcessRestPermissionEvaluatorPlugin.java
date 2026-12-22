@@ -15,6 +15,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.dspace.app.rest.model.ProcessRest;
 import org.dspace.app.rest.utils.ContextUtil;
+import org.dspace.authorize.service.AuthorizeService;
 import org.dspace.core.Context;
 import org.dspace.scripts.Process;
 import org.dspace.scripts.service.ProcessService;
@@ -39,6 +40,9 @@ public class ProcessRestPermissionEvaluatorPlugin extends RestObjectPermissionEv
 
     @Autowired
     private ProcessService processService;
+
+    @Autowired
+    private AuthorizeService authorizeService;
 
     @Override
     public boolean hasDSpacePermission(Authentication authentication, Serializable targetId, String targetType,
@@ -66,9 +70,11 @@ public class ProcessRestPermissionEvaluatorPlugin extends RestObjectPermissionEv
             // export flow. It must stay accessible to everyone so the produced file/output can be
             // downloaded without authentication.
             // This excludes ADMIN and DELETE permissions, as they are not needed by anon export flow
-            if (process.getEPerson() == null
-                    && restPermission != DSpaceRestPermission.ADMIN
-                    && restPermission != DSpaceRestPermission.DELETE) {
+            if (process.getEPerson() == null) {
+                if (restPermission == DSpaceRestPermission.ADMIN
+                        || restPermission == DSpaceRestPermission.DELETE) {
+                    return authorizeService.isAdmin(context);
+                }
                 return true;
             }
             // Only the process owner or an administrator may perform any action

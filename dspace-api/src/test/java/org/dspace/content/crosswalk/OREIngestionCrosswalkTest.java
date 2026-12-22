@@ -71,7 +71,9 @@ public class OREIngestionCrosswalkTest extends AbstractIntegrationTestWithDataba
     private static final Namespace ORE_NS = Namespace.getNamespace("ore", "http://www.openarchives.org/ore/terms/");
 
     @Before
-    public void initCrosswalkTest() throws Exception {
+    @Override
+    public void setUp() throws Exception {
+        super.setUp();
         crosswalk = new OREIngestionCrosswalk();
         itemService = ContentServiceFactory.getInstance().getItemService();
 
@@ -86,7 +88,7 @@ public class OREIngestionCrosswalkTest extends AbstractIntegrationTestWithDataba
     }
 
     @After
-    public void cleanupCrosswalkTest() throws Exception {
+    public void tearDown() throws Exception {
         context.setCurrentUser(prevUser);
     }
 

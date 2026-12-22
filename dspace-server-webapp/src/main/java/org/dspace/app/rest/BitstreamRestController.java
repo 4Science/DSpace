@@ -124,7 +124,6 @@ public class BitstreamRestController {
                                    @Parameter(value = "accessToken", required = false) String accessToken,
                                    HttpServletResponse response,
                                    HttpServletRequest request) throws IOException, SQLException, AuthorizeException {
-
         // Any non-null access token will skip the preauthorize check above so we can
         // quickly check here to see if the feature is even enabled. If it is not, throw
         // an authorize exception.
@@ -143,11 +142,13 @@ public class BitstreamRestController {
         // An AuthorizeException will be thrown if the token is invalid, expired, for the wrong bitstream, does not
         // match, or if the bitstream is null (see RequestItemService). Even if eperson is not null and has access,
         // we treat this token as the primary means of authorizing bitstream download access.
+        boolean authorizedByAccessToken = false;
         if (StringUtils.isNotBlank(accessToken) && requestACopyEnabled()) {
             requestItemService.authorizeAccessByAccessToken(context, bit, accessToken);
+            authorizedByAccessToken = true;
             log.debug("Authorize access by token={} bitstream={}", accessToken, uuid);
         }
-        // If an authorization error was encountered it will be rethrown by this method even if the eperson
+        // If an authorization error was encountered it will be rethrown by the above method even if the eperson
         // could technically READ the bitstream normally. This is for consistency and clarify of usage - if we
         // want a fallback we will need to reauthenticate as otherwise any eperson could have supplied a non-blank
         // access token here
@@ -165,7 +166,6 @@ public class BitstreamRestController {
         String mimetype = (format != null && format.getMIMEType() != null)
             ? format.getMIMEType() : "application/octet-stream";
         String name = getBitstreamName(bit, format);
-
         if (StringUtils.isBlank(request.getHeader("Range"))) {
             //We only log a download request when serving a request without Range header. This is because
             //a browser always sends a regular request first to check for Range support.
@@ -184,10 +184,21 @@ public class BitstreamRestController {
             Boolean citationEnabledForBitstream = citationDocumentService.isCitationEnabledForBitstream(bit, context);
             context.turnOffAuthorisationSystem();
 
-            var bitstreamResource =
-                    new org.dspace.app.rest.utils.BitstreamResource(name, uuid,
-                            currentUser != null ? currentUser.getID() : null,
-                            context.getSpecialGroupUuids(), citationEnabledForBitstream, true);
+            // Generate a special bitstream resource stream depending on whether we are accessing by token
+            // or eperson / group access
+            org.dspace.app.rest.utils.BitstreamResource bitstreamResource;
+            if (authorizedByAccessToken) {
+                // Get input stream using temporary privileged context and re-authorize the token
+                bitstreamResource = new org.dspace.app.rest.utils.BitstreamResourceAccessByToken(name, uuid,
+                                currentUser != null ? currentUser.getID() : null,
+                                context.getSpecialGroupUuids(), citationEnabledForBitstream, accessToken);
+            } else {
+                // Get input stream using CRIS privileged delivery after the request was authorized
+                bitstreamResource =
+                        new org.dspace.app.rest.utils.BitstreamResource(name, uuid,
+                                currentUser != null ? currentUser.getID() : null,
+                                context.getSpecialGroupUuids(), citationEnabledForBitstream, true);
+            }
 
             // Set http headers
             HttpHeadersInitializer httpHeadersInitializer = new HttpHeadersInitializer()

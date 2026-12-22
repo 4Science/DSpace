@@ -857,8 +857,7 @@ public class CurationScriptIT extends AbstractControllerIntegrationTest {
             .map(parameter -> dSpaceRunnableParameterConverter.convert(parameter, Projection.DEFAULT))
             .collect(Collectors.toList());
         return getClient(getAuthToken(email, password))
-            .perform(multipart(CURATE_SCRIPT_ENDPOINT)
-                         .param("properties", new ObjectMapper().writeValueAsString(list)));
+            .perform(multipart(CURATE_SCRIPT_ENDPOINT).param("properties", mapper.writeValueAsString(list)));
     }
 
     boolean checkIfInfoTextLoggedByHandler(TestDSpaceRunnableHandler handler, String text) {

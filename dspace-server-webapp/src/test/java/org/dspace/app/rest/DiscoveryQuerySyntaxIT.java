@@ -49,7 +49,9 @@ public class DiscoveryQuerySyntaxIT extends AbstractControllerIntegrationTest {
     private Item item;
 
     @Before
-    public void initDiscoveryQuerySyntaxTest() throws Exception {
+    @Override
+    public void setUp() throws Exception {
+        super.setUp();
         configurationService.setProperty("solr-statistics.autoCommit", false);
         StatisticsServiceFactory.getInstance().getSolrLoggerService().removeIndex("*:*");
 
@@ -126,5 +128,27 @@ public class DiscoveryQuerySyntaxIT extends AbstractControllerIntegrationTest {
         getClient().perform(get(SEARCH).param("f.title", value + ",equals"))
                    .andExpect(status().isOk())
                    .andExpect(jsonPath("$._embedded.searchResult.page.totalElements", is(0)));
+    }
+
+    @Test
+    public void dateBrowseStartsWithCannotEscapeTheRangeBound() throws Exception {
+        // Without escaping, the quote closes the bound and "OR *:*" matches every item despite the start in 3000
+        getClient().perform(get("/api/discover/browses/dateissued/items")
+                                .param("startsWith", "3000\" TO *] OR *:* OR bi_sort_2_sort:[\"3000"))
+                   .andExpect(status().isOk())
+                   .andExpect(jsonPath("$.page.totalElements", is(0)));
+        // An ordinary start date still works
+        getClient().perform(get("/api/discover/browses/dateissued/items").param("startsWith", "2017"))
+                   .andExpect(status().isOk())
+                   .andExpect(jsonPath("$.page.totalElements", is(1)));
+        // ... in both sort directions (descending: the bound becomes the end of the given year)
+        getClient().perform(get("/api/discover/browses/dateissued/items").param("startsWith", "2017")
+                                                                         .param("sort", "default,DESC"))
+                   .andExpect(status().isOk())
+                   .andExpect(jsonPath("$.page.totalElements", is(1)));
+        getClient().perform(get("/api/discover/browses/dateissued/items").param("startsWith", "2016-05")
+                                                                         .param("sort", "default,DESC"))
+                   .andExpect(status().isOk())
+                   .andExpect(jsonPath("$.page.totalElements", is(0)));
     }
 }

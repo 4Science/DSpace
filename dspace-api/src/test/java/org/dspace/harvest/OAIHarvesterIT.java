@@ -48,6 +48,7 @@ import java.util.UUID;
 
 import org.apache.commons.collections4.IteratorUtils;
 import org.dspace.AbstractIntegrationTestWithDatabase;
+import org.dspace.app.util.XMLUtils;
 import org.dspace.authorize.AuthorizeException;
 import org.dspace.builder.CollectionBuilder;
 import org.dspace.builder.HarvestedCollectionBuilder;
@@ -121,7 +122,7 @@ public class OAIHarvesterIT extends AbstractIntegrationTestWithDatabase {
 
     private final PoolTaskService poolTaskService = XmlWorkflowServiceFactory.getInstance().getPoolTaskService();
 
-    private final SAXBuilder builder = new SAXBuilder();
+    private final SAXBuilder builder = XMLUtils.getSAXBuilder();
 
     private Community community;
 

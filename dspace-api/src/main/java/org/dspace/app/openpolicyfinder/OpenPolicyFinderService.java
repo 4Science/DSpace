@@ -17,7 +17,6 @@ import jakarta.annotation.PostConstruct;
 import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.http.HttpEntity;
-import org.apache.http.HttpResponse;
 import org.apache.http.HttpStatus;
 import org.apache.http.client.config.RequestConfig;
 import org.apache.http.client.methods.CloseableHttpResponse;
@@ -31,8 +30,6 @@ import org.dspace.app.openpolicyfinder.v2.OpenPolicyFinderFormat;
 import org.dspace.app.openpolicyfinder.v2.OpenPolicyFinderPublisherResponse;
 import org.dspace.app.openpolicyfinder.v2.OpenPolicyFinderResponse;
 import org.dspace.app.openpolicyfinder.v2.OpenPolicyFinderUtils;
-import org.dspace.external.provider.impl.OpenPolicyFinderJournalDataProvider;
-import org.dspace.external.provider.impl.OpenPolicyFinderPublisherDataProvider;
 import org.dspace.services.ConfigurationService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.annotation.Cacheable;
@@ -43,21 +40,20 @@ import org.springframework.cache.annotation.Cacheable;
  * Note, this service is ported from DSpace 6 for the ability to search policies by ISSN
  * There are also new DataProvider implementations provided for use as 'external sources'
  * of journal and publisher data
- * @see OpenPolicyFinderJournalDataProvider
- * @see OpenPolicyFinderPublisherDataProvider
+ * @see org.dspace.external.provider.impl.OpenPolicyFinderJournalDataProvider
+ * @see org.dspace.external.provider.impl.OpenPolicyFinderPublisherDataProvider
  * @author Kim Shepherd
  */
 public class OpenPolicyFinderService {
-
-    private static final Logger log = LogManager.getLogger(OpenPolicyFinderService.class);
-
-    public static final String OPEN_POLICY_FINDER_URL = "https://api.openpolicyfinder.jisc.ac.uk/retrieve";
 
     private int maxNumberOfTries;
     private long sleepBetweenTimeouts;
     private int timeout = 5000;
     private String endpoint = null;
     private String apiKey = null;
+
+    /** log4j category */
+    private static final Logger log = LogManager.getLogger(OpenPolicyFinderService.class);
 
     @Autowired
     ConfigurationService configurationService;
@@ -75,11 +71,10 @@ public class OpenPolicyFinderService {
             endpoint = newUrl;
         } else if (legacyUrl != null) {
             endpoint = legacyUrl;
-            log.warn("Configuration property 'sherpa.romeo.url' is deprecated. " +
-                     "If it points to v2.sherpa.ac.uk, that endpoint is being retired in April 2026." +
-                     "Please set 'openpolicyfinder.url =" + OPEN_POLICY_FINDER_URL);
+            log.warn("Configuration property 'sherpa.romeo.url' is deprecated. "
+                + "Please use 'openpolicyfinder.url' instead.");
         } else {
-            endpoint = OPEN_POLICY_FINDER_URL;
+            endpoint = "https://api.openpolicyfinder.jisc.ac.uk/retrieve";
         }
 
         String newApiKey = configurationService.getProperty("openpolicyfinder.apikey");
@@ -99,9 +94,8 @@ public class OpenPolicyFinderService {
      * successfully, a simple error response will be returned.
      * Otherwise, the response body will be passed to OpenPolicyFinderResponse for parsing as JSON
      * and the final result returned to the calling method
-     *
      * @param query ISSN string to pass in an "issn equals" API query
-     * @return OpenPolicyFinderResponse containing an error or journal policies
+     * @return      OpenPolicyFinderResponse containing an error or journal policies
      */
     @Cacheable(key = "#query", condition = "#query != null", cacheNames = "opf.searchByJournalISSN")
     public OpenPolicyFinderResponse searchByJournalISSN(String query) {
@@ -113,17 +107,17 @@ public class OpenPolicyFinderService {
      * but the return object here must be a OpenPolicyFinderPublisherResponse
      * not the journal-centric OpenPolicyFinderResponse
      * For more information about the type, field and predicate arguments, see the API documentation
-     *
-     * @param type      entity type eg "publisher"
-     * @param field     field eg "issn" or "title"
-     * @param predicate predicate eg "equals" or "contains-word"
-     * @param value     the actual value to search for (eg an ISSN or partial title)
-     * @param start     start / offset of search results
-     * @param limit     maximum search results to return
-     * @return OpenPolicyFinderPublisherResponse object
+     * @param type          entity type eg "publisher"
+     * @param field         field eg "issn" or "title"
+     * @param predicate     predicate eg "equals" or "contains-word"
+     * @param value         the actual value to search for (eg an ISSN or partial title)
+     * @param start         start / offset of search results
+     * @param limit         maximum search results to return
+     * @return              OpenPolicyFinderPublisherResponse object
      */
-    public OpenPolicyFinderPublisherResponse performPublisherRequest(String type, String field, String predicate,
-                                                                     String value, int start, int limit) {
+    public OpenPolicyFinderPublisherResponse performPublisherRequest(
+            String type, String field, String predicate, String value,
+            int start, int limit) {
         // API Key is *required* for API calls
         if (null == apiKey) {
             log.error("Open Policy Finder API Key missing: "
@@ -138,8 +132,9 @@ public class OpenPolicyFinderService {
         while (numberOfTries < maxNumberOfTries && opfResponse == null) {
             numberOfTries++;
 
-            log.debug(String.format("Trying to contact Open Policy Finder - attempt %d of %d; timeout is %d; "
-                                  + "sleep between timeouts is %d",
+            log.debug(String.format(
+                "Trying to contact Open Policy Finder - attempt %d of %d; timeout is %d; "
+                    + "sleep between timeouts is %d",
                 numberOfTries,
                 maxNumberOfTries,
                 timeout,
@@ -149,6 +144,7 @@ public class OpenPolicyFinderService {
                 if (numberOfTries > 1) {
                     Thread.sleep(sleepBetweenTimeouts);
                 }
+
                 // Construct a default HTTP method (first result)
                 method = constructHttpGet(type, field, predicate, value, start, limit);
 
@@ -156,13 +152,16 @@ public class OpenPolicyFinderService {
                 try (CloseableHttpResponse response = client.execute(method)) {
                     int statusCode = response.getStatusLine().getStatusCode();
 
-                    log.debug(statusCode + ": " + response.getStatusLine().getReasonPhrase());
+                    log.debug(response.getStatusLine().getStatusCode() + ": "
+                            + response.getStatusLine().getReasonPhrase());
 
                     if (statusCode != HttpStatus.SC_OK) {
-                        opfResponse = new OpenPolicyFinderPublisherResponse("Open Policy Finder return not OK status: "
-                                                                            + statusCode);
+                        opfResponse = new OpenPolicyFinderPublisherResponse(
+                            "Open Policy Finder return not OK status: " + statusCode);
                         String errorBody = IOUtils.toString(response.getEntity().getContent(), StandardCharsets.UTF_8);
                         log.error("Error from Open Policy Finder HTTP request: " + errorBody);
+                        // The error body has consumed the response stream; skip the JSON parsing block
+                        // below (which would otherwise throw "Attempted read from closed stream").
                         continue;
                     }
 
@@ -174,8 +173,7 @@ public class OpenPolicyFinderService {
                         InputStream content = null;
                         try {
                             content = responseBody.getContent();
-                            opfResponse =
-                                new OpenPolicyFinderPublisherResponse(
+                            opfResponse = new OpenPolicyFinderPublisherResponse(
                                     content,
                                     OpenPolicyFinderPublisherResponse.ResponseFormat.JSON);
                         } catch (IOException e) {
@@ -199,7 +197,7 @@ public class OpenPolicyFinderService {
                 String errorMessage = "Encountered exception while contacting Open Policy Finder: " + e.getMessage();
                 log.error(errorMessage, e);
                 opfResponse = new OpenPolicyFinderPublisherResponse(errorMessage);
-            } catch (InterruptedException e) {
+            }  catch (InterruptedException e) {
                 String errorMessage = "Encountered exception while sleeping thread: " + e.getMessage();
                 log.error(errorMessage, e);
                 opfResponse = new OpenPolicyFinderPublisherResponse(errorMessage);
@@ -212,7 +210,8 @@ public class OpenPolicyFinderService {
 
         if (opfResponse == null) {
             log.debug("Response is still null");
-            opfResponse = new OpenPolicyFinderPublisherResponse("Error processing the Open Policy Finder answer");
+            opfResponse = new OpenPolicyFinderPublisherResponse(
+                "Error processing the Open Policy Finder answer");
         }
 
         // Return the final response
@@ -222,14 +221,13 @@ public class OpenPolicyFinderService {
     /**
      * Perform an API request to the Open Policy Finder API - this could be a search or a get for any entity type
      * For more information about the type, field and predicate arguments, see the API documentation
-     *
-     * @param type      entity type eg "publication" or "publisher"
-     * @param field     field eg "issn" or "title"
-     * @param predicate predicate eg "equals" or "contains-word"
-     * @param value     the actual value to search for (eg an ISSN or partial title)
-     * @param start     start / offset of search results
-     * @param limit     maximum search results to return
-     * @return OpenPolicyFinderResponse object
+     * @param type          entity type eg "publication" or "publisher"
+     * @param field         field eg "issn" or "title"
+     * @param predicate     predicate eg "equals" or "contains-word"
+     * @param value         the actual value to search for (eg an ISSN or partial title)
+     * @param start         start / offset of search results
+     * @param limit         maximum search results to return
+     * @return              OpenPolicyFinderResponse object
      */
     public OpenPolicyFinderResponse performRequest(String type, String field, String predicate, String value,
                                          int start, int limit) {
@@ -267,14 +265,16 @@ public class OpenPolicyFinderService {
                 try (CloseableHttpResponse response = client.execute(method)) {
                     int statusCode = response.getStatusLine().getStatusCode();
 
-                    log.debug(statusCode
-                                  + ": " + response.getStatusLine().getReasonPhrase());
+                    log.debug(response.getStatusLine().getStatusCode() + ": "
+                            + response.getStatusLine().getReasonPhrase());
 
                     if (statusCode != HttpStatus.SC_OK) {
-                        opfResponse = new OpenPolicyFinderResponse("Open Policy Finder return not OK status: "
-                                                                   + statusCode);
+                        opfResponse = new OpenPolicyFinderResponse(
+                            "Open Policy Finder return not OK status: " + statusCode);
                         String errorBody = IOUtils.toString(response.getEntity().getContent(), StandardCharsets.UTF_8);
                         log.error("Error from Open Policy Finder HTTP request: " + errorBody);
+                        // The error body has consumed the response stream; skip the JSON parsing block
+                        // below (which would otherwise throw "Attempted read from closed stream").
                         continue;
                     }
 
@@ -286,7 +286,8 @@ public class OpenPolicyFinderService {
                         InputStream content = null;
                         try {
                             content = responseBody.getContent();
-                            opfResponse = new OpenPolicyFinderResponse(content, OpenPolicyFinderFormat.JSON);
+                            opfResponse = new OpenPolicyFinderResponse(
+                                    content, OpenPolicyFinderResponse.ResponseFormat.JSON);
                         } catch (IOException e) {
                             log.error("Encountered exception while contacting Open Policy Finder: "
                                 + e.getMessage(), e);
@@ -321,7 +322,8 @@ public class OpenPolicyFinderService {
 
         if (opfResponse == null) {
             log.debug("Response is still null");
-            opfResponse = new OpenPolicyFinderResponse("Error processing the Open Policy Finder answer");
+            opfResponse = new OpenPolicyFinderResponse(
+                "Error processing the Open Policy Finder answer");
         }
 
         // Return the final response
@@ -329,19 +331,20 @@ public class OpenPolicyFinderService {
     }
 
     /**
-     * Perform an API request to the Open Policy Finder API to count the results related to the given parameters.
+     * Perform a count request against the Open Policy Finder API.
+     * This uses the "Ids" format so that a count can be derived from the returned identifiers.
      *
      * @param type      entity type eg "publication" or "publisher"
      * @param field     field eg "issn" or "title"
      * @param predicate predicate eg "equals" or "contains-word"
      * @param value     the actual value to search for (eg an ISSN or partial title)
-     * @return the count
+     * @return the number of matching identifiers, or 0 on error
      */
     public int performCountRequest(String type, String field, String predicate, String value) {
-        // API Key is *required* for v2 API calls
+        // API Key is *required* for API calls
         if (null == apiKey) {
-            log.error("Open Policy Finder API Key missing: " +
-                      "please register for an API key and set openpolicyfinder.apikey");
+            log.error("Open Policy Finder API Key missing: "
+                + "please register for an API key and set openpolicyfinder.apikey");
             return 0;
         }
 
@@ -351,26 +354,26 @@ public class OpenPolicyFinderService {
 
             method = constructHttpGet(type, field, predicate, value, OpenPolicyFinderFormat.IDS, 0, 0);
 
-            HttpResponse response = client.execute(method);
-            int statusCode = response.getStatusLine().getStatusCode();
+            try (CloseableHttpResponse response = client.execute(method)) {
+                int statusCode = response.getStatusLine().getStatusCode();
 
-            if (statusCode != HttpStatus.SC_OK) {
-                String errorBody = IOUtils.toString(response.getEntity().getContent(), StandardCharsets.UTF_8);
-                log.error("Error from OpenPolicyFinder HTTP request: " + errorBody);
-                return 0;
+                if (statusCode != HttpStatus.SC_OK) {
+                    String errorBody = IOUtils.toString(response.getEntity().getContent(), StandardCharsets.UTF_8);
+                    log.error("Error from Open Policy Finder HTTP request: " + errorBody);
+                    return 0;
+                }
+
+                HttpEntity responseBody = response.getEntity();
+                if (responseBody == null) {
+                    log.debug("Empty Open Policy Finder response body for query on " + value);
+                    return 0;
+                }
+
+                String responseContent = IOUtils.toString(responseBody.getContent(), StandardCharsets.UTF_8);
+                return (int) responseContent.lines().count();
             }
-
-            HttpEntity responseBody = response.getEntity();
-            if (responseBody == null) {
-                log.debug("Empty OpenPolicyFinder response body for query on " + value);
-                return 0;
-            }
-
-            String responseContent = IOUtils.toString(responseBody.getContent(), StandardCharsets.UTF_8);
-            return (int) responseContent.lines().count();
-
         } catch (Exception ex) {
-            log.error("An error occurs counting the OpenPolicyFinder entries", ex);
+            log.error("An error occurs counting the Open Policy Finder entries", ex);
             return 0;
         } finally {
             if (method != null) {
@@ -382,10 +385,9 @@ public class OpenPolicyFinderService {
     /**
      * Construct HTTP GET object for a "field,predicate,value" query with default start, limit
      * eg. "title","contains-word","Lancet" or "issn","equals","1234-1234"
-     *
-     * @param field     the field (issn, title, etc)
+     * @param field the field (issn, title, etc)
      * @param predicate the predicate (contains-word, equals, etc - see API docs)
-     * @param value     the query value itself
+     * @param value the query value itself
      * @return HttpGet method which can then be executed by the client
      * @throws URISyntaxException if the URL build fails
      */
@@ -397,12 +399,11 @@ public class OpenPolicyFinderService {
     /**
      * Construct HTTP GET object for a "field,predicate,value" query
      * eg. "title","contains-word","Lancet" or "issn","equals","1234-1234"
-     *
-     * @param field     the field (issn, title, etc)
+     * @param field the field (issn, title, etc)
      * @param predicate the predicate (contains-word, equals, etc - see API docs)
-     * @param value     the query value itself
-     * @param start     row offset
-     * @param limit     number of results to return
+     * @param value the query value itself
+     * @param start row offset
+     * @param limit number of results to return
      * @return HttpGet object to be executed by the client
      * @throws URISyntaxException
      */
@@ -412,20 +413,21 @@ public class OpenPolicyFinderService {
     }
 
     /**
-     * Construct HTTP GET object for a "field,predicate,value" query
-     * eg. "title","contains-word","Lancet" or "issn","equals","1234-1234"
+     * Construct HTTP GET object for a "field,predicate,value" query with an explicit response format.
      *
+     * @param type      the item type (publication, publisher, etc)
      * @param field     the field (issn, title, etc)
      * @param predicate the predicate (contains-word, equals, etc - see API docs)
      * @param value     the query value itself
-     * @param format    the requested format
+     * @param format    the requested Open Policy Finder response format
      * @param start     row offset
      * @param limit     number of results to return
      * @return HttpGet object to be executed by the client
      * @throws URISyntaxException
      */
     public HttpGet constructHttpGet(String type, String field, String predicate, String value,
-                                    OpenPolicyFinderFormat format,int start, int limit) throws URISyntaxException {
+                                    OpenPolicyFinderFormat format, int start, int limit)
+        throws URISyntaxException {
         // Sanitise query string (strip some characters) field, predicate and value
         if (null == type) {
             type = "publication";
@@ -448,7 +450,7 @@ public class OpenPolicyFinderService {
             uriBuilder.addParameter("limit", String.valueOf(limit));
         }
 
-        log.debug("Open Policy Finder API URL: " + uriBuilder);
+        log.debug("Open Policy Finder API URL: " + uriBuilder.toString());
 
         // Create HTTP GET object
         HttpGet method = new HttpGet(uriBuilder.build());
@@ -458,23 +460,23 @@ public class OpenPolicyFinderService {
             method.addHeader("x-api-key", apiKey);
         }
 
-        // Set connection parameters
+        // Set connection parameters (uses the configured timeout from the openpolicyfinder.timeout property)
         method.setConfig(RequestConfig.custom()
-                                      .setConnectionRequestTimeout(this.timeout)
-                                      .setConnectTimeout(this.timeout)
-                                      .setSocketTimeout(this.timeout)
-                                      .build());
+            .setConnectionRequestTimeout(this.timeout)
+            .setConnectTimeout(this.timeout)
+            .setSocketTimeout(this.timeout)
+            .build());
+
         return method;
     }
 
     /**
      * Prepare the API query URI for validation purposes.
      * Note: the API key is sent as an HTTP header, not as a query parameter.
-     *
-     * @param query    ISSN query string
-     * @param endpoint API endpoint (base URL)
-     * @param apiKey   API key (unused in URI construction, kept for signature compatibility)
-     * @return URI object
+     * @param query     ISSN query string
+     * @param endpoint  API endpoint (base URL)
+     * @param apiKey    API key (unused in URI construction, kept for signature compatibility)
+     * @return          URI object
      * @throws URISyntaxException
      */
     public URI prepareQuery(String query, String endpoint, String apiKey) throws URISyntaxException {
@@ -492,8 +494,8 @@ public class OpenPolicyFinderService {
             log.warn("No ISSN supplied as query string for Open Policy Finder service search");
         }
         uriBuilder.addParameter("filter", "[[\"issn\",\"equals\",\"" + query + "\"]]");
-        uriBuilder.addParameter("format", OpenPolicyFinderFormat.JSON.getValue());
-        log.debug("Would search Open Policy Finder endpoint with " + uriBuilder);
+        uriBuilder.addParameter("format", "Json");
+        log.debug("Would search Open Policy Finder endpoint with " + uriBuilder.toString());
 
         // Return final built URI
         return uriBuilder.build();

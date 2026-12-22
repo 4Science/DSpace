@@ -54,6 +54,7 @@ public interface ClientInfoService {
      */
     String getTrustedProxiesRegex();
 
+
     /**
      * Get the number of proxies in front of DSpace (configured via "proxies.trusted.hops"), for when the proxies
      * are trusted by their number instead of by their addresses (e.g. behind a CDN such as AWS CloudFront, whose

@@ -77,14 +77,21 @@ public class IPTable {
      *       Class C subnet:  "1.2.3.0-1.2.3.255".
      *   <li>A range is two dotted-quad addresses separated by hyphen:
      *       {@code "1.2.3.4-1.2.3.14"}.  Only the final octet may be different.
+     *   <li>A CIDR block:  {@code "172.16.0.0/12"}.
      * </ul>
      *
-     * Any attempt at CIDR notation is ignored.
+     * Only IPv4 is supported: an IPv6 address is ignored (and a warning logged).
      *
      * @param ip IP address(es)
      * @throws IPFormatException Exception Class to deal with IPFormat errors.
      */
     public void add(String ip) throws IPFormatException {
+
+        // ipToLong() keeps just the last 64 bits of an IPv6 address, which would then be read as an IPv4 range
+        if (ip.contains(":")) {
+            log.warn("Ignoring {}: only IPv4 addresses are supported", ip);
+            return;
+        }
 
         String start;
 
@@ -231,8 +238,10 @@ public class IPTable {
     public String toRegex() {
         List<String> patterns = new ArrayList<>();
         for (IPRange ipRange : ipRanges) {
+            // contains() only ever tests IPv4 addresses, i.e. values from 0 to 2^32 - 1
             long ip = Math.max(ipRange.getIpLo(), 0L);
             long ipHi = Math.min(ipRange.getIpHi(), 0xFFFFFFFFL);
+            // Split the range into the largest CIDR blocks that fit in it
             while (ip <= ipHi) {
                 int hostBits = Long.numberOfTrailingZeros(ip | (1L << 32));
                 while (ip + (1L << hostBits) - 1 > ipHi) {
@@ -265,6 +274,7 @@ public class IPTable {
             } else if (fixedBits == 0) {
                 regex.append(ANY_OCTET);
             } else {
+                // Only some bits of this octet are fixed: list every value it can take
                 StringJoiner values = new StringJoiner("|", "(?:", ")");
                 for (int value = octet; value < octet + (1 << (8 - fixedBits)); value++) {
                     values.add(String.valueOf(value));

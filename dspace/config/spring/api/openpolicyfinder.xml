@@ -19,6 +19,8 @@
 					<property name="metadataList">
 						<list>
 							<value>dc.relation.issn</value>
+							<value>creativeworkseries.issn</value>
+							<value>dc.identifier.issn</value>
 						</list>
 					</property>
 				</bean>

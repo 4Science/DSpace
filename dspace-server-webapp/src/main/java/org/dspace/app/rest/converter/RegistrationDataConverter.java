@@ -9,7 +9,6 @@ package org.dspace.app.rest.converter;
 
 import java.sql.SQLException;
 import java.util.List;
-import java.util.Optional;
 import java.util.stream.Collectors;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -59,11 +58,7 @@ public class RegistrationDataConverter implements DSpaceConverter<RegistrationDa
         registrationRest.setId(registrationData.getID());
         registrationRest.setEmail(registrationData.getEmail());
         registrationRest.setNetId(registrationData.getNetId());
-        registrationRest.setRegistrationType(
-            Optional.ofNullable(registrationData.getRegistrationType())
-                    .map(RegistrationTypeEnum::toString)
-                    .orElse(null)
-        );
+        registrationRest.setRegistrationType(registrationData.getRegistrationType());
 
         EPerson ePerson = null;
         try {
