@@ -60,7 +60,7 @@ public class DiscoveryQuerySyntaxIT extends AbstractControllerIntegrationTest {
         Collection collection = CollectionBuilder.createCollection(context, community).withName("Collection")
                                                  .build();
         item = ItemBuilder.createItem(context, collection).withTitle("Public item").withIssueDate("2017-10-17")
-                          .build();
+                          .withEntityType("Publication").build();
         context.restoreAuthSystemState();
 
         // Record a view of the item (from 127.0.0.1), so the statistics core has a document for it
