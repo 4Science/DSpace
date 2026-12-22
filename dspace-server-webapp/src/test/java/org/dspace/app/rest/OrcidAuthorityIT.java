@@ -755,30 +755,31 @@ public class OrcidAuthorityIT extends AbstractControllerIntegrationTest {
             .thenReturn(expandedSearch(2, orcidSearchResults));
 
         parentCommunity = CommunityBuilder.createCommunity(context).build();
-        Collection col1 = CollectionBuilder.createCollection(context, parentCommunity).build();
+        Collection personCollection = CollectionBuilder.createCollection(context, parentCommunity)
+                                                       .withEntityType("Person")
+                                                       .build();
+        Collection orgUnitCollection = CollectionBuilder.createCollection(context, parentCommunity)
+                                                        .withEntityType("OrgUnit")
+                                                        .build();
 
-        Item orgUnit_1 = ItemBuilder.createItem(context, col1)
+        Item orgUnit_1 = ItemBuilder.createItem(context, orgUnitCollection)
                                     .withTitle("OrgUnit_1")
-                                    .withEntityType("orgunit")
                                     .build();
 
-        Item orgUnit_2 = ItemBuilder.createItem(context, col1)
+        Item orgUnit_2 = ItemBuilder.createItem(context, orgUnitCollection)
                                     .withTitle("OrgUnit_2")
-                                    .withEntityType("orgunit")
                                     .build();
 
-        Item author_1 = ItemBuilder.createItem(context, col1)
+        Item author_1 = ItemBuilder.createItem(context, personCollection)
                                    .withTitle("Author 1")
                                    .withPersonMainAffiliation(orgUnit_1.getName(), orgUnit_1.getID().toString())
                                    .withPersonAffiliation(orgUnit_1.getName(), orgUnit_1.getID().toString())
-                                   .withEntityType("person")
                                    .build();
 
-        Item author_2 = ItemBuilder.createItem(context, col1)
+        Item author_2 = ItemBuilder.createItem(context, personCollection)
                                    .withTitle("Author 2")
                                    .withPersonMainAffiliation(orgUnit_2.getName(), orgUnit_2.getID().toString())
                                    .withPersonAffiliation(orgUnit_2.getName(), orgUnit_2.getID().toString())
-                                   .withEntityType("person")
                                    .build();
 
         context.restoreAuthSystemState();

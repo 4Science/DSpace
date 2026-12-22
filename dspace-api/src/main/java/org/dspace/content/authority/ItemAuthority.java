@@ -121,7 +121,6 @@ public class ItemAuthority implements ChoiceAuthority, LinkableEntityAuthority {
         ItemAuthorityService itemAuthorityService = itemAuthorityServiceFactory.getInstance(authorityName);
 
         String query = "";
-
         if (onlyExactMatches) {
             query = itemAuthorityService.getSolrQueryExactMatch(text);
         } else {
@@ -138,7 +137,7 @@ public class ItemAuthority implements ChoiceAuthority, LinkableEntityAuthority {
 
         if (entityTypes != null && entityTypes.length > 0) {
             String filter = Arrays.stream(entityTypes)
-                .map(entityType -> "dspace.entity.type:" + entityType)
+                .map(entityType -> "search.entitytype:\"" + entityType + "\"")
                 .collect(Collectors.joining(" OR "));
             solrQuery.addFilterQuery(filter);
         }
@@ -149,24 +148,20 @@ public class ItemAuthority implements ChoiceAuthority, LinkableEntityAuthority {
 
         try {
             QueryResponse queryResponse = solr.query(solrQuery);
-            List<Choice> choiceList = getChoiceListFromQueryResults(queryResponse.getResults(), text,
-                onlyExactMatches);
+            List<Choice> choiceList = getChoiceListFromQueryResults(queryResponse.getResults(), text, onlyExactMatches);
             Choice[] results = new Choice[choiceList.size()];
             results = choiceList.toArray(results);
             long numFound = queryResponse.getResults().getNumFound();
 
-            int confidenceValue = itemAuthorityService.getConfidenceForChoices(results);
-
-            return new Choices(results, start, (int) numFound, confidenceValue,
-                               numFound > (start + limit), 0);
-
+            int confidenceValue = getConfidenceForChoices(itemAuthorityService, results);
+            return new Choices(results, start, (int) numFound, confidenceValue, numFound > (start + limit), 0);
         } catch (Exception e) {
             log.error(e.getMessage(), e);
             return new Choices(Choices.CF_UNSET);
         }
     }
 
-    private List<Choice> getChoiceListFromQueryResults(SolrDocumentList results, String searchTitle,
+    protected List<Choice> getChoiceListFromQueryResults(SolrDocumentList results, String searchTitle,
         boolean onlyExactMatches) {
         return results
             .stream()
@@ -192,9 +187,7 @@ public class ItemAuthority implements ChoiceAuthority, LinkableEntityAuthority {
                 String uuid = (String) doc.getFieldValue("search.resourceid");
                 Map<String, String> extras = ItemAuthorityUtils.buildExtra(getPluginInstanceName(),
                     doc, objectNames, uuid);
-                return new Choice(uuid,
-                    title,
-                    title, extras);
+                return new Choice(uuid, title, title, extras);
             }).collect(Collectors.toList());
     }
 
@@ -234,7 +227,6 @@ public class ItemAuthority implements ChoiceAuthority, LinkableEntityAuthority {
         if (entityTypes != null && entityTypes.length == 1) {
             return entityTypes[0];
         }
-
         return null;
     }
 
@@ -277,19 +269,16 @@ public class ItemAuthority implements ChoiceAuthority, LinkableEntityAuthority {
                 }
             }
         }
-
         return externalSource;
     }
 
     @Override
     public Map<String, String> getExtra(String key, String locale) {
-
         SolrClient solr = searchService.getSolrSearchCore().getSolr();
         if (Objects.isNull(solr)) {
             log.error("unable to find solr instance");
             return new HashMap<>();
         }
-
 
         SolrQuery solrQuery = new SolrQuery();
         solrQuery.setQuery("*:*");
@@ -306,18 +295,27 @@ public class ItemAuthority implements ChoiceAuthority, LinkableEntityAuthority {
                 log.warn("No documents found for key=" + key);
                 return new HashMap<>();
             }
-
             return choiceList.iterator().next().extras;
-
         } catch (Exception e) {
             log.error(e.getMessage(), e);
         }
-
         return new HashMap<>();
     }
 
     protected int calculateConfidence(Choice[] choices) {
         return ArrayUtils.isNotEmpty(choices) ? Choices.CF_AMBIGUOUS : Choices.CF_UNSET;
+    }
+
+    /**
+     * Confidence to report for the given choices. Subclasses aggregating several choices out of a
+     * single item can override it, since the per-choice heuristic does not apply to them.
+     *
+     * @param itemAuthorityService the service configured for this authority
+     * @param choices              the choices built out of the Solr response
+     * @return the confidence value
+     */
+    protected int getConfidenceForChoices(ItemAuthorityService itemAuthorityService, Choice[] choices) {
+        return itemAuthorityService.getConfidenceForChoices(choices);
     }
 
     private boolean hasValidExternalSource(String sourceIdentifier) {
@@ -334,8 +332,7 @@ public class ItemAuthority implements ChoiceAuthority, LinkableEntityAuthority {
     }
 
     protected String getSource() {
-        return configurationService.getProperty(
-            "cris.ItemAuthority." + authorityName + ".source", DEFAULT);
+        return configurationService.getProperty("cris.ItemAuthority." + authorityName + ".source", DEFAULT);
     }
 
 }

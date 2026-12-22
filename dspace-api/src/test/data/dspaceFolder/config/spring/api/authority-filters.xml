@@ -45,7 +45,7 @@
 		</property>
 		<constructor-arg name="customQueries">
 			<util:list>
-                <value>dspace.entity.type:Person OR dspace.entity.type:OrgUnit</value>
+                <value>search.entitytype:Person OR search.entitytype:OrgUnit</value>
 			</util:list>
 		</constructor-arg>
 	</bean>
