@@ -48,10 +48,16 @@ public class ClientInfoServiceImpl implements ClientInfoService {
      */
     private final IPTable trustedProxies;
 
+    /**
+     * Name of the header in which a CDN sets the address of the client, or null
+     */
+    private final String clientIpHeader;
+
     @Autowired(required = true)
     public ClientInfoServiceImpl(ConfigurationService configurationService) {
         this.configurationService = configurationService;
         this.trustedProxies = parseTrustedProxyRanges();
+        this.clientIpHeader = parseClientIpHeader();
     }
 
     @Override
@@ -65,7 +71,11 @@ public class ClientInfoServiceImpl implements ClientInfoService {
 
         if (isUseProxiesEnabled()) {
             int hops = getTrustedProxyHops();
-            if (hops > 0) {
+            if (clientIpHeader != null) {
+                // The client address was read from the header of the CDN when the request came in, and the
+                // X-Forwarded-For header is not used: remoteIp is already the client address
+                log.debug("Client address read from the {} header, X-Forwarded-For ignored", clientIpHeader);
+            } else if (hops > 0) {
                 // Proxies trusted by number: the entry appended by the outermost proxy, whatever the addresses
                 String xForwardedForIp = IpAddressUtils.getClientAddressFromXForwardedFor(
                         xForwardedForHeaderValue, hops);
@@ -237,6 +247,35 @@ public class ClientInfoServiceImpl implements ClientInfoService {
         } catch (URISyntaxException e) {
             return null;
         }
+    }
+
+    @Override
+    public String getClientIpHeader() {
+        return isUseProxiesEnabled() ? clientIpHeader : null;
+    }
+
+    /**
+     * Read the "proxies.trusted.client_ip_header" property.
+     * @return the name of the header, or null when it is not set or not a valid header name
+     */
+    private String parseClientIpHeader() {
+        String header = StringUtils.trimToNull(configurationService.getProperty("proxies.trusted.client_ip_header"));
+        if (header == null) {
+            return null;
+        }
+        if (!header.matches("[A-Za-z0-9-]+")) {
+            log.warn("Ignoring proxies.trusted.client_ip_header={}: it is not a valid header name", header);
+            return null;
+        }
+        if (X_FORWARDED_FOR_HEADER.equalsIgnoreCase(header)) {
+            log.warn("Ignoring proxies.trusted.client_ip_header={}: it holds a list of addresses, which the client "
+                         + "can write to. Use proxies.trusted.hops instead", header);
+            return null;
+        }
+        if (getTrustedProxyHops() > 0) {
+            log.warn("proxies.trusted.hops is not used while proxies.trusted.client_ip_header is set");
+        }
+        return header;
     }
 
     @Override

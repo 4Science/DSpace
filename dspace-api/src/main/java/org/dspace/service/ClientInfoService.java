@@ -65,6 +65,18 @@ public interface ClientInfoService {
      */
     int getTrustedProxyHops();
     /**
+     * Get the name of the header in which a CDN or proxy in front of DSpace sets the address of the client
+     * (configured via "proxies.trusted.client_ip_header"), e.g. CloudFront-Viewer-Address (AWS CloudFront),
+     * CF-Connecting-IP (Cloudflare), True-Client-IP (Akamai) or Fastly-Client-IP (Fastly). Such a header holds a
+     * single address, which the CDN replaces when the viewer sends the same header, so it cannot be forged by a
+     * client going through the CDN, whatever the number of proxies behind it. When it is set, the client address is
+     * read from this header only: X-Forwarded-For, "proxies.trusted.hops" and "proxies.trusted.ipranges" are not
+     * used to resolve it, and the connection address is used when the header is missing or invalid.
+     * @return the name of the header, or null (the default) when the client address is not read from a header
+     */
+    String getClientIpHeader();
+
+    /**
      * Get the host names that a proxy may send in the X-Forwarded-Host header, i.e. the public host names of
      * DSpace: the host of "dspace.server.url" and those listed in "proxies.trusted.forwarded_hosts". An
      * X-Forwarded-Host header naming another host is ignored, as it may come from the client.
