@@ -485,7 +485,7 @@ public class DOIOrganiser {
                 }
                 // If we hit the total limit, stop.
                 if (totalLimit > 0 && processed >= totalLimit) {
-                    if (!quiet) {
+                    if (!quiet && batchStuck > 0) {
                         System.err.format(
                             "Reached processing limit of %d for %s.%n",
                             totalLimit, processName);
