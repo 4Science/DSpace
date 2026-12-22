@@ -515,7 +515,8 @@ public class DSpaceControlledVocabulary extends SelfNamedPlugin implements Hiera
                                                     XPathConstants.NODE);
             int count = 0;
             if (parentNode != null) {
-                NodeList childNodes = (NodeList) xpath.evaluate("isComposedBy/node", parentNode, XPathConstants.NODESET);
+                NodeList childNodes = (NodeList) xpath.evaluate("isComposedBy/node", parentNode,
+                                                                 XPathConstants.NODESET);
                 if (null != childNodes) {
                     for (int i = 0; i < childNodes.getLength(); i++) {
                         Node childNode = childNodes.item(i);
@@ -553,7 +554,8 @@ public class DSpaceControlledVocabulary extends SelfNamedPlugin implements Hiera
             Node parentNode = (Node) xpath.evaluate(xpathTemplate, vocabulary, XPathConstants.NODE);
             int count = 0;
             if (parentNode != null) {
-                NodeList childNodes = (NodeList) xpath.evaluate("isComposedBy/node", parentNode, XPathConstants.NODESET);
+                NodeList childNodes = (NodeList) xpath.evaluate("isComposedBy/node", parentNode,
+                                                                 XPathConstants.NODESET);
                 if (null != childNodes) {
                     for (int i = 0; i < childNodes.getLength(); i++) {
                         Node childNode = childNodes.item(i);
