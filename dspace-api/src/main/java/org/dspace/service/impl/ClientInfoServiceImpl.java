@@ -9,9 +9,13 @@ package org.dspace.service.impl;
 
 import static org.apache.commons.lang3.StringUtils.ordinalIndexOf;
 
-import java.net.Inet4Address;
+import java.net.URI;
+import java.net.URISyntaxException;
+import java.util.Collections;
+import java.util.LinkedHashSet;
+import java.util.Locale;
+import java.util.Set;
 
-import com.google.common.net.InetAddresses;
 import jakarta.servlet.http.HttpServletRequest;
 import org.apache.commons.lang3.ArrayUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -21,6 +25,7 @@ import org.dspace.core.Utils;
 import org.dspace.service.ClientInfoService;
 import org.dspace.services.ConfigurationService;
 import org.dspace.statistics.util.IPTable;
+import org.dspace.util.IpAddressUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
@@ -59,10 +64,20 @@ public class ClientInfoServiceImpl implements ClientInfoService {
         String ip = remoteIp;
 
         if (isUseProxiesEnabled()) {
-            String xForwardedForIp = getXForwardedForIpValue(remoteIp, xForwardedForHeaderValue);
-
-            if (StringUtils.isNotBlank(xForwardedForIp) && isRequestFromTrustedProxy(ip)) {
-                ip = xForwardedForIp;
+            int hops = getTrustedProxyHops();
+            if (hops > 0) {
+                // Proxies trusted by number: the entry appended by the outermost proxy, whatever the addresses
+                String xForwardedForIp = IpAddressUtils.getClientAddressFromXForwardedFor(
+                        xForwardedForHeaderValue, hops);
+                if (StringUtils.isNotBlank(xForwardedForIp)) {
+                    ip = xForwardedForIp;
+                }
+            // Check the sender first: the header of a client that is not a trusted proxy is not read at all
+            } else if (StringUtils.isNotBlank(xForwardedForHeaderValue) && isRequestFromTrustedProxy(ip)) {
+                String xForwardedForIp = getXForwardedForIpValue(remoteIp, xForwardedForHeaderValue);
+                if (StringUtils.isNotBlank(xForwardedForIp)) {
+                    ip = xForwardedForIp;
+                }
             }
 
         } else if (StringUtils.isNotBlank(xForwardedForHeaderValue)) {
@@ -117,13 +132,14 @@ public class ClientInfoServiceImpl implements ClientInfoService {
         if (!ArrayUtils.contains(trustedIpRanges, localhostIP)) {
             trustedIpRanges = ArrayUtils.add(trustedIpRanges, localhostIP);
         }
-        try {
-            // Load all IPs into our IP Table
-            for (String ipRange : trustedIpRanges) {
+        // Load all IPs into our IP Table. An invalid range is skipped, so that it does not prevent the
+        // ranges after it (including localhost) from being loaded
+        for (String ipRange : trustedIpRanges) {
+            try {
                 ipTable.add(ipRange);
+            } catch (IPTable.IPFormatException e) {
+                log.error("Property 'proxies.trusted.ipranges' contains an invalid IP range", e);
             }
-        } catch (IPTable.IPFormatException e) {
-            log.error("Property 'proxies.trusted.ipranges' contains an invalid IP range", e);
         }
 
         // Is the UI IP address always trusted (default = true)
@@ -166,13 +182,72 @@ public class ClientInfoServiceImpl implements ClientInfoService {
     @Override
     public boolean isRequestFromTrustedProxy(String ipAddress) {
         try {
-            return trustedProxies != null && trustedProxies.contains(ipAddress);
+            // Only an IP address is checked, as contains() would look up a host name in DNS
+            return trustedProxies != null && ipAddress != null && IpAddressUtils.isValidIpAddress(ipAddress)
+                && trustedProxies.contains(ipAddress);
         } catch (IPTable.IPFormatException e) {
             log.error("Request contains invalid remote address", e);
             return false;
         }
     }
 
+    @Override
+    public String getTrustedProxiesRegex() {
+        if (!isUseProxiesEnabled() || trustedProxies == null) {
+            return null;
+        }
+        return trustedProxies.toRegex();
+    }
+
+    @Override
+    public Set<String> getAllowedForwardedHosts() {
+        Set<String> hosts = new LinkedHashSet<>();
+        String serverHost = getHost(configurationService.getProperty("dspace.server.url"));
+        if (serverHost != null) {
+            hosts.add(serverHost);
+        } else {
+            log.warn("No host could be read from dspace.server.url: the X-Forwarded-Host header is only applied for "
+                         + "the hosts in proxies.trusted.forwarded_hosts");
+        }
+        for (String value : configurationService.getArrayProperty("proxies.trusted.forwarded_hosts")) {
+            String host = getHost(value);
+            if (host != null) {
+                hosts.add(host);
+            } else if (StringUtils.isNotBlank(value)) {
+                log.warn("Ignoring invalid host '{}' in proxies.trusted.forwarded_hosts", value);
+            }
+        }
+        return Collections.unmodifiableSet(hosts);
+    }
+
+    /**
+     * The host name of a URL or of a host name with an optional port, in lower case.
+     * @param value e.g. "https://repository.example.org/server", "repository.example.org" or
+     *              "repository.example.org:8443"
+     * @return the host name (e.g. "repository.example.org"), or null when there is none
+     */
+    private String getHost(String value) {
+        String trimmed = StringUtils.trimToNull(value);
+        if (trimmed == null) {
+            return null;
+        }
+        try {
+            String host = new URI(trimmed.contains("://") ? trimmed : "http://" + trimmed).getHost();
+            return host == null ? null : host.toLowerCase(Locale.ROOT);
+        } catch (URISyntaxException e) {
+            return null;
+        }
+    }
+
+    @Override
+    public int getTrustedProxyHops() {
+        int hops = configurationService.getIntProperty("proxies.trusted.hops", 0);
+        if (hops < 0) {
+            log.warn("Ignoring proxies.trusted.hops={}: the number of trusted proxy hops cannot be negative", hops);
+            return 0;
+        }
+        return hops;
+    }
     /**
      * Get the first X-FORWARDED-FOR header value which does not match the IP or another proxy IP. This is the most
      * likely client IP address when proxies are in use.
@@ -202,7 +277,7 @@ public class ClientInfoServiceImpl implements ClientInfoService {
             }
         }
 
-        return ip;
+        return IpAddressUtils.isValidIpAddress(ip) ? ip : null;
     }
 
     /**
@@ -236,6 +311,6 @@ public class ClientInfoServiceImpl implements ClientInfoService {
     }
 
     private boolean isIPv4Address(String ipAddress) {
-        return InetAddresses.forString(ipAddress) instanceof Inet4Address;
+        return IpAddressUtils.isIpv4Address(ipAddress);
     }
 }

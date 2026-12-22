@@ -9,8 +9,12 @@ package org.dspace.service.impl;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.mockStatic;
+
+import java.util.Set;
+import java.util.regex.Pattern;
 
 import org.dspace.AbstractDSpaceTest;
 import org.dspace.core.Utils;
@@ -108,6 +112,166 @@ public class ClientInfoServiceImplTest extends AbstractDSpaceTest {
         // Ensure second X-Forwarded-For value is returned (as first is listed as a trusted proxy & is ignored)
         assertEquals("10.24.64.14",
                 clientInfoService.getClientIp(remoteIp, xForwardedFor));
+    }
+
+    @Test
+    public void getTrustedProxiesRegex() {
+        configurationService.setProperty("useProxies", true);
+        configurationService.setProperty("proxies.trusted.ipranges", "172.16.0.0/12,10.0.0.5-10.0.0.9");
+        configurationService.setProperty("proxies.trusted.include_ui_ip", false);
+        try {
+            clientInfoService = new ClientInfoServiceImpl(configurationService);
+            Pattern trustedProxies = Pattern.compile(clientInfoService.getTrustedProxiesRegex());
+
+            // Localhost is always trusted
+            assertTrue(trustedProxies.matcher("127.0.0.1").matches());
+            assertTrue(trustedProxies.matcher("172.20.1.1").matches());
+            assertTrue(trustedProxies.matcher("10.0.0.7").matches());
+            assertFalse(trustedProxies.matcher("10.0.0.10").matches());
+            assertFalse(trustedProxies.matcher("172.32.0.1").matches());
+        } finally {
+            configurationService.setProperty("proxies.trusted.include_ui_ip", true);
+        }
+    }
+
+    @Test
+    public void invalidTrustedProxyRangeDoesNotDropTheOtherRanges() {
+        configurationService.setProperty("useProxies", true);
+        configurationService.setProperty("proxies.trusted.ipranges", "10.0.0.0/33,172.16.0.0/12");
+        configurationService.setProperty("proxies.trusted.include_ui_ip", false);
+        try {
+            clientInfoService = new ClientInfoServiceImpl(configurationService);
+
+            // The ranges after the invalid one, and localhost, are still trusted
+            assertTrue(clientInfoService.isRequestFromTrustedProxy("172.20.1.1"));
+            assertTrue(clientInfoService.isRequestFromTrustedProxy("127.0.0.1"));
+        } finally {
+            configurationService.setProperty("proxies.trusted.include_ui_ip", true);
+        }
+    }
+
+    @Test
+    public void getTrustedProxiesRegexWithoutUseProxies() {
+        configurationService.setProperty("useProxies", false);
+
+        clientInfoService = new ClientInfoServiceImpl(configurationService);
+
+        assertNull(clientInfoService.getTrustedProxiesRegex());
+    }
+
+    @Test
+    public void getTrustedProxyHops() {
+        clientInfoService = new ClientInfoServiceImpl(configurationService);
+        try {
+            configurationService.setProperty("proxies.trusted.hops", null);
+            assertEquals("Proxies are trusted by address by default", 0, clientInfoService.getTrustedProxyHops());
+
+            configurationService.setProperty("proxies.trusted.hops", 2);
+            assertEquals(2, clientInfoService.getTrustedProxyHops());
+
+            configurationService.setProperty("proxies.trusted.hops", -1);
+            assertEquals("A negative value is ignored", 0, clientInfoService.getTrustedProxyHops());
+        } finally {
+            configurationService.setProperty("proxies.trusted.hops", null);
+        }
+    }
+
+    @Test
+    public void getAllowedForwardedHosts() {
+        String serverUrl = configurationService.getProperty("dspace.server.url");
+        clientInfoService = new ClientInfoServiceImpl(configurationService);
+        try {
+            configurationService.setProperty("dspace.server.url", "https://Repository.Example.org:8443/server");
+            configurationService.setProperty("proxies.trusted.forwarded_hosts", null);
+            assertEquals("The host of dspace.server.url is always allowed",
+                         Set.of("repository.example.org"), clientInfoService.getAllowedForwardedHosts());
+
+            configurationService.setProperty("proxies.trusted.forwarded_hosts",
+                                             new String[] {" Alias.example.org ", "other.example.org:8080",
+                                                 "https://third.example.org/server", "", "not a host"});
+            assertEquals(Set.of("repository.example.org", "alias.example.org", "other.example.org",
+                                "third.example.org"), clientInfoService.getAllowedForwardedHosts());
+
+            configurationService.setProperty("dspace.server.url", null);
+            configurationService.setProperty("proxies.trusted.forwarded_hosts", null);
+            assertEquals("No host allowed without dspace.server.url", Set.of(),
+                         clientInfoService.getAllowedForwardedHosts());
+        } finally {
+            configurationService.setProperty("dspace.server.url", serverUrl);
+            configurationService.setProperty("proxies.trusted.forwarded_hosts", null);
+        }
+    }
+
+    @Test
+    public void getClientIpWithTrustedProxyHops() {
+        configurationService.setProperty("useProxies", true);
+        // Not used when the proxies are trusted by hops
+        configurationService.setProperty("proxies.trusted.ipranges", "1.2.3");
+        try {
+            configurationService.setProperty("proxies.trusted.hops", 2);
+            clientInfoService = new ClientInfoServiceImpl(configurationService);
+
+            // client -> CDN -> load balancer -> DSpace: the entry appended by the CDN, whatever the addresses
+            assertEquals("198.51.100.7",
+                         clientInfoService.getClientIp("10.0.1.10", "203.0.113.1, 198.51.100.7, 130.176.0.1"));
+            assertEquals("198.51.100.7", clientInfoService.getClientIp("10.0.1.10", "198.51.100.7, 130.176.0.1"));
+            // Fewer entries than the hops: fail closed and keep the connection address
+            assertEquals("10.0.1.10", clientInfoService.getClientIp("10.0.1.10", "130.176.0.1"));
+            // No header: the connection address
+            assertEquals("10.0.1.10", clientInfoService.getClientIp("10.0.1.10", null));
+            assertEquals("10.0.1.10", clientInfoService.getClientIp("10.0.1.10", " , "));
+            // The address of the connection is not checked against the trusted ranges either
+            assertEquals("198.51.100.7", clientInfoService.getClientIp("192.0.2.99", "198.51.100.7, 130.176.0.1"));
+
+            configurationService.setProperty("proxies.trusted.hops", 1);
+            assertEquals("130.176.0.1",
+                         clientInfoService.getClientIp("10.0.1.10", "203.0.113.1, 198.51.100.7, 130.176.0.1"));
+        } finally {
+            configurationService.setProperty("proxies.trusted.hops", null);
+        }
+    }
+
+    @Test
+    public void getClientIpWithTrustedProxyHopsFailsClosedOnTooFewEntries() {
+        configurationService.setProperty("useProxies", true);
+        try {
+            configurationService.setProperty("proxies.trusted.hops", 3);
+            clientInfoService = new ClientInfoServiceImpl(configurationService);
+
+            // A path with fewer appends than configured must not trust the leftmost client-controlled entry
+            assertEquals("10.0.1.10",
+                         clientInfoService.getClientIp("10.0.1.10", "203.0.113.1, 198.51.100.7"));
+        } finally {
+            configurationService.setProperty("proxies.trusted.hops", null);
+        }
+    }
+
+    @Test
+    public void getClientIpWithTrustedProxyHopsIgnoresInvalidEntries() {
+        configurationService.setProperty("useProxies", true);
+        try {
+            configurationService.setProperty("proxies.trusted.hops", 1);
+            clientInfoService = new ClientInfoServiceImpl(configurationService);
+
+            assertEquals("10.0.1.10", clientInfoService.getClientIp("10.0.1.10", "unknown"));
+            assertEquals("10.0.1.10", clientInfoService.getClientIp("10.0.1.10", "198.51.100.7:443"));
+            assertEquals("10.0.1.10", clientInfoService.getClientIp("10.0.1.10", "not-an-ip"));
+        } finally {
+            configurationService.setProperty("proxies.trusted.hops", null);
+        }
+    }
+
+    @Test
+    public void getClientIpWithTrustedProxyHopsWithoutUseProxies() {
+        configurationService.setProperty("useProxies", false);
+        try {
+            configurationService.setProperty("proxies.trusted.hops", 2);
+            clientInfoService = new ClientInfoServiceImpl(configurationService);
+
+            assertEquals("10.0.1.10", clientInfoService.getClientIp("10.0.1.10", "198.51.100.7, 130.176.0.1"));
+        } finally {
+            configurationService.setProperty("proxies.trusted.hops", null);
+        }
     }
 
     @Test
