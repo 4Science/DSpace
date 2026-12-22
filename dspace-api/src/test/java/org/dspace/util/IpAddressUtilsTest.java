@@ -88,6 +88,47 @@ public class IpAddressUtilsTest {
         assertFalse(IpAddressUtils.isIpv4Address(null));
     }
 
+    @Test
+    public void readsClientAddressFromCdnHeader() {
+        // CloudFront-Viewer-Address: address and source port
+        assertEquals("198.51.100.10", IpAddressUtils.getClientAddressFromHeader(
+                Collections.singletonList("198.51.100.10:46532")));
+        // CF-Connecting-IP, True-Client-IP, Fastly-Client-IP: address only
+        assertEquals("198.51.100.10", IpAddressUtils.getClientAddressFromHeader(
+                Collections.singletonList(" 198.51.100.10 ")));
+        assertEquals("2001:db8::1", IpAddressUtils.getClientAddressFromHeader(
+                Collections.singletonList("2001:db8::1")));
+        assertEquals("2001:db8::1", IpAddressUtils.getClientAddressFromHeader(
+                Collections.singletonList("[2001:db8::1]")));
+        assertEquals("2001:db8::1", IpAddressUtils.getClientAddressFromHeader(
+                Collections.singletonList("[2001:db8::1]:46532")));
+        assertEquals("::1", IpAddressUtils.getClientAddressFromHeader(Collections.singletonList("[::1]:80")));
+    }
+
+    @Test
+    public void rejectsInvalidCdnHeader() {
+        assertNull(IpAddressUtils.getClientAddressFromHeader(null));
+        assertNull(IpAddressUtils.getClientAddressFromHeader(Collections.emptyList()));
+        assertNull(IpAddressUtils.getClientAddressFromHeader(Collections.singletonList(null)));
+        assertNull(IpAddressUtils.getClientAddressFromHeader(Collections.singletonList(" ")));
+        // A list of addresses is the X-Forwarded-For format, not a CDN header
+        assertNull(IpAddressUtils.getClientAddressFromHeader(
+                Collections.singletonList("203.0.113.1, 198.51.100.10")));
+        // More than one header line
+        assertNull(IpAddressUtils.getClientAddressFromHeader(Arrays.asList("198.51.100.10", "203.0.113.1")));
+        // Not an address, or an address with an invalid port
+        assertNull(IpAddressUtils.getClientAddressFromHeader(Collections.singletonList("unknown")));
+        assertNull(IpAddressUtils.getClientAddressFromHeader(Collections.singletonList("localhost:80")));
+        assertNull(IpAddressUtils.getClientAddressFromHeader(Collections.singletonList("198.51.100.10:")));
+        assertNull(IpAddressUtils.getClientAddressFromHeader(Collections.singletonList("198.51.100.10:99999")));
+        assertNull(IpAddressUtils.getClientAddressFromHeader(Collections.singletonList("198.51.100.10:80a")));
+        assertNull(IpAddressUtils.getClientAddressFromHeader(Collections.singletonList("198.51.100.10:80:90")));
+        assertNull(IpAddressUtils.getClientAddressFromHeader(Collections.singletonList("[2001:db8::1")));
+        assertNull(IpAddressUtils.getClientAddressFromHeader(Collections.singletonList("[2001:db8::1]x")));
+        assertNull(IpAddressUtils.getClientAddressFromHeader(Collections.singletonList("[198.51.100.10]:80")));
+        assertNull(IpAddressUtils.getClientAddressFromHeader(Collections.singletonList("[example.org]:80")));
+    }
+
     @Test(expected = IllegalArgumentException.class)
     public void rejectsNonPositiveHops() {
         IpAddressUtils.getClientAddressFromXForwardedFor("198.51.100.7", 0);

@@ -21,6 +21,7 @@ import java.util.regex.Pattern;
 import jakarta.servlet.Filter;
 import org.apache.catalina.filters.RemoteIpFilter;
 import org.dspace.app.rest.filter.AllowedHostRemoteIpFilter;
+import org.dspace.app.rest.filter.ClientIpHeaderRemoteIpFilter;
 import org.dspace.app.rest.filter.TrustedHopsRemoteIpFilter;
 import org.dspace.service.ClientInfoService;
 import org.junit.Test;
@@ -103,6 +104,30 @@ public class WebApplicationTest {
         assertEquals(2, ((TrustedHopsRemoteIpFilter) filter).getHops());
         // The trusted proxy addresses are not used
         verify(clientInfoService, never()).getTrustedProxiesRegex();
+    }
+
+    @Test
+    public void remoteIpFilterReadsTheClientAddressFromAHeader() {
+        when(clientInfoService.isUseProxiesEnabled()).thenReturn(true);
+        when(clientInfoService.getClientIpHeader()).thenReturn("CloudFront-Viewer-Address");
+        // The header takes precedence over the number of proxies
+        when(clientInfoService.getTrustedProxyHops()).thenReturn(2);
+
+        Filter filter = webApplication.remoteIpFilterRegistration("NONE").getFilter();
+        assertTrue(filter instanceof ClientIpHeaderRemoteIpFilter);
+        assertEquals("CloudFront-Viewer-Address", ((ClientIpHeaderRemoteIpFilter) filter).getClientIpHeader());
+        // The trusted proxy addresses are not used
+        verify(clientInfoService, never()).getTrustedProxiesRegex();
+    }
+
+    @Test
+    public void remoteIpFilterIgnoresTheClientAddressHeaderWithoutUseProxies() {
+        when(clientInfoService.isUseProxiesEnabled()).thenReturn(false);
+        when(clientInfoService.getClientIpHeader()).thenReturn("CloudFront-Viewer-Address");
+
+        Filter filter = webApplication.remoteIpFilterRegistration("NONE").getFilter();
+        assertFalse(filter instanceof ClientIpHeaderRemoteIpFilter);
+        assertNull(((RemoteIpFilter) filter).getInternalProxies());
     }
 
     @Test
