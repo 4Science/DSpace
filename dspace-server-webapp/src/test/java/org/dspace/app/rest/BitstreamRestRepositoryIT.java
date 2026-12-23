@@ -2707,7 +2707,11 @@ public class BitstreamRestRepositoryIT extends AbstractControllerIntegrationTest
                 .build();
         }
 
-        getClient().perform(get("/api/core/bitstreams/search/byItemId")
+        // The bitstreams are in the restricted LICENSE bundle, so only an admin can
+        // see their content (see the byItemHandle restricted-bundle tests)
+        String admintoken = getAuthToken(admin.getEmail(), password);
+
+        getClient(admintoken).perform(get("/api/core/bitstreams/search/byItemId")
                        .param("uuid", publicItem1.getID().toString())
                        .param("name", license.getName())
                        .param("filterMetadata", "dc.title")
@@ -2720,7 +2724,7 @@ public class BitstreamRestRepositoryIT extends AbstractControllerIntegrationTest
                        BitstreamMatcher.matchBitstreamEntry(bitstream1)
                    )));
 
-        getClient().perform(get("/api/core/bitstreams/search/byItemId")
+        getClient(admintoken).perform(get("/api/core/bitstreams/search/byItemId")
                        .param("uuid", publicItem1.getID().toString())
                        .param("name", license.getName())
                        .param("filterMetadata", "dc.title")
@@ -2733,7 +2737,7 @@ public class BitstreamRestRepositoryIT extends AbstractControllerIntegrationTest
                        BitstreamMatcher.matchBitstreamEntry(bitstream1)
                    )));
 
-        getClient().perform(get("/api/core/bitstreams/search/byItemId")
+        getClient(admintoken).perform(get("/api/core/bitstreams/search/byItemId")
                        .param("uuid", publicItem1.getID().toString())
                        .param("name", license.getName())
                        .param("filterMetadata", "dc.title")
@@ -2798,7 +2802,11 @@ public class BitstreamRestRepositoryIT extends AbstractControllerIntegrationTest
                 .build();
         }
 
-        getClient().perform(get("/api/core/bitstreams/search/byItemId")
+        // The bitstream is in the restricted LICENSE bundle, so only an admin can
+        // see its content (see the byItemHandle restricted-bundle tests)
+        String admintoken = getAuthToken(admin.getEmail(), password);
+
+        getClient(admintoken).perform(get("/api/core/bitstreams/search/byItemId")
                        .param("uuid", publicItem1.getID().toString())
                        .param("name", license.getName())
                        .param("projection", "full"))
@@ -2857,7 +2865,11 @@ public class BitstreamRestRepositoryIT extends AbstractControllerIntegrationTest
             .withMimeType("text/plain")
             .build();
 
-        getClient().perform(get("/api/core/bitstreams/search/byItemId")
+        // The bitstreams are in the restricted LICENSE bundle, so only an admin can
+        // see their content (see the byItemHandle restricted-bundle tests)
+        String admintoken = getAuthToken(admin.getEmail(), password);
+
+        getClient(admintoken).perform(get("/api/core/bitstreams/search/byItemId")
             .param("uuid", publicItem1.getID().toString())
             .param("name", license.getName())
             .param("filterMetadata", "dc.title")
@@ -2869,7 +2881,7 @@ public class BitstreamRestRepositoryIT extends AbstractControllerIntegrationTest
                 BitstreamMatcher.matchBitstreamEntry(bitstream1),
                 BitstreamMatcher.matchBitstreamEntry(bitstream2))));
 
-        getClient().perform(get("/api/core/bitstreams/search/byItemId")
+        getClient(admintoken).perform(get("/api/core/bitstreams/search/byItemId")
             .param("uuid", publicItem1.getID().toString())
             .param("name", license.getName())
             .param("filterMetadata", "dc.type")
@@ -2881,7 +2893,7 @@ public class BitstreamRestRepositoryIT extends AbstractControllerIntegrationTest
                 BitstreamMatcher.matchBitstreamEntry(bitstream2),
                 BitstreamMatcher.matchBitstreamEntry(bitstream3))));
 
-        getClient().perform(get("/api/core/bitstreams/search/byItemId")
+        getClient(admintoken).perform(get("/api/core/bitstreams/search/byItemId")
             .param("uuid", publicItem1.getID().toString())
             .param("name", license.getName())
             .param("filterMetadata", "dc.type")
@@ -2893,7 +2905,7 @@ public class BitstreamRestRepositoryIT extends AbstractControllerIntegrationTest
                 BitstreamMatcher.matchBitstreamEntry(bitstream1),
                 BitstreamMatcher.matchBitstreamEntry(bitstream4))));
 
-        getClient().perform(get("/api/core/bitstreams/search/byItemId")
+        getClient(admintoken).perform(get("/api/core/bitstreams/search/byItemId")
             .param("uuid", publicItem1.getID().toString())
             .param("name", license.getName())
             .param("filterMetadata", "dc.title", "dc.type")
