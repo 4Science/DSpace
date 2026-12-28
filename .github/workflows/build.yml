@@ -102,10 +102,10 @@ jobs:
           TEST_FLAGS: ${{ matrix.mvnflags }}
         run: mvn --no-transfer-progress -V install -P-assembly -Pcoverage-report $TEST_FLAGS
 
-      # If previous step failed, save results of tests to downloadable artifact for this job
-      # (This artifact is downloadable at the bottom of any job's summary page)
+      # Save test reports even on green runs, so per-method timings can be inspected
+      # from the XML files downloaded with the artifact.
       - name: Upload Results of ${{ matrix.type }} to Artifact
-        if: ${{ failure() }}
+        if: ${{ always() }}
         uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.type }} results
