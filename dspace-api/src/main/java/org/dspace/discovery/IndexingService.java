@@ -9,6 +9,7 @@ package org.dspace.discovery;
 
 import java.io.IOException;
 import java.sql.SQLException;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
@@ -47,6 +48,22 @@ public interface IndexingService {
     void indexContent(Context context, IndexableObject dso,
                       boolean force, boolean commit, boolean preDb) throws SQLException, SearchServiceException;
 
+    /**
+     * Index a batch of DSpace Objects, sending their documents to Solr in bulk.
+     * The implementation may keep the previous single-object behavior as fallback.
+     *
+     * @param context The DSpace Context
+     * @param dsos    The DSpace Objects to index
+     * @param force   Force update even if not stale
+     * @param preDb   Add a "preDB" status to the index (only applicable to Items)
+     */
+    default void indexContents(Context context, Collection<? extends IndexableObject> dsos,
+                               boolean force, boolean preDb) throws SQLException, SearchServiceException {
+        for (IndexableObject dso : dsos) {
+            indexContent(context, dso, force, false, preDb);
+        }
+    }
+
     void unIndexContent(Context context, IndexableObject dso)
         throws SQLException, IOException;
 
@@ -58,6 +75,20 @@ public interface IndexingService {
 
     void unIndexContent(Context context, String uniqueSearchID, boolean commit)
         throws IOException;
+
+    /**
+     * Remove a batch of unique search IDs from the Solr index in bulk.
+     *
+     * @param context         The DSpace Context
+     * @param uniqueSearchIDs The unique index IDs to remove
+     * @throws IOException if IO error
+     */
+    default void unIndexContents(Context context, Collection<String> uniqueSearchIDs)
+        throws IOException {
+        for (String uniqueSearchID : uniqueSearchIDs) {
+            unIndexContent(context, uniqueSearchID, false);
+        }
+    }
 
     void reIndexContent(Context context, IndexableObject dso)
         throws SQLException, IOException;
@@ -75,6 +106,31 @@ public interface IndexingService {
     void deleteIndex();
 
     void commit() throws SearchServiceException;
+
+    /**
+     * Enable or disable batch (deferred) commit mode. While enabled, calls to
+     * {@link #commit()} only mark the index as dirty instead of flushing to Solr.
+     * Pending changes are flushed by {@link #flushBatch()} or automatically before
+     * any search query.
+     *
+     * @param batchMode true to defer commits, false to commit immediately
+     */
+    default void setBatchMode(boolean batchMode) {
+    }
+
+    /**
+     * Flush any pending changes accumulated while batch mode was enabled.
+     *
+     * @throws SearchServiceException if the Solr commit fails
+     */
+    default void flushBatch() throws SearchServiceException {
+    }
+
+    /**
+     * Discard pending batch changes without flushing them to Solr.
+     */
+    default void discardPendingCommit() {
+    }
 
     void optimize() throws SearchServiceException;
 

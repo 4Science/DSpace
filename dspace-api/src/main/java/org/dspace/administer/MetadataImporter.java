@@ -169,29 +169,7 @@ public class MetadataImporter {
             context = new Context();
             context.turnOffAuthorisationSystem();
 
-            // read the XML
-            Document document = RegistryImporter.loadXML(file);
-
-            // Get the nodes corresponding to types
-            XPath xPath = XPathFactory.newInstance().newXPath();
-            NodeList schemaNodes = (NodeList) xPath.compile("/dspace-dc-types/dc-schema")
-                                                   .evaluate(document, XPathConstants.NODESET);
-
-            // Add each one as a new format to the registry
-            for (int i = 0; i < schemaNodes.getLength(); i++) {
-                Node n = schemaNodes.item(i);
-                loadSchema(context, n, forceUpdate);
-            }
-
-            // Get the nodes corresponding to types
-            NodeList typeNodes = (NodeList) xPath.compile("/dspace-dc-types/dc-type")
-                                                 .evaluate(document, XPathConstants.NODESET);
-
-            // Add each one as a new format to the registry
-            for (int i = 0; i < typeNodes.getLength(); i++) {
-                Node n = typeNodes.item(i);
-                loadType(context, n);
-            }
+            loadRegistry(context, file, forceUpdate);
 
             context.restoreAuthSystemState();
             context.complete();
@@ -200,6 +178,51 @@ public class MetadataImporter {
             if (context != null && context.isValid()) {
                 context.abort();
             }
+        }
+    }
+
+    /**
+     * Load the data from the specified file path into an existing context. The caller is responsible for
+     * completing or aborting the context, and for turning off authorization if required.
+     *
+     * @param context     the DSpace context to use
+     * @param file        the file path containing the source data
+     * @param forceUpdate whether to force update
+     * @throws SQLException                 if database error
+     * @throws IOException                  if IO error
+     * @throws TransformerException         if transformer error
+     * @throws ParserConfigurationException if configuration error
+     * @throws AuthorizeException           if authorization error
+     * @throws SAXException                 if parser error
+     * @throws NonUniqueMetadataException   if duplicate metadata
+     * @throws RegistryImportException      if import fails
+     * @throws XPathExpressionException     passed through
+     */
+    public static void loadRegistry(Context context, String file, boolean forceUpdate)
+        throws SQLException, IOException, TransformerException, ParserConfigurationException, AuthorizeException,
+        SAXException, NonUniqueMetadataException, RegistryImportException, XPathExpressionException {
+        // read the XML
+        Document document = RegistryImporter.loadXML(file);
+
+        // Get the nodes corresponding to types
+        XPath xPath = XPathFactory.newInstance().newXPath();
+        NodeList schemaNodes = (NodeList) xPath.compile("/dspace-dc-types/dc-schema")
+                                               .evaluate(document, XPathConstants.NODESET);
+
+        // Add each one as a new format to the registry
+        for (int i = 0; i < schemaNodes.getLength(); i++) {
+            Node n = schemaNodes.item(i);
+            loadSchema(context, n, forceUpdate);
+        }
+
+        // Get the nodes corresponding to types
+        NodeList typeNodes = (NodeList) xPath.compile("/dspace-dc-types/dc-type")
+                                             .evaluate(document, XPathConstants.NODESET);
+
+        // Add each one as a new format to the registry
+        for (int i = 0; i < typeNodes.getLength(); i++) {
+            Node n = typeNodes.item(i);
+            loadType(context, n);
         }
     }
 
@@ -308,8 +331,7 @@ public class MetadataImporter {
             fieldName = schema + "." + element;
         }
         log.info("Registering metadata field {}", fieldName);
-        MetadataField field = metadataFieldService.create(context, schemaObj, element, qualifier, scopeNote);
-        metadataFieldService.update(context, field);
+        metadataFieldService.create(context, schemaObj, element, qualifier, scopeNote);
     }
 
     /**

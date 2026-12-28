@@ -875,14 +875,17 @@ public class ItemIndexFactoryImpl extends DSpaceObjectIndexFactoryImpl<Indexable
     }
 
     @Override
+    public void prepareDocument(Context context, IndexableItem indexableObject, SolrInputDocument solrInputDocument)
+            throws SQLException, IOException {
+        addFullText(solrInputDocument,
+                new FullTextContentStreams(context, indexableObject.getIndexedObject()));
+    }
+
+    @Override
     public void writeDocument(Context context, IndexableItem indexableObject, SolrInputDocument solrInputDocument)
-            throws SolrServerException {
-        try {
-            writeDocument(solrInputDocument, new FullTextContentStreams(context, indexableObject.getIndexedObject()));
-        } catch (Exception e) {
-            log.error("Error occurred while writing SOLR document for {} object {}",
-                indexableObject.getType(), indexableObject.getID(), e);
-        }
+            throws SQLException, IOException, SolrServerException {
+        prepareDocument(context, indexableObject, solrInputDocument);
+        writeDocument(solrInputDocument, null);
     }
 
     @Override

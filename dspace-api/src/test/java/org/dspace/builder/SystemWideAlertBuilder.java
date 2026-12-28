@@ -63,8 +63,8 @@ public class SystemWideAlertBuilder extends AbstractBuilder<SystemWideAlert, Sys
             if (systemWideAlert != null) {
                 delete(c, systemWideAlert);
             }
-            c.complete();
-            indexingService.commit();
+            completeInBatchMode(c);
+            commitIndex();
         }
     }
 
@@ -72,8 +72,8 @@ public class SystemWideAlertBuilder extends AbstractBuilder<SystemWideAlert, Sys
     public SystemWideAlert build() {
         try {
             systemWideAlertService.update(context, systemWideAlert);
-            context.dispatchEvents();
-            indexingService.commit();
+            dispatchEvents();
+            commitIndex();
         } catch (Exception e) {
             return null;
         }

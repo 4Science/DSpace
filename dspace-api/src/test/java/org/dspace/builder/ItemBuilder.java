@@ -1005,8 +1005,9 @@ public class ItemBuilder extends AbstractDSpaceObjectBuilder<Item> {
                 itemService.addMetadata(context, item, "dc", "date", "accessioned", null,
                     new DCDate(dateAccessioned).toString());
             }
-            context.dispatchEvents();
-            indexingService.commit();
+
+            dispatchEvents();
+            commitIndex();
             return item;
         } catch (Exception e) {
             return handleException(e);
@@ -1051,7 +1052,7 @@ public class ItemBuilder extends AbstractDSpaceObjectBuilder<Item> {
             if (item != null) {
                  delete(c, item);
             }
-            c.complete();
+            completeInBatchMode(c);
        }
     }
 
@@ -1077,7 +1078,7 @@ public class ItemBuilder extends AbstractDSpaceObjectBuilder<Item> {
                     throw new RuntimeException(e);
                 }
             }
-            c.complete();
+            completeInBatchMode(c);
         }
     }
 

@@ -119,9 +119,9 @@ public class CommunityBuilder extends AbstractDSpaceObjectBuilder<Community> {
         try {
 
             communityService.update(context, community);
-            context.dispatchEvents();
+            dispatchEvents();
 
-            indexingService.commit();
+            commitIndex();
         } catch (Exception e) {
             e.printStackTrace();
             return null;
@@ -139,7 +139,7 @@ public class CommunityBuilder extends AbstractDSpaceObjectBuilder<Community> {
             if (community != null) {
                 deleteAdminGroup(c);
                 delete(c, community);
-                c.complete();
+                completeInBatchMode(c);
             }
        }
     }
@@ -180,7 +180,7 @@ public class CommunityBuilder extends AbstractDSpaceObjectBuilder<Community> {
                     throw new RuntimeException(e.getMessage(), e);
                 }
             }
-            c.complete();
+            completeInBatchMode(c);
         }
     }
 }

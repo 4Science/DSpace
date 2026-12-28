@@ -44,8 +44,8 @@ public class MetadataSchemaBuilder extends AbstractBuilder<MetadataSchema, Metad
             if (metadataSchema != null) {
                 delete(c, metadataSchema);
             }
-            c.complete();
-            indexingService.commit();
+            completeInBatchMode(c);
+            commitIndex();
         }
     }
 
@@ -61,9 +61,9 @@ public class MetadataSchemaBuilder extends AbstractBuilder<MetadataSchema, Metad
         try {
 
             metadataSchemaService.update(context, metadataSchema);
-            context.dispatchEvents();
+            dispatchEvents();
 
-            indexingService.commit();
+            commitIndex();
         } catch (SearchServiceException | SQLException | AuthorizeException e) {
             log.error(e);
         } catch (NonUniqueMetadataException e) {
@@ -79,10 +79,10 @@ public class MetadataSchemaBuilder extends AbstractBuilder<MetadataSchema, Metad
             if (attachedDso != null) {
                 getService().delete(c, attachedDso);
             }
-            c.complete();
+            completeInBatchMode(c);
         }
 
-        indexingService.commit();
+        commitIndex();
     }
 
     /**
@@ -102,7 +102,7 @@ public class MetadataSchemaBuilder extends AbstractBuilder<MetadataSchema, Metad
                     throw new RuntimeException(e);
                 }
             }
-            c.complete();
+            completeInBatchMode(c);
         }
     }
 

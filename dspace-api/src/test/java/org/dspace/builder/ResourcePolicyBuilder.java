@@ -48,8 +48,8 @@ public class ResourcePolicyBuilder extends AbstractBuilder<ResourcePolicy, Resou
             if (resourcePolicy != null) {
                 delete(c, resourcePolicy);
             }
-            c.complete();
-            indexingService.commit();
+            completeInBatchMode(c);
+            commitIndex();
         }
     }
 
@@ -65,9 +65,9 @@ public class ResourcePolicyBuilder extends AbstractBuilder<ResourcePolicy, Resou
         try {
 
             resourcePolicyService.update(context, resourcePolicy);
-            context.dispatchEvents();
+            dispatchEvents();
 
-            indexingService.commit();
+            commitIndex();
         } catch (SearchServiceException e) {
             log.error(e);
         } catch (SQLException e) {
@@ -87,10 +87,10 @@ public class ResourcePolicyBuilder extends AbstractBuilder<ResourcePolicy, Resou
             if (attachedDso != null) {
                 getService().delete(c, attachedDso);
             }
-            c.complete();
+            completeInBatchMode(c);
         }
 
-        indexingService.commit();
+        commitIndex();
     }
 
     public static void delete(Integer id)
@@ -105,9 +105,9 @@ public class ResourcePolicyBuilder extends AbstractBuilder<ResourcePolicy, Resou
                     throw new RuntimeException(e.getMessage(), e);
                 }
             }
-            c.complete();
+            completeInBatchMode(c);
         }
-        indexingService.commit();
+        commitIndex();
     }
 
     public static ResourcePolicyBuilder createResourcePolicy(Context context, EPerson ePerson,

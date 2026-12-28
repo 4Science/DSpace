@@ -63,7 +63,7 @@ public class OrcidTokenBuilder extends AbstractBuilder<OrcidToken, OrcidTokenSer
             orcidToken = context.reloadEntity(orcidToken);
             if (orcidToken != null) {
                 delete(context, orcidToken);
-                context.complete();
+                completeInBatchMode(context);
             }
         }
     }

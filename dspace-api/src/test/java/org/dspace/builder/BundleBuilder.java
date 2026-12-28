@@ -61,7 +61,7 @@ public class BundleBuilder extends AbstractDSpaceObjectBuilder<Bundle>  {
             bundle = c.reloadEntity(bundle);
             if (bundle != null) {
                 delete(c, bundle);
-                c.complete();
+                completeInBatchMode(c);
             }
         }
     }
@@ -94,7 +94,7 @@ public class BundleBuilder extends AbstractDSpaceObjectBuilder<Bundle>  {
                     throw new RuntimeException(e);
                 }
             }
-            c.complete();
+            completeInBatchMode(c);
         }
     }
 }

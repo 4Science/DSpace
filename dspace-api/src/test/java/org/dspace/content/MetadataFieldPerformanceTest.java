@@ -75,10 +75,10 @@ public class MetadataFieldPerformanceTest extends AbstractUnitTest {
 
         long duration = (endTime - startTime);
 
-        double maxDurationPerCall = .4;
+        // 5s total (1ms per operation) tolerates CPU contention in parallel test forks
+        // while still catching the unoptimized regression (~7.7s total).
+        double maxDurationPerCall = 1.0;
         double maxDuration = maxDurationPerCall * amount;
-        //Duration is 1.542 without performance improvements
-        //Duration is 0.0538 with performance improvements
         Assert.assertTrue("Duration (" + duration + ") should be smaller than " + maxDuration +
                 " for " + amount + " tests." +
                 " Max of " + maxDurationPerCall + " ms per operation exceeded: " +

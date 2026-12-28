@@ -90,7 +90,7 @@ public class DOIBuilder extends AbstractBuilder<DOI, DOIService> {
             doi = c.reloadEntity(doi);
             if (doi != null) {
                 doiDao.delete(c, doi);
-                c.complete();
+                completeInBatchMode(c);
             }
         }
     }

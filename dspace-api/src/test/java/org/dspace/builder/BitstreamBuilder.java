@@ -270,9 +270,9 @@ public class BitstreamBuilder extends AbstractDSpaceObjectBuilder<Bitstream> {
                 setOnlyReadPermission(bitstream, readerGroup, null);
             }
 
-            context.dispatchEvents();
+            dispatchEvents();
 
-            indexingService.commit();
+            commitIndex();
 
         } catch (Exception e) {
             return null;
@@ -290,7 +290,7 @@ public class BitstreamBuilder extends AbstractDSpaceObjectBuilder<Bitstream> {
             bitstream = c.reloadEntity(bitstream);
             if (bitstream != null) {
                 delete(c, bitstream);
-                c.complete();
+                completeInBatchMode(c);
             }
         }
     }

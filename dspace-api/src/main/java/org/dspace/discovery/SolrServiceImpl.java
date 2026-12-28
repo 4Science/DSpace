@@ -137,6 +137,11 @@ public class SolrServiceImpl implements SearchService, IndexingService {
     private static final Pattern SOLR_LOCAL_PARAMS =
         Pattern.compile("\\{\\s*!|_(?:query|val)_[\\s\\u3000]*(?::|/\\*)", Pattern.CASE_INSENSITIVE);
 
+    /**
+     * Maximum number of documents or IDs sent to Solr in a single bulk request.
+     */
+    private static final int SOLR_BULK_SIZE = 100;
+
     @Autowired
     protected ContentServiceFactory contentServiceFactory;
     @Autowired
@@ -148,7 +153,20 @@ public class SolrServiceImpl implements SearchService, IndexingService {
     @Autowired
     protected ConfigurationService configurationService;
 
-    protected SolrServiceImpl() { }
+    /**
+     * When true, {@link #commit()} defers the Solr commit until {@link #flushBatch()}
+     * or until a search is executed. Used by the test builders to batch commits.
+     */
+    private boolean batchMode;
+
+    /**
+     * True when changes were written while batch mode was enabled and still need a commit.
+     */
+    private boolean pendingCommit;
+
+    protected SolrServiceImpl() {
+
+    }
 
     /**
      * If the handle for the "dso" already exists in the index, and the "dso"
@@ -810,7 +828,7 @@ public class SolrServiceImpl implements SearchService, IndexingService {
             if (solrSearchCore.getSolr() == null) {
                 return new DiscoverResult();
             }
-
+            flushBatch();
             return retrieveResult(context, discoveryQuery);
 
         } catch (Exception e) {
@@ -1480,7 +1498,7 @@ public class SolrServiceImpl implements SearchService, IndexingService {
             if (solrSearchCore.getSolr() == null) {
                 return Collections.emptyList();
             }
-
+            flushBatch();
             SolrQuery solrQuery = new SolrQuery();
             // Defense in depth: this entry point also places a caller-supplied query straight into Solr.
             rejectSolrLocalParameters(query);
@@ -1508,7 +1526,7 @@ public class SolrServiceImpl implements SearchService, IndexingService {
                 }
             }
             return result;
-        } catch (IOException | SQLException | SolrServerException e) {
+        } catch (IOException | SQLException | SolrServerException | SearchServiceException e) {
             // Any acception that we get ignore it.
             // We do NOT want any crashed to shown by the user
             log.error(LogHelper.getHeader(context, "Error while querying solr", "Query: " + query), e);
@@ -1875,14 +1893,134 @@ public class SolrServiceImpl implements SearchService, IndexingService {
     }
 
     @Override
+    public void indexContents(Context context, java.util.Collection<? extends IndexableObject> dsos,
+                              boolean force, boolean preDb) throws SQLException, SearchServiceException {
+        if (dsos == null || dsos.isEmpty() || solrSearchCore.getSolr() == null) {
+            return;
+        }
+        List<SolrInputDocument> documents = new ArrayList<>();
+        List<IndexableObject> indexed = new ArrayList<>();
+        for (IndexableObject dso : dsos) {
+            try {
+                IndexFactory factory = indexObjectServiceFactory.getIndexableObjectFactory(dso);
+                if (factory == null) {
+                    continue;
+                }
+                if (!force && !requiresIndexing(dso.getUniqueIndexID(), dso.getLastModified())) {
+                    continue;
+                }
+                SolrInputDocument document = preDb
+                        ? factory.buildNewDocument(context, dso)
+                        : factory.buildDocument(context, dso);
+                factory.prepareDocument(context, dso, document);
+                documents.add(document);
+                indexed.add(dso);
+            } catch (Exception e) {
+                log.error("Failed while indexing object: " + dso.getUniqueIndexID(), e);
+            }
+        }
+        SolrClient solr = solrSearchCore.getSolr();
+        for (int start = 0; start < documents.size(); start += SOLR_BULK_SIZE) {
+            int end = Math.min(start + SOLR_BULK_SIZE, documents.size());
+            List<SolrInputDocument> chunk = documents.subList(start, end);
+            try {
+                solr.add(chunk);
+                logIndexed(context, indexed, start, end);
+            } catch (IOException | SolrServerException e) {
+                log.error("Bulk indexing failed for " + chunk.size()
+                        + " documents, falling back to single documents", e);
+                for (int i = start; i < end; i++) {
+                    try {
+                        solr.add(documents.get(i));
+                        logIndexed(context, indexed, i, i + 1);
+                    } catch (IOException | SolrServerException ex) {
+                        log.error("Failed while indexing object: "
+                                + indexed.get(i).getUniqueIndexID(), ex);
+                    }
+                }
+            }
+        }
+    }
+
+    private void logIndexed(Context context, List<IndexableObject> indexed, int start, int end) {
+        for (int i = start; i < end; i++) {
+            log.info(LogHelper.getHeader(context, "indexed_object", indexed.get(i).getUniqueIndexID()));
+        }
+    }
+
+    @Override
+    public void unIndexContents(Context context, java.util.Collection<String> uniqueSearchIDs) throws IOException {
+        if (uniqueSearchIDs == null || uniqueSearchIDs.isEmpty() || solrSearchCore.getSolr() == null) {
+            return;
+        }
+        List<String> ids = new ArrayList<>();
+        for (String uniqueSearchID : uniqueSearchIDs) {
+            if (uniqueSearchID == null) {
+                continue;
+            }
+            IndexFactory index = indexObjectServiceFactory.getIndexableObjectFactory(uniqueSearchID);
+            if (index != null) {
+                ids.add(uniqueSearchID);
+            } else {
+                log.warn("Object not found in Solr index: " + uniqueSearchID);
+            }
+        }
+        SolrClient solr = solrSearchCore.getSolr();
+        for (int start = 0; start < ids.size(); start += SOLR_BULK_SIZE) {
+            int end = Math.min(start + SOLR_BULK_SIZE, ids.size());
+            List<String> chunk = ids.subList(start, end);
+            try {
+                solr.deleteById(chunk);
+            } catch (IOException | SolrServerException e) {
+                log.error("Bulk unindexing failed for " + chunk.size()
+                        + " documents, falling back to single documents", e);
+                for (String uniqueSearchID : chunk) {
+                    try {
+                        indexObjectServiceFactory.getIndexableObjectFactory(uniqueSearchID)
+                                .delete(uniqueSearchID);
+                    } catch (IOException | SolrServerException ex) {
+                        log.error(ex.getMessage(), ex);
+                    }
+                }
+            }
+        }
+    }
+
+    @Override
     public void commit() throws SearchServiceException {
+        if (batchMode) {
+            pendingCommit = true;
+            return;
+        }
+        doCommit();
+    }
+
+    private void doCommit() throws SearchServiceException {
         try {
             if (solrSearchCore.getSolr() != null) {
                 solrSearchCore.getSolr().commit();
             }
+            pendingCommit = false;
         } catch (IOException | SolrServerException e) {
             throw new SearchServiceException(e.getMessage(), e);
         }
+    }
+
+    @Override
+    public void setBatchMode(boolean batchMode) {
+        this.batchMode = batchMode;
+    }
+
+    @Override
+    public void flushBatch() throws SearchServiceException {
+        if (pendingCommit) {
+            doCommit();
+        }
+    }
+
+    @Override
+    public void discardPendingCommit() {
+        pendingCommit = false;
     }
 
     @Override

@@ -67,6 +67,20 @@ public interface IndexFactory<T extends IndexableObject, S> {
             throws SQLException, IOException, SolrServerException;
 
     /**
+     * Complete the provided Solr document before it is sent to Solr (for example by
+     * adding full text fields). The default implementation is a no-op.
+     *
+     * @param context             DSpace context object
+     * @param indexableObject     The indexable object being indexed
+     * @param solrInputDocument   The document to complete
+     * @throws SQLException If database error
+     * @throws IOException  If IO error
+     */
+    default void prepareDocument(Context context, T indexableObject, SolrInputDocument solrInputDocument)
+            throws SQLException, IOException {
+    }
+
+    /**
      * Remove the provided indexable object from the solr core
      * @param indexableObject       The indexable object that we want to remove from the search core
      * @throws IOException          If IO error

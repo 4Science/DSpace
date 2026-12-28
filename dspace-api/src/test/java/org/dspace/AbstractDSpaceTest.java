@@ -136,6 +136,8 @@ public class AbstractDSpaceTest {
             kernelImpl.destroy();
         }
         kernelImpl = null;
+        // Static DAO caches can hold database IDs from the destroyed kernel.
+        org.dspace.content.dao.impl.MetadataFieldDAOImpl.clearCache();
     }
 
     public static String getDspaceDir() {

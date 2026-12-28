@@ -11,13 +11,16 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import org.dspace.SlowTests;
 import org.dspace.app.rest.test.AbstractControllerIntegrationTest;
 import org.junit.Test;
+import org.junit.experimental.categories.Category;
 
 /**
  * This IT serves as an example of how & where to add integration tests for local customizations to the DSpace REST API.
  * See {@link ExampleController} for the Controller of which the functionality is tested.
  */
+@Category(SlowTests.class)
 public class ExampleControllerIT extends AbstractControllerIntegrationTest {
 
     @Test

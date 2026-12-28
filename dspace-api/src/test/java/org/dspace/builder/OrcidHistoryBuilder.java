@@ -62,9 +62,9 @@ public class OrcidHistoryBuilder extends  AbstractBuilder<OrcidHistory, OrcidHis
     public OrcidHistory build() throws SQLException {
         try {
             getService().update(context, orcidHistory);
-            context.dispatchEvents();
+            dispatchEvents();
 
-            indexingService.commit();
+            commitIndex();
         } catch (Exception e) {
             log.error("Error in OrcidHistoryBuilder.build(), error: ", e);
         }
@@ -95,7 +95,7 @@ public class OrcidHistoryBuilder extends  AbstractBuilder<OrcidHistory, OrcidHis
             if (orcidHistory != null) {
                 orcidHistoryService.delete(c, orcidHistory);
             }
-            c.complete();
+            completeInBatchMode(c);
         }
     }
 
@@ -106,9 +106,9 @@ public class OrcidHistoryBuilder extends  AbstractBuilder<OrcidHistory, OrcidHis
             if (attachedTab != null) {
                 getService().delete(c, attachedTab);
             }
-            c.complete();
+            completeInBatchMode(c);
         }
-        indexingService.commit();
+        commitIndex();
     }
 
     public OrcidHistoryBuilder withResponseMessage(String responseMessage) throws SQLException {

@@ -21,6 +21,7 @@ import org.dspace.eperson.EPerson;
 import org.dspace.eperson.factory.EPersonServiceFactory;
 import org.dspace.eperson.service.EPersonService;
 import org.dspace.storage.rdbms.DatabaseUtils;
+import org.dspace.storage.rdbms.TestDatabaseSnapshot;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.BeforeClass;
@@ -73,8 +74,12 @@ public class AbstractUnitTest extends AbstractDSpaceTest {
     @BeforeClass
     public static void initDatabase() {
         try {
-            // Update/Initialize the database to latest version (via Flyway)
-            DatabaseUtils.updateDatabase();
+            // Restore the seeded test database snapshot when available; otherwise
+            // update/initialize the database to latest version (via Flyway) and cache it.
+            if (!TestDatabaseSnapshot.restoreIfAvailable()) {
+                DatabaseUtils.updateDatabase();
+                TestDatabaseSnapshot.saveSnapshot();
+            }
         } catch (SQLException se) {
             log.error("Error initializing database", se);
             fail("Error initializing database: " + se.getMessage()

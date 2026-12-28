@@ -38,8 +38,8 @@ public class EntityTypeBuilder extends AbstractBuilder<EntityType, EntityTypeSer
             if (entityType != null) {
                 delete(entityType);
             }
-            c.complete();
-            indexingService.commit();
+            completeInBatchMode(c);
+            commitIndex();
         }
     }
 
@@ -55,9 +55,9 @@ public class EntityTypeBuilder extends AbstractBuilder<EntityType, EntityTypeSer
         try {
 
             entityTypeService.update(context, entityType);
-            context.dispatchEvents();
+            dispatchEvents();
 
-            indexingService.commit();
+            commitIndex();
         } catch (SearchServiceException | SQLException | AuthorizeException e) {
             throw new RuntimeException(e);
         }
@@ -71,10 +71,10 @@ public class EntityTypeBuilder extends AbstractBuilder<EntityType, EntityTypeSer
             if (attachedEntityType != null) {
                 getService().delete(c, attachedEntityType);
             }
-            c.complete();
+            completeInBatchMode(c);
         }
 
-        indexingService.commit();
+        commitIndex();
     }
 
     public static EntityTypeBuilder createEntityTypeBuilder(Context context, String entityType) {

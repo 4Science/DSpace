@@ -89,6 +89,9 @@
         -->
         <skipUnitTests>true</skipUnitTests>
         <skipIntegrationTests>true</skipIntegrationTests>
+        <!-- Default Failsafe forks for ITs; modules can override this property (e.g. dspace-server-webapp=1). -->
+        <it.forkCount>2</it.forkCount>
+
         <!-- 'root.basedir' is the path to the root [dspace-src] dir. It must be redefined by each child POM,
                      as it is used to reference the LICENSE.header and *.properties file(s) in that directory. -->
         <root.basedir>${basedir}</root.basedir>
@@ -283,6 +286,8 @@
                         <trimStackTrace>false</trimStackTrace>
                         <!-- Whether to skip integration tests or not -->
                         <skipTests>${skipIntegrationTests}</skipTests>
+                        <!-- Number of Failsafe forks; overridable per module via it.forkCount. -->
+                        <forkCount>${it.forkCount}</forkCount>
                         <!-- Do not fail immediately if a test specified via "-Dit.test=[testClass]" isn't found.
                              This allows the build to continue and keep trying to run that test in other modules. -->
                         <failIfNoSpecifiedTests>false</failIfNoSpecifiedTests>
@@ -627,6 +632,49 @@
                 </plugins>
             </build>
         </profile>
+
+        <!-- Fast local dev loop: skip quality gates that CI runs separately at `verify`
+             (checkstyle and license headers are bound to `verify`, xml validation to
+             `process-test-resources`). Usage: mvnd -o -Pfast -pl :dspace-api verify -DskipTests
+             For a compile-only loop use the `compile` goal and -Dmaven.test.skip=true
+             (note: -DskipTests still compiles test classes).
+             Any gate can be re-enabled per-invocation, e.g. -Dcheckstyle.skip=false.
+             Enforcer stays on: it is cheap (~0.3s) and catches dependency drift early. -->
+        <profile>
+            <id>fast</id>
+            <activation>
+                <activeByDefault>false</activeByDefault>
+            </activation>
+            <properties>
+                <checkstyle.skip>true</checkstyle.skip>
+                <license.skip>true</license.skip>
+                <xml.skip>true</xml.skip>
+                <spotbugs.skip>true</spotbugs.skip>
+                <jacoco.skip>true</jacoco.skip>
+            </properties>
+        </profile>
+
+        <!-- Fast integration-test loop: exclude IT classes tagged "slow".
+             Usage: mvnd -o -Pfast,it-fast verify -DskipUnitTests=true -DskipIntegrationTests=false
+             The tagged classes still run in the default profile (e.g. in CI). -->
+        <profile>
+            <id>it-fast</id>
+            <activation>
+                <activeByDefault>false</activeByDefault>
+            </activation>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-failsafe-plugin</artifactId>
+                        <configuration>
+                            <excludedGroups>org.dspace.SlowTests</excludedGroups>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+
         <!-- Profile which sets our default system properties for all Unit/Integration tests.
            By default, this sets UTF-8 encoding for all tests and gives tests 1GB of memory max.
            Both m-surefire-p and m-failsafe-p are unable to use MAVEN_OPTS because they fork a new JVM for testing.

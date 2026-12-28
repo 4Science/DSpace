@@ -90,9 +90,9 @@ public class OrcidQueueBuilder extends  AbstractBuilder<OrcidQueue, OrcidQueueSe
     public OrcidQueue build() throws SQLException, AuthorizeException {
         try {
             getService().update(context, orcidQueue);
-            context.dispatchEvents();
+            dispatchEvents();
 
-            indexingService.commit();
+            commitIndex();
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
@@ -138,9 +138,9 @@ public class OrcidQueueBuilder extends  AbstractBuilder<OrcidQueue, OrcidQueueSe
             if (attachedTab != null) {
                 getService().delete(c, attachedTab);
             }
-            c.complete();
+            completeInBatchMode(c);
         }
-        indexingService.commit();
+        commitIndex();
     }
 
 }

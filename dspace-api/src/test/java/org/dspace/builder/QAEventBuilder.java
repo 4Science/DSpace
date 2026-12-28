@@ -65,8 +65,8 @@ public class QAEventBuilder extends AbstractBuilder<QAEvent, QAEventService> {
             ItemBuilder itemBuilder = ItemBuilder.createItem(context, col).withTitle(name);
             item = itemBuilder.build();
             this.title = name;
-            context.dispatchEvents();
-            indexingService.commit();
+            dispatchEvents();
+            commitIndex();
         } catch (Exception e) {
             return handleException(e);
         }

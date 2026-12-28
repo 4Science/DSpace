@@ -29,6 +29,7 @@ import com.opencsv.exceptions.CsvException;
 import org.apache.commons.lang3.function.TriFunction;
 import org.apache.logging.log4j.Logger;
 import org.dspace.AbstractIntegrationTestWithDatabase;
+import org.dspace.SlowTests;
 import org.dspace.builder.CollectionBuilder;
 import org.dspace.builder.CommunityBuilder;
 import org.dspace.builder.ItemBuilder;
@@ -39,7 +40,9 @@ import org.dspace.services.ConfigurationService;
 import org.dspace.services.factory.DSpaceServicesFactory;
 import org.junit.Before;
 import org.junit.Test;
+import org.junit.experimental.categories.Category;
 
+@Category(SlowTests.class)
 public class MetadataExportFilteredItemsReportIT extends AbstractIntegrationTestWithDatabase {
 
     private record ItemKey(String coll, String subject, String author) {}

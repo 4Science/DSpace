@@ -8,6 +8,8 @@
 package org.dspace.discovery;
 
 import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
@@ -221,24 +223,33 @@ public class IndexEventConsumer implements Consumer {
         ctx.setMode(Context.Mode.READ_ONLY);
 
         try {
-            for (String uid : uniqueIdsToDelete) {
+            if (!uniqueIdsToDelete.isEmpty()) {
                 try {
-                    indexer.unIndexContent(ctx, uid, false);
+                    indexer.unIndexContents(ctx, uniqueIdsToDelete);
                     if (log.isDebugEnabled()) {
-                        log.debug("UN-Indexed Item, handle=" + uid);
+                        for (String uid : uniqueIdsToDelete) {
+                            log.debug("UN-Indexed Item, handle=" + uid);
+                        }
                     }
                 } catch (Exception e) {
-                    log.error("Failed while UN-indexing object: " + uid, e);
+                    log.error("Failed while UN-indexing batch of " + uniqueIdsToDelete.size()
+                            + " objects, falling back to single objects", e);
+                    for (String uid : uniqueIdsToDelete) {
+                        try {
+                            indexer.unIndexContent(ctx, uid, false);
+                            if (log.isDebugEnabled()) {
+                                log.debug("UN-Indexed Item, handle=" + uid);
+                            }
+                        } catch (Exception ex) {
+                            log.error("Failed while UN-indexing object: " + uid, ex);
+                        }
+                    }
                 }
             }
             // update the changed Items not deleted because they were on create list
-            for (IndexableObject iu : objectsToUpdate) {
-                indexObject(ctx, iu, false);
-            }
+            indexObjects(ctx, objectsToUpdate, false);
             // update the created Items with a pre-db status
-            for (IndexableObject iu : createdItemsToUpdate) {
-                indexObject(ctx, iu, true);
-            }
+            indexObjects(ctx, createdItemsToUpdate, true);
         } finally {
             if (!objectsToUpdate.isEmpty() || !uniqueIdsToDelete.isEmpty()) {
 
@@ -251,6 +262,46 @@ public class IndexEventConsumer implements Consumer {
             }
 
             ctx.setMode(originalMode);
+        }
+    }
+
+    private void indexObjects(Context ctx, Collection<IndexableObject> objects, boolean preDb) {
+        if (objects.isEmpty()) {
+            return;
+        }
+        Collection<IndexableObject> batch = new ArrayList<>(objects.size());
+        for (IndexableObject iu : objects) {
+            try {
+                iu.setIndexedObject(ctx.reloadEntity(iu.getIndexedObject()));
+                if (iu.getUniqueIndexID() != null) {
+                    batch.add(iu);
+                }
+            } catch (Exception e) {
+                log.error("Failed while indexing object: ", e);
+            }
+        }
+        if (batch.isEmpty()) {
+            return;
+        }
+        try {
+            indexer.indexContents(ctx, batch, true, preDb);
+            if (log.isDebugEnabled()) {
+                for (IndexableObject iu : batch) {
+                    log.debug("Indexed " + iu.getTypeText()
+                            + ", id=" + iu.getID()
+                            + ", unique_id=" + iu.getUniqueIndexID());
+                }
+            }
+        } catch (Exception e) {
+            log.error("Failed while indexing batch of " + batch.size()
+                    + " objects, falling back to single objects", e);
+            for (IndexableObject iu : batch) {
+                try {
+                    indexObject(ctx, iu, preDb);
+                } catch (Exception ex) {
+                    log.error("Failed while indexing object: " + iu.getUniqueIndexID(), ex);
+                }
+            }
         }
     }
 

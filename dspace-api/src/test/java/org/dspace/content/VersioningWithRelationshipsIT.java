@@ -44,6 +44,7 @@ import org.apache.solr.common.SolrDocument;
 import org.apache.solr.common.SolrDocumentList;
 import org.dspace.AbstractIntegrationTestWithDatabase;
 import org.dspace.authorize.AuthorizeException;
+import org.dspace.builder.AbstractBuilder;
 import org.dspace.builder.CollectionBuilder;
 import org.dspace.builder.CommunityBuilder;
 import org.dspace.builder.EntityTypeBuilder;
@@ -3375,6 +3376,7 @@ public class VersioningWithRelationshipsIT extends AbstractIntegrationTestWithDa
     }
 
     protected void verifySolrField(Item item, String fieldName, List<Object> expectedValues) throws Exception {
+        AbstractBuilder.flushBatch();
         QueryResponse result = solrSearchCore.getSolr().query(new SolrQuery(String.format(
             "search.resourcetype:\"Item\" AND search.resourceid:\"%s\"", item.getID()
         )));

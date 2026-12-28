@@ -39,6 +39,7 @@ import org.dspace.app.launcher.ScriptLauncher;
 import org.dspace.app.scripts.handler.impl.TestDSpaceRunnableHandler;
 import org.dspace.app.util.SubmissionConfigReaderException;
 import org.dspace.authorize.AuthorizeException;
+import org.dspace.builder.AbstractBuilder;
 import org.dspace.builder.ClaimedTaskBuilder;
 import org.dspace.builder.CollectionBuilder;
 import org.dspace.builder.CommunityBuilder;
@@ -987,6 +988,7 @@ public class DiscoveryIT extends AbstractIntegrationTestWithDatabase {
         // Build query with default parameters (except for workspaceConf)
         QueryResponse result = null;
         try {
+            AbstractBuilder.flushBatch();
             result = solrSearchCore.getSolr().query(new SolrQuery(String.format(
                 "search.resourcetype:\"Item\"")));
         } catch (SolrServerException e) {
@@ -1035,6 +1037,7 @@ public class DiscoveryIT extends AbstractIntegrationTestWithDatabase {
         // Build query with default parameters (except for workspaceConf)
         QueryResponse result = null;
         try {
+            AbstractBuilder.flushBatch();
             result = solrSearchCore.getSolr().query(new SolrQuery(String.format(
                 "search.resourcetype:\"Item\"")));
         } catch (SolrServerException e) {

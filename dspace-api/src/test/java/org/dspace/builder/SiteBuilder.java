@@ -34,9 +34,9 @@ public class SiteBuilder extends AbstractDSpaceObjectBuilder<Site> {
         try {
             siteService.update(context, site);
 
-            context.dispatchEvents();
+            dispatchEvents();
 
-            indexingService.commit();
+            commitIndex();
             return site;
         } catch (Exception e) {
             return handleException(e);

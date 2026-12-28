@@ -58,8 +58,8 @@ public class VersionBuilder extends AbstractBuilder<Version, VersioningService> 
     public Version build() throws SQLException, AuthorizeException {
         try {
             getService().update(context, version);
-            context.dispatchEvents();
-            indexingService.commit();
+            dispatchEvents();
+            commitIndex();
         } catch (Exception e) {
             log.error("Error in VersionBuilder.build(), error: ", e);
         }
@@ -91,9 +91,9 @@ public class VersionBuilder extends AbstractBuilder<Version, VersioningService> 
             if (attachedTab != null) {
                 getService().delete(context, attachedTab);
             }
-            context.complete();
+            completeInBatchMode(context);
         }
-        indexingService.commit();
+        commitIndex();
     }
 
     public static void delete(Integer id)
@@ -104,9 +104,9 @@ public class VersionBuilder extends AbstractBuilder<Version, VersioningService> 
             if (version != null) {
                 versioningService.delete(context, version);
             }
-            context.complete();
+            completeInBatchMode(context);
         }
-        indexingService.commit();
+        commitIndex();
     }
 
 }
