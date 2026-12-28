@@ -144,7 +144,9 @@ public class AbstractIntegrationTest extends AbstractUnitTest {
      */
     private void touchConfigurationFile(Path path) throws IOException {
         long previous = Files.getLastModifiedTime(path).toMillis();
-        long timestamp = Math.max(System.currentTimeMillis(), previous + 1);
+        // Advance by more than a second so the change is visible even on filesystems
+        // whose mtime resolution is one second.
+        long timestamp = Math.max(System.currentTimeMillis(), previous + 2000L);
         Files.setLastModifiedTime(path, FileTime.fromMillis(timestamp));
     }
 
