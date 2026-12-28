@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Run integration tests with isolated Failsafe forks, each with an isolated copy
 # of the DSpace test environment (embedded Solr cores use on-disk data dirs).
-# Per-module forkCount comes from it.forkCount in each POM:
-#   dspace-api=2, dspace-server-webapp=1, other modules=2 (root default).
+# Parallel forks are opt-in via -Dit.parallel=true (root profile parallel-it: 2 forks);
+# dspace-server-webapp keeps its POM override of 1 fork.
 # Usage: [MVN=mvn] scripts/run-it-parallel.sh [forkCount] <itPattern> [extra maven args...]
 # If <forkCount> is omitted, POM per-module values are used; if provided, it overrides all modules.
 set -euo pipefail
@@ -44,6 +44,7 @@ cd "$ROOT"
 exec "${MVN:-mvn}" -o -Pfast verify \
   -DskipUnitTests=true -DskipIntegrationTests=false \
   -Dit.test="$IT_PATTERN" \
+  -Dit.parallel=true \
   "${OVERRIDE_ARG[@]}" \
   -Dit.dspace.dir="$TESTING/fork-\${surefire.forkNumber}/dspace" \
   -Dassembly.skipAssembly=true \

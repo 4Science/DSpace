@@ -18,8 +18,6 @@
         <root.basedir>${basedir}/..</root.basedir>
         <!-- Test environment used by this JVM. Override to a per-fork directory for parallel ITs. -->
         <it.dspace.dir>${agnostic.build.dir}/testing/dspace</it.dspace.dir>
-        <!-- dspace-api has multiple heavy IT classes: two Failsafe forks give the measured gain. -->
-        <it.forkCount>2</it.forkCount>
     </properties>
     <!--
        Runtime and Compile Time dependencies for DSpace.
