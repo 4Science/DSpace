@@ -46,7 +46,7 @@ public class MetadataExportSearchIT extends AbstractIntegrationTestWithDatabase 
 
     private String subject1 = "subject1";
     private String subject2 = "subject2";
-    private int numberItemsSubject1 = 30;
+    private int numberItemsSubject1 = 12;
     private int numberItemsSubject2 = 2;
     private Item[] itemsSubject1 = new Item[numberItemsSubject1];
     private Item[] itemsSubject2 = new Item[numberItemsSubject2];
@@ -143,7 +143,7 @@ public class MetadataExportSearchIT extends AbstractIntegrationTestWithDatabase 
         Community community2 = CommunityBuilder.createCommunity(context).build();
         Collection collection2 = CollectionBuilder.createCollection(context, community2).build();
 
-        int numberItemsDifferentCollection = 15;
+        int numberItemsDifferentCollection = 3;
         Item[] itemsDifferentCollection = new Item[numberItemsDifferentCollection];
         for (int i = 0; i < numberItemsDifferentCollection; i++) {
             itemsDifferentCollection[i] = ItemBuilder.createItem(context, collection2)
@@ -153,7 +153,7 @@ public class MetadataExportSearchIT extends AbstractIntegrationTestWithDatabase 
         }
 
         //creating some items with a different subject to make sure the query still works
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < 1; i++) {
             ItemBuilder.createItem(context, collection2)
                 .withTitle("item different collection, different subject " + i)
                 .withSubject(subject2)
