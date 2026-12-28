@@ -81,8 +81,9 @@
         -->
         <skipUnitTests>true</skipUnitTests>
         <skipIntegrationTests>true</skipIntegrationTests>
-        <!-- Default Failsafe forks for ITs; modules can override this property (e.g. dspace-server-webapp=1). -->
-        <it.forkCount>2</it.forkCount>
+        <!-- Default to one Failsafe fork: ITs share the test environment unless run via
+             scripts/run-it-parallel.sh. Use -Dit.parallel=true or -Dit.forkCount=N to opt in. -->
+        <it.forkCount>1</it.forkCount>
 
         <!-- 'root.basedir' is the path to the root [dspace-src] dir. It must be redefined by each child POM,
                      as it is used to reference the LICENSE.header and *.properties file(s) in that directory. -->
@@ -557,6 +558,20 @@
     </build>
 
     <profiles>
+        <!-- Opt-in parallel Failsafe forks for ITs. Requires an isolated test environment per fork
+             (scripts/run-it-parallel.sh creates one copy per fork). Not enabled in plain CI builds. -->
+        <profile>
+            <id>parallel-it</id>
+            <activation>
+                <property>
+                    <name>it.parallel</name>
+                    <value>true</value>
+                </property>
+            </activation>
+            <properties>
+                <it.forkCount>2</it.forkCount>
+            </properties>
+        </profile>
         <!-- Fast local dev loop: skip quality gates that CI runs separately at `verify`
              (checkstyle and license headers are bound to `verify`, xml validation to
              `process-test-resources`). Usage: mvnd -o -Pfast -pl :dspace-api verify -DskipTests
