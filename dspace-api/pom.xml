@@ -305,6 +305,45 @@
                         </executions>
                     </plugin>
 
+                    <!-- Create isolated test environment copies for parallel Failsafe forks. -->
+                    <plugin>
+                        <artifactId>maven-resources-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>setupFork1TestEnvironment</id>
+                                <phase>pre-integration-test</phase>
+                                <goals>
+                                    <goal>copy-resources</goal>
+                                </goals>
+                                <configuration>
+                                    <outputDirectory>${project.build.directory}/testing/fork-1/dspace</outputDirectory>
+                                    <resources>
+                                        <resource>
+                                            <directory>${project.build.directory}/testing/dspace</directory>
+                                            <filtering>false</filtering>
+                                        </resource>
+                                    </resources>
+                                </configuration>
+                            </execution>
+                            <execution>
+                                <id>setupFork2TestEnvironment</id>
+                                <phase>pre-integration-test</phase>
+                                <goals>
+                                    <goal>copy-resources</goal>
+                                </goals>
+                                <configuration>
+                                    <outputDirectory>${project.build.directory}/testing/fork-2/dspace</outputDirectory>
+                                    <resources>
+                                        <resource>
+                                            <directory>${project.build.directory}/testing/dspace</directory>
+                                            <filtering>false</filtering>
+                                        </resource>
+                                    </resources>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+
                     <!-- Run Integration Testing! This plugin just kicks off the tests. -->
                     <plugin>
                         <artifactId>maven-failsafe-plugin</artifactId>

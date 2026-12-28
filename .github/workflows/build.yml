@@ -100,7 +100,14 @@ jobs:
       - name: Run Maven ${{ matrix.type }}
         env:
           TEST_FLAGS: ${{ matrix.mvnflags }}
-        run: mvn --no-transfer-progress -V install -P-assembly -Pcoverage-report $TEST_FLAGS
+        run: |
+          if [ "${{ matrix.type }}" = "Integration Tests" ]; then
+            mvn --no-transfer-progress -V install -P-assembly -Pcoverage-report $TEST_FLAGS \
+              -Dit.forkCount=2 \
+              '-Dit.dspace.dir=${{ github.workspace }}/dspace-api/target/testing/fork-${surefire.forkNumber}/dspace'
+          else
+            mvn --no-transfer-progress -V install -P-assembly -Pcoverage-report $TEST_FLAGS
+          fi
 
       # Save test reports even on green runs, so per-method timings can be inspected
       # from the XML files downloaded with the artifact.
