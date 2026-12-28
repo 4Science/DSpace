@@ -55,7 +55,16 @@ public class RelationshipMetadataServiceImpl implements RelationshipMetadataServ
 
     @Override
     public List<RelationshipMetadataValue> getRelationshipMetadata(Item item, boolean enableVirtualMetadata) {
-        Context context = new Context();
+        String entityTypeLabel = itemService.getEntityTypeLabel(item);
+        if (entityTypeLabel == null) {
+            return new LinkedList<>();
+        }
+        return getRelationshipMetadata(new Context(), item, enableVirtualMetadata);
+    }
+
+    @Override
+    public List<RelationshipMetadataValue> getRelationshipMetadata(Context context, Item item,
+                                                                   boolean enableVirtualMetadata) {
         List<RelationshipMetadataValue> fullMetadataValueList = new LinkedList<>();
         try {
             EntityType entityType = itemService.getEntityType(context, item);

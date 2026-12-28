@@ -46,7 +46,7 @@ public class MetadataExportSearchIT extends AbstractIntegrationTestWithDatabase 
 
     private String subject1 = "subject1";
     private String subject2 = "subject2";
-    private int numberItemsSubject1 = 12;
+    private int numberItemsSubject1 = 2;
     private int numberItemsSubject2 = 2;
     private Item[] itemsSubject1 = new Item[numberItemsSubject1];
     private Item[] itemsSubject2 = new Item[numberItemsSubject2];
@@ -125,6 +125,20 @@ public class MetadataExportSearchIT extends AbstractIntegrationTestWithDatabase 
 
     @Test
     public void metadateExportSearchQueryTest() throws Exception {
+        // Add enough items to cover search pagination (10 results per page) in this test only.
+        context.turnOffAuthorisationSystem();
+        int firstExtraIndex = itemsSubject1.length;
+        itemsSubject1 = Arrays.copyOf(itemsSubject1, firstExtraIndex + 10);
+        for (int i = firstExtraIndex; i < itemsSubject1.length; i++) {
+            String issueDate = "2020-09-" + (i + 1 < 10 ? "0" + (i + 1) : i + 1);
+            itemsSubject1[i] = ItemBuilder.createItem(context, collection)
+                .withTitle(String.format("%s item %d", subject1, i))
+                .withSubject(subject1)
+                .withIssueDate(issueDate)
+                .build();
+        }
+        context.restoreAuthSystemState();
+
         int result = runDSpaceScript("metadata-export-search", "-q", "subject:" + subject1, "-n", filename);
 
         assertEquals(0, result);

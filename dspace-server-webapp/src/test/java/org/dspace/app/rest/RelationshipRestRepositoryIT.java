@@ -120,10 +120,6 @@ public class RelationshipRestRepositoryIT extends AbstractEntityIntegrationTest 
     protected Collection col1;
     protected Collection col2;
     protected Collection col3;
-    protected Collection col4;
-    protected Collection col5;
-    protected Collection col6;
-    protected Collection col7;
 
     protected Item author1;
     protected Item author2;
@@ -131,8 +127,6 @@ public class RelationshipRestRepositoryIT extends AbstractEntityIntegrationTest 
 
     protected Item orgUnit1;
     protected Item orgUnit2;
-    protected Item orgUnit3;
-    protected Item project1;
 
     protected Item publication1;
     protected Item publication2;
@@ -160,15 +154,6 @@ public class RelationshipRestRepositoryIT extends AbstractEntityIntegrationTest 
                                 .withEntityType("Publication").build();
         col3 = CollectionBuilder.createCollection(context, child1).withName("OrgUnits")
                                 .withEntityType("OrgUnit").build();
-        col4 = CollectionBuilder.createCollection(context, child1).withName("Projects")
-                                .withEntityType("Project").build();
-        col5 = CollectionBuilder.createCollection(context, child1).withName("Projects")
-                                .withEntityType("Journal").build();
-        col6 = CollectionBuilder.createCollection(context, child1).withName("Projects")
-                                .withEntityType("JournalVolume").build();
-        col7 = CollectionBuilder.createCollection(context, child1).withName("Projects")
-                                .withEntityType("JournalIssue").build();
-
         author1 = ItemBuilder.createItem(context, col1)
                              .withTitle("Author1")
                              .withIssueDate("2017-10-17")
@@ -216,18 +201,6 @@ public class RelationshipRestRepositoryIT extends AbstractEntityIntegrationTest 
                 .withIssueDate("2015-01-01")
                 .build();
 
-        orgUnit3 = ItemBuilder.createItem(context, col3)
-                              .withTitle("OrgUnit3")
-                              .withAuthor("Test, Testy")
-                              .withIssueDate("2015-02-01")
-                              .build();
-
-        project1 = ItemBuilder.createItem(context, col4)
-                              .withTitle("Project1")
-                              .withAuthor("Testy, TEst")
-                              .withIssueDate("2015-01-01")
-                              .build();
-
         isAuthorOfPublicationRelationshipType = relationshipTypeService
             .findbyTypesAndTypeName(context, entityTypeService.findByEntityType(context, "Publication"),
                                   entityTypeService.findByEntityType(context, "Person"),
@@ -253,6 +226,14 @@ public class RelationshipRestRepositoryIT extends AbstractEntityIntegrationTest 
     public void findAllRelationshipTest() throws Exception {
 
         context.turnOffAuthorisationSystem();
+
+        Collection col4 = CollectionBuilder.createCollection(context, child1).withName("Projects")
+                        .withEntityType("Project").build();
+        Item project1 = ItemBuilder.createItem(context, col4)
+                        .withTitle("Project1")
+                        .withAuthor("Testy, TEst")
+                        .withIssueDate("2015-01-01")
+                        .build();
 
         RelationshipType isOrgUnitOfPersonRelationshipType = relationshipTypeService
             .findbyTypesAndTypeName(context, entityTypeService.findByEntityType(context, "Person"),
@@ -2256,6 +2237,14 @@ public class RelationshipRestRepositoryIT extends AbstractEntityIntegrationTest 
 
         context.turnOffAuthorisationSystem();
 
+        Collection col4 = CollectionBuilder.createCollection(context, child1).withName("Projects")
+                        .withEntityType("Project").build();
+        Item project1 = ItemBuilder.createItem(context, col4)
+                        .withTitle("Project1")
+                        .withAuthor("Testy, TEst")
+                        .withIssueDate("2015-01-01")
+                        .build();
+
         RelationshipType isOrgUnitOfPersonRelationshipType = relationshipTypeService
             .findbyTypesAndTypeName(context, entityTypeService.findByEntityType(context, "Person"),
                                   entityTypeService.findByEntityType(context, "OrgUnit"),
@@ -2832,6 +2821,11 @@ public class RelationshipRestRepositoryIT extends AbstractEntityIntegrationTest 
     @Test
     public void orgUnitFindByLabelParentChildOfCountTest() throws Exception {
         context.turnOffAuthorisationSystem();
+        Item orgUnit3 = ItemBuilder.createItem(context, col3)
+                        .withTitle("OrgUnit3")
+                        .withAuthor("Test, Testy")
+                        .withIssueDate("2015-02-01")
+                        .build();
         EntityType orgUnit = entityTypeService.findByEntityType(context, "OrgUnit");
         RelationshipType isParentOrgUnitOf = relationshipTypeService
             .findbyTypesAndTypeName(context, orgUnit, orgUnit, "isParentOrgUnitOf", "isChildOrgUnitOf");
@@ -2897,6 +2891,11 @@ public class RelationshipRestRepositoryIT extends AbstractEntityIntegrationTest 
     @Test
     public void orgUnitLeftMaxCardinalityTest() throws Exception {
         context.turnOffAuthorisationSystem();
+        Item orgUnit3 = ItemBuilder.createItem(context, col3)
+                        .withTitle("OrgUnit3")
+                        .withAuthor("Test, Testy")
+                        .withIssueDate("2015-02-01")
+                        .build();
         EntityType orgUnit = entityTypeService.findByEntityType(context, "OrgUnit");
         RelationshipType isParentOrgUnitOf = relationshipTypeService
             .findbyTypesAndTypeName(context, orgUnit, orgUnit, "isParentOrgUnitOf", "isChildOrgUnitOf");
@@ -3022,10 +3021,17 @@ public class RelationshipRestRepositoryIT extends AbstractEntityIntegrationTest 
 
         String journalTitle = "Journal Title Test";
 
+        Collection journalCollection = CollectionBuilder.createCollection(context, child1).withName("Projects")
+                        .withEntityType("Journal").build();
+        Collection journalVolumeCollection = CollectionBuilder.createCollection(context, child1).withName("Projects")
+                        .withEntityType("JournalVolume").build();
+        Collection journalIssueCollection = CollectionBuilder.createCollection(context, child1).withName("Projects")
+                        .withEntityType("JournalIssue").build();
+
         // Create entity items
-        Item journal = ItemBuilder.createItem(context, col5).withTitle(journalTitle).build();
-        Item journalVolume = ItemBuilder.createItem(context, col6).withTitle("JournalVolume").build();
-        Item journalIssue = ItemBuilder.createItem(context, col7).withTitle("JournalIssue").build();
+        Item journal = ItemBuilder.createItem(context, journalCollection).withTitle(journalTitle).build();
+        Item journalVolume = ItemBuilder.createItem(context, journalVolumeCollection).withTitle("JournalVolume").build();
+        Item journalIssue = ItemBuilder.createItem(context, journalIssueCollection).withTitle("JournalIssue").build();
         Item publication = ItemBuilder.createItem(context, col2).withTitle("Publication").build();
 
         // Link Publication-Journal Issue

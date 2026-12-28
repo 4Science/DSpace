@@ -2131,6 +2131,12 @@ prevent the generation of resource policy entry values with null dspace_object a
     @Override
     public List<MetadataValue> getMetadata(Item item, String schema, String element, String qualifier, String lang,
                                            boolean enableVirtualMetadata) {
+        return getMetadata(null, item, schema, element, qualifier, lang, enableVirtualMetadata);
+    }
+
+    @Override
+    public List<MetadataValue> getMetadata(Context context, Item item, String schema, String element, String qualifier,
+                                           String lang, boolean enableVirtualMetadata) {
 
         enableVirtualMetadata = enableVirtualMetadata
                 && configurationService.getBooleanProperty("item.enable-virtual-metadata", false);
@@ -2146,7 +2152,9 @@ prevent the generation of resource policy entry values with null dspace_object a
 
             List<MetadataValue> fullMetadataValueList = new LinkedList<>();
             if (configurationService.getBooleanProperty("item.enable-virtual-metadata", false)) {
-                fullMetadataValueList.addAll(relationshipMetadataService.getRelationshipMetadata(item, true));
+                fullMetadataValueList.addAll(context == null
+                    ? relationshipMetadataService.getRelationshipMetadata(item, true)
+                    : relationshipMetadataService.getRelationshipMetadata(context, item, true));
             }
             fullMetadataValueList.addAll(dbMetadataValues);
 

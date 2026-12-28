@@ -33,7 +33,7 @@ public class SolrServiceSpellIndexingPlugin implements SolrServiceIndexPlugin {
     public void additionalIndex(Context context, IndexableObject indexableObject, SolrInputDocument document) {
         if (indexableObject instanceof IndexableItem) {
             Item item = ((IndexableItem) indexableObject).getIndexedObject();
-            List<MetadataValue> dcValues = itemService.getMetadata(item, Item.ANY, Item.ANY, Item.ANY, Item.ANY);
+            List<MetadataValue> dcValues = itemService.getMetadata(context, item, Item.ANY, Item.ANY, Item.ANY, Item.ANY, true);
             List<String> toIgnoreMetadataFields = SearchUtils.getIgnoredMetadataFields(item.getType());
             for (MetadataValue dcValue : dcValues) {
                 if (!toIgnoreMetadataFields.contains(dcValue.getMetadataField().toString('.'))) {
