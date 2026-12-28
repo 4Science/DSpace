@@ -115,7 +115,7 @@ public abstract class AInprogressItemConverter<T extends InProgressSubmission,
 
                     if (stepInstance instanceof DataProcessingStep) {
                         // load the interface for this step
-                        DataProcessingStep stepProcessing = (DataProcessingStep) stepClass.newInstance();
+                        DataProcessingStep stepProcessing = (DataProcessingStep) stepInstance;
                         witem.getSections().put(
                             sections.getId(), stepProcessing.getData(submissionService, obj, stepConfig)
                         );

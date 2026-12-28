@@ -15,7 +15,9 @@ import static org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppC
 import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -109,6 +111,17 @@ public class AbstractControllerIntegrationTest extends AbstractIntegrationTestWi
 
     @Autowired
     private ObjectMapper mapper;
+    /**
+     * Reusable MockMvc for CSRF token requests. Building a MockMvc initializes a
+     * new DispatcherServlet, which is expensive when done for every request.
+     */
+    private MockMvc csrfMockMvc;
+
+    /**
+     * Reusable MockMvc instances keyed by normalized authorization token. Each
+     * test gets its own cache because CSRF state is scoped to the test instance.
+     */
+    private final Map<String, MockMvc> clientCache = new HashMap<>();
 
     @Autowired
     void setConverters(HttpMessageConverter<?>[] converters) {
@@ -143,6 +156,12 @@ public class AbstractControllerIntegrationTest extends AbstractIntegrationTestWi
             context.commit();
         }
 
+        String cacheKey = StringUtils.isBlank(authToken) ? "" : authToken;
+        MockMvc cachedClient = clientCache.get(cacheKey);
+        if (cachedClient != null) {
+            return cachedClient;
+        }
+
         DefaultMockMvcBuilder mockMvcBuilder = setupDefaultMockMvcBuilder(true);
 
         // Default to performing a GET request to the root path
@@ -156,7 +175,9 @@ public class AbstractControllerIntegrationTest extends AbstractIntegrationTestWi
         // Make sure all MockMvc requests (in all tests) include a valid CSRF token by default.
         defaultRequest.with(validCsrfToken());
 
-        return mockMvcBuilder.defaultRequest(defaultRequest).build();
+        MockMvc client = mockMvcBuilder.defaultRequest(defaultRequest).build();
+        clientCache.put(cacheKey, client);
+        return client;
     }
 
     public MockHttpServletResponse getAuthResponse(String user, String password) throws Exception {
@@ -347,13 +368,15 @@ public class AbstractControllerIntegrationTest extends AbstractIntegrationTestWi
      */
     public Cookie getCsrfTokenCookie() {
         try {
-            // Set up a non-logging MockMvc builder to obtain the CSRF cookie
+            // Reuse a non-logging MockMvc to obtain CSRF cookies, avoiding a new DispatcherServlet per request.
             // This call is not logged by default to avoid cluttering logs of ITs, but you can switch this to "true"
             // if you wish it to be logged.
-            MockMvc mockMvc = setupDefaultMockMvcBuilder(false).build();
+            if (csrfMockMvc == null) {
+                csrfMockMvc = setupDefaultMockMvcBuilder(false).build();
+            }
 
             // Perform a GET request to our CSRF endpoint to obtain the current CSRF token
-            MvcResult mvcResult = mockMvc.perform(get("/api/security/csrf")).andReturn();
+            MvcResult mvcResult = csrfMockMvc.perform(get("/api/security/csrf")).andReturn();
 
             // Read and return the Cookie which contains the CSRF token for DSpace
             return mvcResult.getResponse().getCookie(DSpaceCsrfTokenRepository.DEFAULT_CSRF_COOKIE_NAME);

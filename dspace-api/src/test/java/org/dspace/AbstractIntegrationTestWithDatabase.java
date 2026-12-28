@@ -35,6 +35,8 @@ import org.dspace.eperson.service.EPersonService;
 import org.dspace.eperson.service.GroupService;
 import org.dspace.kernel.ServiceManager;
 import org.dspace.qaevent.MockQAEventService;
+import org.dspace.servicemanager.config.DSpaceConfigurationService;
+import org.dspace.services.ConfigurationService;
 import org.dspace.services.factory.DSpaceServicesFactory;
 import org.dspace.statistics.MockSolrLoggerServiceImpl;
 import org.dspace.statistics.MockSolrStatisticsCore;
@@ -225,8 +227,15 @@ public class AbstractIntegrationTestWithDatabase extends AbstractDSpaceIntegrati
         getFirst(serviceManager, MockQAEventService.class).reset();
 
         try {
-            // Reload our ConfigurationService (to reset configs to defaults again)
-            DSpaceServicesFactory.getInstance().getConfigurationService().reloadConfig();
+            // Only reload configuration when a test modified it through the service.
+            // Reloading unconditionally forces Commons Configuration to rebuild its
+            // combined configuration for every test, even when nothing changed.
+            ConfigurationService configurationService = DSpaceServicesFactory.getInstance()
+                .getConfigurationService();
+            if (!(configurationService instanceof DSpaceConfigurationService)
+                    || ((DSpaceConfigurationService) configurationService).isConfigurationModified()) {
+                configurationService.reloadConfig();
+            }
 
             serviceManager.getServicesByType(MetadataValidator.class)
                 .forEach(metadataValidation -> metadataValidation.setInputReader(null));
