@@ -21,6 +21,7 @@ import org.apache.solr.common.SolrDocumentList;
 import org.dspace.AbstractIntegrationTestWithDatabase;
 import org.dspace.app.launcher.ScriptLauncher;
 import org.dspace.app.scripts.handler.impl.TestDSpaceRunnableHandler;
+import org.dspace.builder.AbstractBuilder;
 import org.dspace.builder.CollectionBuilder;
 import org.dspace.builder.CommunityBuilder;
 import org.dspace.builder.ItemBuilder;
@@ -207,6 +208,7 @@ public class SolrDatabaseResyncIT extends AbstractIntegrationTestWithDatabase {
     }
 
     public SolrDocumentList getSolrDocumentList(Item item) throws Exception {
+        AbstractBuilder.flushBatch();
         SolrQuery solrQuery = new SolrQuery();
         solrQuery.setQuery("search.resourceid:" + item.getID());
         QueryResponse queryResponse = searchService.getSolr().query(solrQuery);

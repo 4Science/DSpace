@@ -137,7 +137,16 @@ public class AbstractDSpaceTest {
         }
         kernelImpl = null;
         // Static DAO caches can hold database IDs from the destroyed kernel.
-        org.dspace.content.dao.impl.MetadataFieldDAOImpl.clearCache();
+        try {
+            Class<?> metadataFieldDao = Class.forName(
+                "org.dspace.content.dao.impl.MetadataFieldDAOImpl");
+            metadataFieldDao.getMethod("clearCache").invoke(null);
+        } catch (ClassNotFoundException e) {
+            // Some modules only depend on the dspace-api test-jar.
+            log.debug("MetadataFieldDAOImpl not on classpath; skipping cache clear");
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Unable to clear MetadataFieldDAO cache", e);
+        }
     }
 
     public static String getDspaceDir() {
