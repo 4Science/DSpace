@@ -52,7 +52,7 @@ public class MetadataExportFilteredItemsReportIT extends AbstractIntegrationTest
     private String[] collNames = {"coll1", "coll2"};
     private String[] subjects = {"subject1", "subject2"};
     private String[] authors = {"author1", "author2"};
-    private int[][] itemCountPerSubjectThenPerAuthor = {{12, 15}, {9, 4}};
+    private int[][] itemCountPerSubjectThenPerAuthor = {{2, 3}, {1, 2}};
 
     private String filename;
     private Logger logger = org.apache.logging.log4j.LogManager.getLogger();

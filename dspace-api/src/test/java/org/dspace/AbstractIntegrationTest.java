@@ -11,13 +11,23 @@ import java.io.BufferedWriter;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.io.Writer;
+import java.lang.reflect.Field;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.FileTime;
 
 import org.dspace.discovery.MockSolrSearchCore;
 import org.dspace.services.factory.DSpaceServicesFactory;
+import org.apache.commons.configuration2.reloading.CombinedReloadingController;
+import org.apache.commons.configuration2.reloading.FileHandlerReloadingDetector;
+import org.apache.commons.configuration2.reloading.ReloadingController;
+import org.apache.commons.configuration2.reloading.ReloadingControllerSupport;
+import org.apache.commons.configuration2.reloading.ReloadingDetector;
+import org.dspace.servicemanager.config.DSpaceConfigurationService;
 import org.dspace.utils.DSpace;
 import org.junit.After;
 import org.junit.Before;
@@ -35,12 +45,6 @@ import org.junit.Ignore;
  */
 @Ignore
 public class AbstractIntegrationTest extends AbstractUnitTest {
-
-    /**
-     * this is the amount of time that guarantee us that changes to the configuration files are picked up.
-     * The actual refresh rate is defined in <code>dspace/config/config-definition.xml</code>
-     */
-    private static final int CONFIG_RELOAD_TIME = 5500;
 
     /**
      * holds the size of the local.cfg file, see {@link #cleanExtraConfigurations()}
@@ -99,10 +103,11 @@ public class AbstractIntegrationTest extends AbstractUnitTest {
         try {
             FileChannel.open(Paths.get(extraConfPath), StandardOpenOption.WRITE)
                 .truncate(initialLocalCfgSize).close();
+            touchConfigurationFile(Paths.get(extraConfPath));
             localCfgChanged = false;
-            // sleep to give the time to the configuration to note the change
-            Thread.sleep(CONFIG_RELOAD_TIME);
-        } catch (IOException | InterruptedException e) {
+            // reload synchronously instead of waiting for the filesystem watcher refresh delay
+            reloadConfigurationNow();
+        } catch (IOException e) {
             throw new RuntimeException(e.getMessage(), e);
         }
     }
@@ -118,8 +123,7 @@ public class AbstractIntegrationTest extends AbstractUnitTest {
 
     /**
      * Append the input text to the current local.cfg file assuring
-     * that the new text goes in a new line and sleep enough time to allow the
-     * configuration reload
+     * that the new text goes in a new line and reload the configuration synchronously
      * 
      * @param textToAppend
      */
@@ -131,11 +135,91 @@ public class AbstractIntegrationTest extends AbstractUnitTest {
             output.append(textToAppend);
             output.flush();
             output.close();
+            touchConfigurationFile(Paths.get(extraConfPath));
             localCfgChanged = true;
-            // sleep to give the time to the configuration to note the change
-            Thread.sleep(CONFIG_RELOAD_TIME);
-        } catch (IOException | InterruptedException e) {
+            // reload synchronously instead of waiting for the filesystem watcher refresh delay
+            reloadConfigurationNow();
+        } catch (IOException e) {
             throw new RuntimeException(e.getMessage(), e);
+        }
+    }
+
+    /**
+     * Ensure the configuration file modification time changes even when two updates happen within the same
+     * millisecond, so the Commons Configuration reloading detector notices the change.
+     */
+    private void touchConfigurationFile(Path path) throws IOException {
+        long previous = Files.getLastModifiedTime(path).toMillis();
+        long timestamp = Math.max(System.currentTimeMillis(), previous + 1);
+        Files.setLastModifiedTime(path, FileTime.fromMillis(timestamp));
+    }
+
+    /**
+     * Force a synchronous configuration reload, bypassing the 5 second refresh delay of Commons Configuration's
+     * file reloading detector (which exists to avoid checking the filesystem too frequently).
+     */
+    private void reloadConfigurationNow() {
+        DSpaceConfigurationService configurationService =
+                (DSpaceConfigurationService) new DSpace().getConfigurationService();
+        try {
+            Field builderField = DSpaceConfigurationService.class.getDeclaredField("configurationBuilder");
+            builderField.setAccessible(true);
+            Object builder = builderField.get(configurationService);
+            if (builder instanceof ReloadingControllerSupport) {
+                resetReloadingDelays(((ReloadingControllerSupport) builder).getReloadingController());
+            }
+        } catch (ReflectiveOperationException e) {
+            throw new RuntimeException("Unable to force configuration reload", e);
+        }
+        // Accessing the configuration triggers the Commons Configuration reloading listener. Once the refresh
+        // delay is bypassed, the modified local.cfg is detected and the CombinedConfiguration is rebuilt.
+        configurationService.getConfiguration();
+    }
+
+    private void resetReloadingDelays(ReloadingController controller) {
+        if (controller instanceof CombinedReloadingController) {
+            for (ReloadingController subController
+                    : ((CombinedReloadingController) controller).getSubControllers()) {
+                resetReloadingDelays(subController);
+            }
+        }
+        resetReloadingDetectorDelay(controller.getDetector());
+    }
+
+    /**
+     * Reset the refresh delay of the underlying {@link FileHandlerReloadingDetector}. The file based reloading
+     * controller wraps the actual detector in an anonymous delegate, so unwrap it before clearing the delay.
+     */
+    private void resetReloadingDetectorDelay(ReloadingDetector detector) {
+        try {
+            if (detector instanceof FileHandlerReloadingDetector) {
+                Field lastCheckedField = FileHandlerReloadingDetector.class
+                        .getDeclaredField("lastCheckedMillis");
+                lastCheckedField.setAccessible(true);
+                lastCheckedField.setLong(detector, 0L);
+                return;
+            }
+            for (Field field : detector.getClass().getDeclaredFields()) {
+                field.setAccessible(true);
+                Object value = field.get(detector);
+                if (value instanceof ReloadingDetector) {
+                    resetReloadingDetectorDelay((ReloadingDetector) value);
+                } else if (value != null) {
+                    try {
+                        Field resultDetectorField = value.getClass()
+                                .getDeclaredField("resultReloadingDetector");
+                        resultDetectorField.setAccessible(true);
+                        Object resultDetector = resultDetectorField.get(value);
+                        if (resultDetector instanceof ReloadingDetector) {
+                            resetReloadingDetectorDelay((ReloadingDetector) resultDetector);
+                        }
+                    } catch (NoSuchFieldException ignored) {
+                        // not a wrapped file based reloading detector
+                    }
+                }
+            }
+        } catch (ReflectiveOperationException e) {
+            throw new RuntimeException("Unable to reset configuration reload delay", e);
         }
     }
 }
