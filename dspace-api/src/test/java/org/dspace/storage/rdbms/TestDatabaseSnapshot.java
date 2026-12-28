@@ -13,7 +13,6 @@ import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;
-
 import javax.sql.DataSource;
 
 import org.apache.logging.log4j.Logger;
@@ -45,6 +44,10 @@ public final class TestDatabaseSnapshot {
             if (!isH2(connection)) {
                 return false;
             }
+            // The H2 in-memory database can still contain the schema from a previous
+            // test class in the same JVM (e.g. legacy AbstractIntegrationTest classes
+            // sharing the kernel). Clear it before replaying the snapshot DDL.
+            statement.execute("DROP ALL OBJECTS");
             statement.execute("RUNSCRIPT FROM '" + escape(snapshotFile) + "' CHARSET 'UTF-8'");
         }
         log.info("Restored unit-test database snapshot {} in {} ms",
