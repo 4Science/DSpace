@@ -1019,6 +1019,23 @@ public interface ItemService
                                            String lang, boolean enableVirtualMetadata);
 
     /**
+     * Returns the item's metadata, including virtual metadata when enabled, using the given context
+     * without opening a new one for relationship metadata resolution.
+     *
+     * @param context      the DSpace context
+     * @param item         the Item to be processed
+     * @param schema       the schema for the metadata field
+     * @param element      the element name
+     * @param qualifier    the qualifier
+     * @param lang         the ISO639 language code
+     * @param enableVirtualMetadata
+     *                     Enables virtual metadata calculation and inclusion from the relationships.
+     * @return metadata fields that match the parameters
+     */
+    List<MetadataValue> getMetadata(Context context, Item item, String schema, String element,
+                                    String qualifier, String lang, boolean enableVirtualMetadata);
+
+    /**
      * Returns the item's entity type, if any.
      *
      * @param  item    the item

@@ -245,8 +245,8 @@ public class ItemIndexFactoryImpl extends DSpaceObjectIndexFactoryImpl<Indexable
                             String element = splittedMetadataField.length > 1 ? splittedMetadataField[1] : null;
                             String qualifier = splittedMetadataField.length > 2 ? splittedMetadataField[2] : null;
 
-                            metadataValueList.addAll(itemService.getMetadata(item, schema,
-                                    element, qualifier, Item.ANY));
+                            metadataValueList.addAll(itemService.getMetadata(context, item, schema,
+                                    element, qualifier, Item.ANY, true));
 
                         }
 
@@ -314,7 +314,7 @@ public class ItemIndexFactoryImpl extends DSpaceObjectIndexFactoryImpl<Indexable
             }
 
             List<String> toIgnoreMetadataFields = SearchUtils.getIgnoredMetadataFields(item.getType());
-            List<MetadataValue> mydc = itemService.getMetadata(item, Item.ANY, Item.ANY, Item.ANY, Item.ANY);
+            List<MetadataValue> mydc = itemService.getMetadata(context, item, Item.ANY, Item.ANY, Item.ANY, Item.ANY, true);
             for (MetadataValue meta : mydc) {
                 MetadataField metadataField = meta.getMetadataField();
                 MetadataSchema metadataSchema = metadataField.getMetadataSchema();

@@ -104,8 +104,8 @@ public class SolrServiceValuePairsIndexPlugin implements SolrServiceIndexPlugin 
         Item item = ((IndexableItem)object).getIndexedObject();
         try {
             Collection collection = (Collection) itemService.getParentObject(context, item);
-            for (MetadataValue metadata : item.getItemService().getMetadata(item, Item.ANY, Item.ANY, Item.ANY,
-                    Item.ANY)) {
+            for (MetadataValue metadata : item.getItemService().getMetadata(context, item, Item.ANY, Item.ANY, Item.ANY,
+                    Item.ANY, true)) {
                 for (Locale locale : I18nUtil.getSupportedLocales()) {
                     String language = locale.getLanguage();
                     if (cas.isChoicesConfigured(metadata.getMetadataField().toString(), item.getType(), collection)) {

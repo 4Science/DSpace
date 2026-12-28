@@ -351,7 +351,9 @@ public final class DSpaceConfigurationService implements ConfigurationService {
         if (!hasProperty(name)) {
             // if flag is set, save the default value as the new value for this property
             if (setDefaultIfNotFound) {
-                setProperty(name, defaultValue);
+                // A lazily applied default is not a user modification and must not
+                // force a configuration reload in tests.
+                setProperty(name, defaultValue, false);
             }
 
             // Either way, return our default value as if it was the setting
@@ -409,6 +411,10 @@ public final class DSpaceConfigurationService implements ConfigurationService {
      */
     @Override
     public synchronized boolean setProperty(String name, Object value) {
+        return setProperty(name, value, true);
+    }
+
+    private synchronized boolean setProperty(String name, Object value, boolean markModified) {
         // If the value is a type of String, trim any leading/trailing spaces before saving it.
         if (value != null && String.class.isInstance(value)) {
             value = ((String) value).trim();
@@ -423,12 +429,16 @@ public final class DSpaceConfigurationService implements ConfigurationService {
             if (value == null && oldValue != null) {
                 changed = true;
                 getConfiguration().clearProperty(name);
-                configurationModified = true;
+                if (markModified) {
+                    configurationModified = true;
+                }
                 log.info("Cleared the configuration setting for name ({})", name);
             } else if (value != null && !value.equals(oldValue)) {
                 changed = true;
                 getConfiguration().setProperty(name, value);
-                configurationModified = true;
+                if (markModified) {
+                    configurationModified = true;
+                }
             }
         }
         return changed;

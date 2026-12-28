@@ -1889,6 +1889,12 @@ public class ItemServiceImpl extends DSpaceObjectServiceImpl<Item> implements It
     @Override
     public List<MetadataValue> getMetadata(Item item, String schema, String element, String qualifier, String lang,
                                            boolean enableVirtualMetadata) {
+        return getMetadata(null, item, schema, element, qualifier, lang, enableVirtualMetadata);
+    }
+
+    @Override
+    public List<MetadataValue> getMetadata(Context context, Item item, String schema, String element, String qualifier,
+                                           String lang, boolean enableVirtualMetadata) {
 
         enableVirtualMetadata = enableVirtualMetadata
             && configurationService.getBooleanProperty("relationship.enable-virtual-metadata", true);
@@ -1904,7 +1910,9 @@ public class ItemServiceImpl extends DSpaceObjectServiceImpl<Item> implements It
 
             List<MetadataValue> fullMetadataValueList = new LinkedList<>();
             if (configurationService.getBooleanProperty("relationship.enable-virtual-metadata", true)) {
-                fullMetadataValueList.addAll(relationshipMetadataService.getRelationshipMetadata(item, true));
+                fullMetadataValueList.addAll(context == null
+                    ? relationshipMetadataService.getRelationshipMetadata(item, true)
+                    : relationshipMetadataService.getRelationshipMetadata(context, item, true));
             }
             fullMetadataValueList.addAll(dbMetadataValues);
 

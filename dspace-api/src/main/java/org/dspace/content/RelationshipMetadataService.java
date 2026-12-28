@@ -31,6 +31,17 @@ public interface RelationshipMetadataService {
     public List<RelationshipMetadataValue> getRelationshipMetadata(Item item, boolean enableVirtualMetadata);
 
     /**
+     * Get all relationship metadata values for the given item using the supplied context.
+     *
+     * @param context              the DSpace context
+     * @param item                 the item
+     * @param enableVirtualMetadata whether to include virtual metadata
+     * @return the relationship metadata values
+     */
+    public List<RelationshipMetadataValue> getRelationshipMetadata(Context context, Item item,
+                                                                   boolean enableVirtualMetadata);
+
+    /**
      * Retrieves the list of RelationshipMetadataValue objects specific to only one Relationship of the item.
      *
      * This method processes one Relationship of an Item and will return a list of RelationshipMetadataValue objects

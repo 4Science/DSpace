@@ -105,8 +105,8 @@ public class SolrServiceMetadataBrowseIndexingPlugin implements SolrServiceIndex
                     // get the metadata from the item
                     for (int mdIdx = 0; mdIdx < bi.getMetadataCount(); mdIdx++) {
                         String[] md = bi.getMdBits(mdIdx);
-                        List<MetadataValue> values = itemService.getMetadata(item, md[0], md[1],
-                                                                             md[2], Item.ANY);
+                        List<MetadataValue> values = itemService.getMetadata(context, item, md[0], md[1],
+                                                                             md[2], Item.ANY, true);
 
                         // if we have values to index on, then do so
                         if (values != null && values.size() > 0) {

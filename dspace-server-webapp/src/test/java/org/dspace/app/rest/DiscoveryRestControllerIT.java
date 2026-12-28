@@ -120,7 +120,9 @@ public class DiscoveryRestControllerIT extends AbstractControllerIntegrationTest
     @Override
     public void destroy() throws Exception {
         context.turnOffAuthorisationSystem();
-        configurationService.setProperty("discovery.highlights.escape-html", escapeHTML);
+        if (configurationService.getBooleanProperty("discovery.highlights.escape-html") != escapeHTML) {
+            configurationService.setProperty("discovery.highlights.escape-html", escapeHTML);
+        }
         context.restoreAuthSystemState();
         super.destroy();
     }

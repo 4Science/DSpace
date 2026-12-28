@@ -18,6 +18,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.WeakHashMap;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -113,13 +114,21 @@ public class AbstractControllerIntegrationTest extends AbstractIntegrationTestWi
     private ObjectMapper mapper;
     /**
      * Reusable MockMvc for CSRF token requests. Building a MockMvc initializes a
-     * new DispatcherServlet, which is expensive when done for every request.
+     * new DispatcherServlet, which is expensive when done for every request. The
+     * cache is keyed by the Spring context so it is shared across test methods
+     * that reuse the same context (JUnit creates a new test instance per method).
      */
-    private MockMvc csrfMockMvc;
+    private static final Map<WebApplicationContext, MockMvc> CSRF_MOCK_MVC_CACHE = new WeakHashMap<>();
+
+    /**
+     * Reusable anonymous MockMvc per Spring context. An anonymous client has no
+     * per-test authorization state, so it can safely be shared across test methods.
+     */
+    private static final Map<WebApplicationContext, MockMvc> ANONYMOUS_CLIENT_CACHE = new WeakHashMap<>();
 
     /**
      * Reusable MockMvc instances keyed by normalized authorization token. Each
-     * test gets its own cache because CSRF state is scoped to the test instance.
+     * test gets its own cache because authorization state is scoped to the test instance.
      */
     private final Map<String, MockMvc> clientCache = new HashMap<>();
 
@@ -157,9 +166,19 @@ public class AbstractControllerIntegrationTest extends AbstractIntegrationTestWi
         }
 
         String cacheKey = StringUtils.isBlank(authToken) ? "" : authToken;
-        MockMvc cachedClient = clientCache.get(cacheKey);
-        if (cachedClient != null) {
-            return cachedClient;
+        boolean anonymous = cacheKey.isEmpty();
+        if (anonymous) {
+            synchronized (ANONYMOUS_CLIENT_CACHE) {
+                MockMvc cachedClient = ANONYMOUS_CLIENT_CACHE.get(webApplicationContext);
+                if (cachedClient != null) {
+                    return cachedClient;
+                }
+            }
+        } else {
+            MockMvc cachedClient = clientCache.get(cacheKey);
+            if (cachedClient != null) {
+                return cachedClient;
+            }
         }
 
         DefaultMockMvcBuilder mockMvcBuilder = setupDefaultMockMvcBuilder(true);
@@ -176,7 +195,17 @@ public class AbstractControllerIntegrationTest extends AbstractIntegrationTestWi
         defaultRequest.with(validCsrfToken());
 
         MockMvc client = mockMvcBuilder.defaultRequest(defaultRequest).build();
-        clientCache.put(cacheKey, client);
+        if (anonymous) {
+            synchronized (ANONYMOUS_CLIENT_CACHE) {
+                MockMvc cachedClient = ANONYMOUS_CLIENT_CACHE.get(webApplicationContext);
+                if (cachedClient != null) {
+                    return cachedClient;
+                }
+                ANONYMOUS_CLIENT_CACHE.put(webApplicationContext, client);
+            }
+        } else {
+            clientCache.put(cacheKey, client);
+        }
         return client;
     }
 
@@ -371,12 +400,14 @@ public class AbstractControllerIntegrationTest extends AbstractIntegrationTestWi
             // Reuse a non-logging MockMvc to obtain CSRF cookies, avoiding a new DispatcherServlet per request.
             // This call is not logged by default to avoid cluttering logs of ITs, but you can switch this to "true"
             // if you wish it to be logged.
-            if (csrfMockMvc == null) {
-                csrfMockMvc = setupDefaultMockMvcBuilder(false).build();
+            MockMvc csrfClient;
+            synchronized (CSRF_MOCK_MVC_CACHE) {
+                csrfClient = CSRF_MOCK_MVC_CACHE.computeIfAbsent(webApplicationContext,
+                        context -> setupDefaultMockMvcBuilder(false).build());
             }
 
             // Perform a GET request to our CSRF endpoint to obtain the current CSRF token
-            MvcResult mvcResult = csrfMockMvc.perform(get("/api/security/csrf")).andReturn();
+            MvcResult mvcResult = csrfClient.perform(get("/api/security/csrf")).andReturn();
 
             // Read and return the Cookie which contains the CSRF token for DSpace
             return mvcResult.getResponse().getCookie(DSpaceCsrfTokenRepository.DEFAULT_CSRF_COOKIE_NAME);
