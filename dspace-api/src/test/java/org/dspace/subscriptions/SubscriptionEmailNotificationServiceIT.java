@@ -29,6 +29,7 @@ import org.apache.solr.client.solrj.SolrServerException;
 import org.apache.solr.common.SolrDocument;
 import org.apache.solr.common.SolrInputDocument;
 import org.dspace.AbstractIntegrationTestWithDatabase;
+import org.dspace.builder.AbstractBuilder;
 import org.dspace.builder.CollectionBuilder;
 import org.dspace.builder.CommunityBuilder;
 import org.dspace.builder.ItemBuilder;
@@ -39,6 +40,7 @@ import org.dspace.content.factory.ContentServiceFactory;
 import org.dspace.content.service.ItemService;
 import org.dspace.core.Context;
 import org.dspace.discovery.MockSolrSearchCore;
+import org.dspace.discovery.SearchServiceException;
 import org.dspace.eperson.SubscriptionParameter;
 import org.dspace.eperson.service.SubscribeService;
 import org.dspace.services.ConfigurationService;
@@ -561,7 +563,8 @@ public class SubscriptionEmailNotificationServiceIT extends AbstractIntegrationT
     }
 
     private void setFakeLastModifiedOnItemSolrDocument(Context c, UUID itemId, ZonedDateTime lastModified)
-            throws SolrServerException, IOException {
+            throws SolrServerException, IOException, SearchServiceException {
+        AbstractBuilder.flushBatch();
         SolrDocument d = searchService.getSolr()
                                       .query(new SolrQuery("search.resourceid:" + itemId.toString()))
                                       .getResults()
