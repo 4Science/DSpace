@@ -70,8 +70,8 @@ public class SuggestionTargetBuilder extends AbstractBuilder<SuggestionTarget, S
                 itemBuilder = itemBuilder.withDSpaceObjectOwner(eperson.getFullName(), eperson.getID().toString());
             }
             item = itemBuilder.build();
-            context.dispatchEvents();
-            indexingService.commit();
+            dispatchEvents();
+            commitIndex();
         } catch (Exception e) {
             return handleException(e);
         }

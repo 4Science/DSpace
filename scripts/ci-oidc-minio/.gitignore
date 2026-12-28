@@ -1,0 +1,9 @@
+/minio
+/data/
+/idp.log
+/minio.log
+/idp.pid
+/minio.pid
+/key.pem
+/alt_key.pem
+/awsconfig

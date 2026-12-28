@@ -35,10 +35,10 @@ public abstract class AbstractCRUDBuilder<T extends ReloadableEntity> extends Ab
             if (attachedDso != null) {
                 getService().delete(c, attachedDso);
             }
-            c.complete();
+            completeInBatchMode(c);
         }
 
-        indexingService.commit();
+        commitIndex();
     }
 
 }

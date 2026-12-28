@@ -44,8 +44,8 @@ public class RelationshipTypeBuilder extends AbstractBuilder<RelationshipType, R
             if (relationshipType != null) {
                 delete(c, relationshipType);
             }
-            c.complete();
-            indexingService.commit();
+            completeInBatchMode(c);
+            commitIndex();
         }
 
     }
@@ -62,9 +62,9 @@ public class RelationshipTypeBuilder extends AbstractBuilder<RelationshipType, R
         try {
 
             relationshipTypeService.update(context, relationshipType);
-            context.dispatchEvents();
+            dispatchEvents();
 
-            indexingService.commit();
+            commitIndex();
         } catch (SearchServiceException | SQLException | AuthorizeException e) {
             log.error(e);
         }
@@ -78,10 +78,10 @@ public class RelationshipTypeBuilder extends AbstractBuilder<RelationshipType, R
             if (attachedRelationShipType != null) {
                 getService().delete(c, attachedRelationShipType);
             }
-            c.complete();
+            completeInBatchMode(c);
         }
 
-        indexingService.commit();
+        commitIndex();
     }
 
     public static RelationshipTypeBuilder createRelationshipTypeBuilder(Context context, EntityType leftType,

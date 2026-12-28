@@ -46,8 +46,8 @@ public class RelationshipBuilder extends AbstractBuilder<Relationship, Relations
             if (relationship != null) {
                 delete(c, relationship);
             }
-            c.complete();
-            indexingService.commit();
+            completeInBatchMode(c);
+            commitIndex();
         }
     }
 
@@ -63,9 +63,9 @@ public class RelationshipBuilder extends AbstractBuilder<Relationship, Relations
         try {
 
             relationshipService.update(context, relationship);
-            context.dispatchEvents();
+            dispatchEvents();
 
-            indexingService.commit();
+            commitIndex();
         } catch (SearchServiceException | SQLException | AuthorizeException e) {
             log.error(e);
         }
@@ -73,16 +73,24 @@ public class RelationshipBuilder extends AbstractBuilder<Relationship, Relations
     }
 
     public void delete(Relationship dso) throws Exception {
+        boolean batch = isBatchMode();
+        if (batch) {
+            indexingService.setBatchMode(true);
+        }
         try (Context c = new Context()) {
             c.turnOffAuthorisationSystem();
             Relationship attachedDso = c.reloadEntity(dso);
             if (attachedDso != null) {
                 getService().delete(c, attachedDso);
             }
-            c.complete();
+            completeInBatchMode(c);
+        } finally {
+            if (batch) {
+                indexingService.setBatchMode(false);
+            }
         }
 
-        indexingService.commit();
+        commitIndex();
     }
 
     /**
@@ -92,6 +100,10 @@ public class RelationshipBuilder extends AbstractBuilder<Relationship, Relations
      * @throws IOException
      */
     public static void deleteRelationship(Integer id) throws SQLException, IOException {
+        boolean batch = isBatchMode();
+        if (batch) {
+            indexingService.setBatchMode(true);
+        }
         try (Context c = new Context()) {
             c.turnOffAuthorisationSystem();
             Relationship relationship = relationshipService.find(c, id);
@@ -102,7 +114,16 @@ public class RelationshipBuilder extends AbstractBuilder<Relationship, Relations
                     throw new RuntimeException(e);
                 }
             }
-            c.complete();
+            completeInBatchMode(c);
+        } finally {
+            if (batch) {
+                indexingService.setBatchMode(false);
+            }
+        }
+        try {
+            commitIndex();
+        } catch (SearchServiceException e) {
+            throw new IOException(e);
         }
     }
 

@@ -38,7 +38,7 @@ public class EPersonBuilder extends AbstractDSpaceObjectBuilder<EPerson> {
             ePerson = c.reloadEntity(ePerson);
             if (ePerson != null) {
                 delete(c, ePerson);
-                c.complete();
+                completeInBatchMode(c);
             }
         }
     }
@@ -52,7 +52,7 @@ public class EPersonBuilder extends AbstractDSpaceObjectBuilder<EPerson> {
     public EPerson build() {
         try {
             ePersonService.update(context, ePerson);
-            indexingService.commit();
+            commitIndex();
         } catch (SearchServiceException | SQLException | AuthorizeException e) {
             LOG.warn("Failed to complete the EPerson", e);
         }
@@ -151,7 +151,7 @@ public class EPersonBuilder extends AbstractDSpaceObjectBuilder<EPerson> {
                     throw new RuntimeException(e);
                 }
             }
-            c.complete();
+            completeInBatchMode(c);
         }
     }
 }

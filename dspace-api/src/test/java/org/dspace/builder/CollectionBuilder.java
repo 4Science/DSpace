@@ -289,8 +289,8 @@ public class CollectionBuilder extends AbstractDSpaceObjectBuilder<Collection> {
     public Collection build() {
         try {
             collectionService.update(context, collection);
-            context.dispatchEvents();
-            indexingService.commit();
+            dispatchEvents();
+            commitIndex();
 
         } catch (Exception e) {
             return handleException(e);
@@ -311,7 +311,7 @@ public class CollectionBuilder extends AbstractDSpaceObjectBuilder<Collection> {
                 deleteDefaultReadGroups(c, collection);
                 deleteWorkflowGroups(c, collection);
                 delete(c ,collection);
-                c.complete();
+                completeInBatchMode(c);
             }
        }
     }
@@ -390,8 +390,8 @@ public class CollectionBuilder extends AbstractDSpaceObjectBuilder<Collection> {
                     throw new RuntimeException(e.getMessage(), e);
                 }
             }
-            c.complete();
-            indexingService.commit();
+            completeInBatchMode(c);
+            commitIndex();
        }
     }
 

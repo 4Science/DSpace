@@ -90,8 +90,8 @@ public class ProcessBuilder extends AbstractBuilder<Process, ProcessService> {
             if (process != null) {
                 delete(c, process);
             }
-            c.complete();
-            indexingService.commit();
+            completeInBatchMode(c);
+            commitIndex();
         }
     }
 
@@ -99,8 +99,8 @@ public class ProcessBuilder extends AbstractBuilder<Process, ProcessService> {
     public Process build() {
         try {
             processService.update(context, process);
-            context.dispatchEvents();
-            indexingService.commit();
+            dispatchEvents();
+            commitIndex();
         } catch (Exception e) {
             return null;
         }
@@ -134,7 +134,7 @@ public class ProcessBuilder extends AbstractBuilder<Process, ProcessService> {
                     throw new RuntimeException(e);
                 }
             }
-            c.complete();
+            completeInBatchMode(c);
         }
     }
 }

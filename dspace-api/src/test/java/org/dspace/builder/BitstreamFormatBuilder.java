@@ -41,8 +41,8 @@ public class BitstreamFormatBuilder extends AbstractCRUDBuilder<BitstreamFormat>
             if (bitstreamFormat != null) {
                 delete(c, bitstreamFormat);
             }
-            c.complete();
-            indexingService.commit();
+            completeInBatchMode(c);
+            commitIndex();
         }
     }
 
@@ -63,9 +63,9 @@ public class BitstreamFormatBuilder extends AbstractCRUDBuilder<BitstreamFormat>
         try {
 
             bitstreamFormatService.update(context, bitstreamFormat);
-            context.dispatchEvents();
+            dispatchEvents();
 
-            indexingService.commit();
+            commitIndex();
         } catch (SearchServiceException e) {
             log.error(e);
         } catch (SQLException e) {
@@ -129,7 +129,7 @@ public class BitstreamFormatBuilder extends AbstractCRUDBuilder<BitstreamFormat>
                     throw new RuntimeException(e.getMessage(), e);
                 }
             }
-            c.complete();
+            completeInBatchMode(c);
         }
     }
 

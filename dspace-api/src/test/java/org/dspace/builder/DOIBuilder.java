@@ -77,7 +77,7 @@ public class DOIBuilder extends AbstractBuilder<DOI, DOIService> {
             this.doi = context.reloadEntity(this.doi);
             if (this.doi != null) {
                 delete(context, this.doi);
-                context.complete();
+                completeInBatchMode(context);
             }
         }
     }

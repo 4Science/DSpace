@@ -31,6 +31,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 
+import org.dspace.SlowTests;
 import org.dspace.app.rest.matcher.ClaimedTaskMatcher;
 import org.dspace.app.rest.matcher.EPersonMatcher;
 import org.dspace.app.rest.matcher.PoolTaskMatcher;
@@ -63,6 +64,7 @@ import org.dspace.xmlworkflow.storedcomponents.PoolTask;
 import org.dspace.xmlworkflow.storedcomponents.XmlWorkflowItem;
 import org.hamcrest.Matchers;
 import org.junit.Test;
+import org.junit.experimental.categories.Category;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.rest.webmvc.RestMediaTypes;
 import org.springframework.http.MediaType;
@@ -74,6 +76,7 @@ import org.springframework.mock.web.MockMultipartFile;
  * @author Andrea Bollini (andrea.bollini at 4science.it)
  * @author Maria Verdonck (Atmire) on 10/02/2020
  */
+@Category(SlowTests.class)
 public class TaskRestRepositoriesIT extends AbstractControllerIntegrationTest {
 
     @Autowired

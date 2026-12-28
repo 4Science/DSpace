@@ -44,7 +44,7 @@ public class GroupBuilder extends AbstractDSpaceObjectBuilder<Group> {
             group = c.reloadEntity(group);
             if (group != null) {
                 delete(c, group);
-                c.complete();
+                completeInBatchMode(c);
             }
         }
     }
@@ -193,7 +193,7 @@ public class GroupBuilder extends AbstractDSpaceObjectBuilder<Group> {
                     throw new RuntimeException(e.getMessage(), e);
                 }
             }
-            c.complete();
+            completeInBatchMode(c);
         }
     }
 

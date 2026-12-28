@@ -311,7 +311,7 @@ public abstract class AbstractDSpaceObjectBuilder<T extends DSpaceObject>
         if (dso != null) {
             getService().delete(c, dso);
         }
-        c.complete();
-        indexingService.commit();
+        completeInBatchMode(c);
+        commitIndex();
     }
 }

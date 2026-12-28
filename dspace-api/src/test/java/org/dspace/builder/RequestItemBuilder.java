@@ -146,7 +146,7 @@ public class RequestItemBuilder
             requestItem = ctx.reloadEntity(requestItem);
             if (null != requestItem) {
                 delete(ctx, requestItem);
-                ctx.complete();
+                completeInBatchMode(ctx);
                 requestItem = null;
             } else {
                 LOG.debug("nothing to clean up.");
@@ -178,7 +178,7 @@ public class RequestItemBuilder
                 return;
             }
             requestItemService.delete(context, request);
-            context.complete();
+            completeInBatchMode(context);
         }
     }
 

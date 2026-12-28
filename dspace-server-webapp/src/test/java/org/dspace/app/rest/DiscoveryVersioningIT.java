@@ -34,6 +34,7 @@ import org.apache.solr.common.SolrDocument;
 import org.apache.solr.common.SolrDocumentList;
 import org.dspace.app.rest.matcher.PageMatcher;
 import org.dspace.app.rest.test.AbstractControllerIntegrationTest;
+import org.dspace.builder.AbstractBuilder;
 import org.dspace.builder.CollectionBuilder;
 import org.dspace.builder.CommunityBuilder;
 import org.dspace.builder.EntityTypeBuilder;
@@ -211,6 +212,7 @@ public class DiscoveryVersioningIT extends AbstractControllerIntegrationTest {
     }
 
     protected void verifySolrField(Item item, String fieldName, List<Object> expectedValues) throws Exception {
+        AbstractBuilder.flushBatch();
         QueryResponse result = solrSearchCore.getSolr().query(new SolrQuery(String.format(
             "search.resourcetype:\"Item\" AND search.resourceid:\"%s\"", item.getID()
         )));

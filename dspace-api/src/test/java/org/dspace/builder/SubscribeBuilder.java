@@ -47,8 +47,8 @@ public class SubscribeBuilder extends AbstractBuilder<Subscription, SubscribeSer
             if (subscription != null) {
                 delete(c, subscription);
             }
-            c.complete();
-            indexingService.commit();
+            completeInBatchMode(c);
+            commitIndex();
         }
     }
 
@@ -63,18 +63,18 @@ public class SubscribeBuilder extends AbstractBuilder<Subscription, SubscribeSer
                     throw new RuntimeException(e.getMessage(), e);
                 }
             }
-            c.complete();
+            completeInBatchMode(c);
         }
-        indexingService.commit();
+        commitIndex();
     }
 
     @Override
     public Subscription build() {
         try {
 
-            context.dispatchEvents();
+            dispatchEvents();
 
-            indexingService.commit();
+            commitIndex();
         } catch (SearchServiceException  e) {
             log.error(e);
         }

@@ -76,8 +76,8 @@ public class WorkflowItemBuilder extends AbstractBuilder<XmlWorkflowItem, XmlWor
         try {
             workflowItem = workflowService.start(context, workspaceItem);
             workspaceItem = null;
-            context.dispatchEvents();
-            indexingService.commit();
+            dispatchEvents();
+            commitIndex();
             return workflowItem;
         } catch (Exception e) {
             return handleException(e);
@@ -131,8 +131,8 @@ public class WorkflowItemBuilder extends AbstractBuilder<XmlWorkflowItem, XmlWor
             if (item != null) {
                 deleteItem(c, item);
             }
-            c.complete();
-            indexingService.commit();
+            completeInBatchMode(c);
+            commitIndex();
         }
     }
 
@@ -348,9 +348,9 @@ public class WorkflowItemBuilder extends AbstractBuilder<XmlWorkflowItem, XmlWor
                     throw new RuntimeException(e.getMessage(), e);
                 }
             }
-            c.complete();
+            completeInBatchMode(c);
         }
-        indexingService.commit();
+        commitIndex();
     }
 
 }

@@ -50,8 +50,8 @@ public class NotifyServiceInboundPatternBuilder
             if (notifyServiceInboundPattern != null) {
                 delete(notifyServiceInboundPattern);
             }
-            c.complete();
-            indexingService.commit();
+            completeInBatchMode(c);
+            commitIndex();
         }
     }
 
@@ -67,9 +67,9 @@ public class NotifyServiceInboundPatternBuilder
         try {
 
             inboundPatternService.update(context, notifyServiceInboundPattern);
-            context.dispatchEvents();
+            dispatchEvents();
 
-            indexingService.commit();
+            commitIndex();
         } catch (SearchServiceException | SQLException e) {
             log.error(e);
         }
@@ -83,10 +83,10 @@ public class NotifyServiceInboundPatternBuilder
             if (nsEntity != null) {
                 getService().delete(c, nsEntity);
             }
-            c.complete();
+            completeInBatchMode(c);
         }
 
-        indexingService.commit();
+        commitIndex();
     }
 
     public static NotifyServiceInboundPatternBuilder createNotifyServiceInboundPatternBuilder(

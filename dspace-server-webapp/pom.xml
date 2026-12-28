@@ -24,6 +24,11 @@
 
         <!-- Default resource delimiter for Spring Boot, so it doesn't clash with Spring ${} placeholders-->
         <resource.delimiter>@</resource.delimiter>
+
+        <!-- Test environment used by this JVM. Override to a per-fork directory for parallel ITs. -->
+        <it.dspace.dir>${agnostic.build.dir}/testing/dspace</it.dspace.dir>
+        <!-- Heavy IT module: one Failsafe fork reuses the warm JVM and is faster than two. -->
+        <it.forkCount>1</it.forkCount>
     </properties>
 
     <build>
@@ -213,10 +218,10 @@
                             <systemPropertyVariables>
                                 <!-- Specify the dspace.dir to use for test environment -->
                                 <!-- This system property is loaded by AbstractDSpaceTest to initialize the test environment -->
-                                <dspace.dir>${agnostic.build.dir}/testing/dspace</dspace.dir>
+                                <dspace.dir>${it.dspace.dir}</dspace.dir>
                                 <!-- Turn off any DSpace logging -->
                                 <dspace.log.init.disable>true</dspace.log.init.disable>
-                                <solr.install.dir>${agnostic.build.dir}/testing/dspace/solr/</solr.install.dir>
+                                <solr.install.dir>${it.dspace.dir}/solr/</solr.install.dir>
                             </systemPropertyVariables>
                         </configuration>
                     </plugin>
@@ -272,10 +277,10 @@
                         <configuration>
                             <systemPropertyVariables>
                                 <!-- Specify the dspace.dir to use for test environment -->
-                                <dspace.dir>${agnostic.build.dir}/testing/dspace</dspace.dir>
+                                <dspace.dir>${it.dspace.dir}</dspace.dir>
                                 <!-- Turn off any DSpace logging -->
                                 <dspace.log.init.disable>true</dspace.log.init.disable>
-                                <solr.install.dir>${agnostic.build.dir}/testing/dspace/solr/</solr.install.dir>
+                                <solr.install.dir>${it.dspace.dir}/solr/</solr.install.dir>
                             </systemPropertyVariables>
                         </configuration>
                     </plugin>

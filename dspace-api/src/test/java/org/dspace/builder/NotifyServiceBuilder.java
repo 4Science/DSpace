@@ -49,8 +49,8 @@ public class NotifyServiceBuilder extends AbstractBuilder<NotifyServiceEntity, N
             if (notifyServiceEntity != null) {
                 delete(notifyServiceEntity);
             }
-            c.complete();
-            indexingService.commit();
+            completeInBatchMode(c);
+            commitIndex();
         }
     }
 
@@ -66,9 +66,9 @@ public class NotifyServiceBuilder extends AbstractBuilder<NotifyServiceEntity, N
         try {
 
             notifyService.update(context, notifyServiceEntity);
-            context.dispatchEvents();
+            dispatchEvents();
 
-            indexingService.commit();
+            commitIndex();
         } catch (SearchServiceException | SQLException e) {
             log.error(e);
         }
@@ -82,10 +82,10 @@ public class NotifyServiceBuilder extends AbstractBuilder<NotifyServiceEntity, N
             if (nsEntity != null) {
                 getService().delete(c, nsEntity);
             }
-            c.complete();
+            completeInBatchMode(c);
         }
 
-        indexingService.commit();
+        commitIndex();
     }
 
     public static NotifyServiceBuilder createNotifyServiceBuilder(Context context, String name) {
@@ -158,7 +158,7 @@ public class NotifyServiceBuilder extends AbstractBuilder<NotifyServiceEntity, N
             if (notifyServiceEntity != null) {
                 notifyService.delete(c, notifyServiceEntity);
             }
-            c.complete();
+            completeInBatchMode(c);
         }
     }
 

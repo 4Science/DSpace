@@ -47,6 +47,7 @@ import org.dspace.content.service.SiteService;
 import org.dspace.content.service.WorkspaceItemService;
 import org.dspace.core.Context;
 import org.dspace.discovery.IndexingService;
+import org.dspace.discovery.SearchServiceException;
 import org.dspace.eperson.factory.EPersonServiceFactory;
 import org.dspace.eperson.service.EPersonService;
 import org.dspace.eperson.service.GroupService;
@@ -135,6 +136,14 @@ public abstract class AbstractBuilder<T, S> {
     static LDNMessageService ldnMessageService;
 
     protected Context context;
+
+    /**
+     * Batch mode defers Solr commits performed by builders until the index is queried
+     * or {@link #flushBatch()} / an explicit commit outside a builder is invoked.
+     * Enabled by default for integration and unit tests.
+     */
+    private static boolean batchMode =
+        !"false".equalsIgnoreCase(System.getProperty("dspace.test.batchMode", "true"));
 
     /**
      * This static class will make sure that the objects built with the builders are disposed of in a foreign-key
@@ -259,6 +268,9 @@ public abstract class AbstractBuilder<T, S> {
 
         // This call will make sure that the map with AbstractBuilders will be cleaned up
         abstractBuilderCleanupUtil.cleanupBuilders();
+        if (indexingService != null) {
+            indexingService.discardPendingCommit();
+        }
 
         // Bitstreams still leave a trace when deleted, so we need to fully "expunge" them
         try (Context c = new Context()) {
@@ -271,7 +283,7 @@ public abstract class AbstractBuilder<T, S> {
                 // should look into the unexpected creation of the bitstream.
                 expungeBitstream(c, bitstream);
             }
-            c.complete();
+            completeInBatchMode(c);
         }
     }
 
@@ -280,6 +292,93 @@ public abstract class AbstractBuilder<T, S> {
      */
     public static void cleanupBuilderCache() {
         abstractBuilderCleanupUtil.cleanupMap();
+    }
+
+    /**
+     * Enable or disable batch commit mode for builders. Enabled by default.
+     *
+     * @param enabled true to defer Solr commits, false to commit on every builder operation
+     */
+    public static void setBatchMode(boolean enabled) {
+        batchMode = enabled;
+    }
+
+    /**
+     * @return whether builders are currently using batch commit mode
+     */
+    public static boolean isBatchMode() {
+        return batchMode;
+    }
+
+    /**
+     * Flush pending Solr changes collected in batch mode.
+     *
+     * @throws SearchServiceException if the Solr commit fails
+     */
+    public static void flushBatch() throws SearchServiceException {
+        if (indexingService != null) {
+            indexingService.flushBatch();
+        }
+    }
+
+    /**
+     * Dispatch context events and commit the index, deferring the Solr commit when
+     * batch mode is enabled.
+     *
+     * @throws SearchServiceException if the Solr commit fails
+     */
+    protected void dispatchEvents() throws SearchServiceException {
+        if (batchMode) {
+            indexingService.setBatchMode(true);
+            try {
+                context.dispatchEvents();
+                indexingService.commit();
+            } finally {
+                indexingService.setBatchMode(false);
+            }
+        } else {
+            context.dispatchEvents();
+            indexingService.commit();
+        }
+    }
+
+    /**
+     * Complete a context, deferring any Solr commit triggered by event dispatch when
+     * batch mode is enabled.
+     *
+     * @param c the context to complete
+     * @throws SQLException if the context completion fails
+     */
+    protected static void completeInBatchMode(Context c) throws SQLException {
+        boolean batch = isBatchMode();
+        if (batch) {
+            indexingService.setBatchMode(true);
+        }
+        try {
+            c.complete();
+        } finally {
+            if (batch) {
+                indexingService.setBatchMode(false);
+            }
+        }
+    }
+
+    /**
+     * Commit index changes, deferring the Solr commit when batch mode is enabled.
+     *
+     * @throws SearchServiceException if the Solr commit fails
+     */
+    protected static void commitIndex() throws SearchServiceException {
+        if (batchMode) {
+            indexingService.setBatchMode(true);
+            try {
+                indexingService.commit();
+            } finally {
+                indexingService.setBatchMode(false);
+            }
+        } else {
+            indexingService.commit();
+        }
     }
 
     /**

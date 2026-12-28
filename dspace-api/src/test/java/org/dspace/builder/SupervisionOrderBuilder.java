@@ -59,8 +59,8 @@ public class SupervisionOrderBuilder
     public SupervisionOrder build() throws SQLException, AuthorizeException {
         try {
             getService().update(context, supervisionOrder);
-            context.dispatchEvents();
-            indexingService.commit();
+            dispatchEvents();
+            commitIndex();
         } catch (Exception e) {
             log.error("Error in SupervisionOrderBuilder.build(), error: ", e);
         }
@@ -87,8 +87,8 @@ public class SupervisionOrderBuilder
             if (attached != null) {
                 getService().delete(context, attached);
             }
-            context.complete();
-            indexingService.commit();
+            completeInBatchMode(context);
+            commitIndex();
         }
     }
 }

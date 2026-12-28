@@ -49,8 +49,8 @@ public class LDNMessageBuilder extends AbstractBuilder<LDNMessageEntity, LDNMess
             if (ldnMessageEntity != null) {
                 delete(ldnMessageEntity);
             }
-            c.complete();
-            indexingService.commit();
+            completeInBatchMode(c);
+            commitIndex();
         }
     }
 
@@ -66,9 +66,9 @@ public class LDNMessageBuilder extends AbstractBuilder<LDNMessageEntity, LDNMess
         try {
 
             ldnMessageService.update(context, ldnMessageEntity);
-            context.dispatchEvents();
+            dispatchEvents();
 
-            indexingService.commit();
+            commitIndex();
         } catch (SearchServiceException | SQLException e) {
             log.error(e);
         }
@@ -82,10 +82,10 @@ public class LDNMessageBuilder extends AbstractBuilder<LDNMessageEntity, LDNMess
             if (nsEntity != null) {
                 getService().delete(c, nsEntity);
             }
-            c.complete();
+            completeInBatchMode(c);
         }
 
-        indexingService.commit();
+        commitIndex();
     }
 
     public static LDNMessageBuilder createNotifyServiceBuilder(Context context, String id) {

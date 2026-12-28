@@ -48,6 +48,14 @@ public class MetadataFieldDAOImpl extends AbstractHibernateDAO<MetadataField> im
      */
     private static Map<String, Integer> cachedFields = new HashMap();
 
+    /**
+     * Clear the static field-name to ID cache. Must be called when the kernel
+     * (and its underlying database) is destroyed, since IDs are database-specific.
+     */
+    public static void clearCache() {
+        cachedFields.clear();
+    }
+
     protected MetadataFieldDAOImpl() {
         super();
     }

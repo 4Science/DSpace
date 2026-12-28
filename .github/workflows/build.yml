@@ -71,6 +71,15 @@ jobs:
           distribution: 'temurin'
           cache: 'maven'
 
+      # The incremental compiler extension is a SNAPSHOT and is not published to
+      # Maven Central: build and install it outside the repo so its .mvn/extensions.xml
+      # is not loaded while building it.
+      - name: Install incremental compiler extension
+        run: |
+          git clone --depth 1 https://github.com/cmunier/incremental-compiler-maven-extension.git /tmp/incremental-compiler-extension
+          cd /tmp/incremental-compiler-extension
+          mvn --no-transfer-progress -q -DskipTests install
+
       # Run parallel Maven builds based on the above 'strategy.matrix'
       - name: Run Maven ${{ matrix.type }}
         env:

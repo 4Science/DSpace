@@ -45,8 +45,8 @@ public class MetadataFieldBuilder extends AbstractBuilder<MetadataField, Metadat
             if (metadataField != null) {
                 delete(c, metadataField);
             }
-            c.complete();
-            indexingService.commit();
+            completeInBatchMode(c);
+            commitIndex();
         }
     }
 
@@ -62,9 +62,9 @@ public class MetadataFieldBuilder extends AbstractBuilder<MetadataField, Metadat
         try {
 
             metadataFieldService.update(context, metadataField);
-            context.dispatchEvents();
+            dispatchEvents();
 
-            indexingService.commit();
+            commitIndex();
         } catch (SearchServiceException | SQLException | AuthorizeException
                 | NonUniqueMetadataException | IOException e) {
             log.error("Failed to complete MetadataField", e);
@@ -79,10 +79,10 @@ public class MetadataFieldBuilder extends AbstractBuilder<MetadataField, Metadat
             if (attachedDso != null) {
                 getService().delete(c, attachedDso);
             }
-            c.complete();
+            completeInBatchMode(c);
         }
 
-        indexingService.commit();
+        commitIndex();
     }
 
     /**
@@ -102,7 +102,7 @@ public class MetadataFieldBuilder extends AbstractBuilder<MetadataField, Metadat
                     throw new RuntimeException(e);
                 }
             }
-            c.complete();
+            completeInBatchMode(c);
         }
     }
 

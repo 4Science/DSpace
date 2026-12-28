@@ -76,12 +76,12 @@ public class RegistryUpdater implements Callback {
             log.info("Updating Metadata Registries based on metadata type configs in {}", base);
             for (String namespaceFile: config.getArrayProperty("registry.metadata.load")) {
                 log.info("Reading {}", namespaceFile);
-                MetadataImporter.loadRegistry(base + namespaceFile, true);
+                MetadataImporter.loadRegistry(context, base + namespaceFile, true);
             }
 
             String workflowTypes = "workflow-types.xml";
             log.info("Reading {}", workflowTypes);
-            MetadataImporter.loadRegistry(base + workflowTypes, true);
+            MetadataImporter.loadRegistry(context, base + workflowTypes, true);
 
             context.restoreAuthSystemState();
             // Commit changes and close context
