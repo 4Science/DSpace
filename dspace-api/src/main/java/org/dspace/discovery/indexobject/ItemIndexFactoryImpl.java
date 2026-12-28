@@ -324,7 +324,8 @@ public class ItemIndexFactoryImpl extends DSpaceObjectIndexFactoryImpl<Indexable
             }
 
             List<String> toIgnoreMetadataFields = SearchUtils.getIgnoredMetadataFields(item.getType());
-            List<MetadataValue> mydc = itemService.getMetadata(context, item, Item.ANY, Item.ANY, Item.ANY, Item.ANY, true);
+            List<MetadataValue> mydc = itemService.getMetadata(
+                    context, item, Item.ANY, Item.ANY, Item.ANY, Item.ANY, true);
             for (MetadataValue meta : mydc) {
                 MetadataField metadataField = meta.getMetadataField();
                 MetadataSchema metadataSchema = metadataField.getMetadataSchema();
