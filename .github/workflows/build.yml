@@ -43,6 +43,7 @@ jobs:
             java: 21
             mvnflags: "-DskipUnitTests=false -Dsurefire.rerunFailingTestsCount=2"
             resultsdir: "**/target/surefire-reports/**"
+            cachekey: "unit"
           # NOTE: ITs skip all code validation checks, as they are already done by Unit Test job.
           #  - enforcer.skip     => Skip maven-enforcer-plugin rules
           #  - checkstyle.skip   => Skip all checkstyle checks by maven-checkstyle-plugin
@@ -53,6 +54,7 @@ jobs:
             java: 21
             mvnflags: "-DskipIntegrationTests=false -Denforcer.skip=true -Dcheckstyle.skip=true -Dlicense.skip=true -Dxml.skip=true -Dfailsafe.rerunFailingTestsCount=2"
             resultsdir: "**/target/failsafe-reports/**"
+            cachekey: "it"
       # Do NOT exit immediately if one matrix job fails
       # This ensures ITs continue running even if Unit Tests fail, or visa versa
       fail-fast: false
@@ -70,6 +72,20 @@ jobs:
           java-version: ${{ matrix.java }}
           distribution: 'temurin'
           cache: 'maven'
+
+      # Keep the class-level incremental compiler state and compiled classes across
+      # workflow runs. There is no remote shared cache yet: each matrix job keeps its
+      # own native GitHub Actions cache (Maven dependencies are cached by setup-java).
+      - name: Restore incremental build cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            **/target/classes/**
+            **/target/test-classes/**
+            **/target/incremental-compiler/**
+          key: incremental-${{ matrix.cachekey }}-${{ github.ref_name }}-${{ github.sha }}
+          restore-keys: |
+            incremental-${{ matrix.cachekey }}-${{ github.ref_name }}-
 
       # The incremental compiler extension is a SNAPSHOT and is not published to
       # Maven Central: build and install it outside the repo so its .mvn/extensions.xml
