@@ -10,6 +10,7 @@ package org.dspace.app.util;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedList;
@@ -17,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import javax.xml.parsers.DocumentBuilder;
@@ -95,6 +97,24 @@ public class DCInputsReader {
      */
     private DCInputSet lastInputSet = null;
 
+    private static final Map<String, CachedInputs> INPUTS_CACHE = new ConcurrentHashMap<>();
+
+    private static final class CachedInputs {
+        private final long lastModified;
+        private final long length;
+        private final Map<String, List<List<Map<String, String>>>> formDefns;
+        private final Map<String, List<String>> valuePairs;
+
+        private CachedInputs(long lastModified, long length,
+                             Map<String, List<List<Map<String, String>>>> formDefns,
+                             Map<String, List<String>> valuePairs) {
+            this.lastModified = lastModified;
+            this.length = length;
+            this.formDefns = formDefns;
+            this.valuePairs = valuePairs;
+        }
+    }
+
     /**
      * Parse an XML encoded submission forms template file, and create a hashmap
      * containing all the form information. This hashmap will contain three top
@@ -104,33 +124,78 @@ public class DCInputsReader {
      *
      * @throws DCInputsReaderException if input reader error
      */
-
     public DCInputsReader()
         throws DCInputsReaderException {
         // Load from default file
         String defsFile = DSpaceServicesFactory.getInstance().getConfigurationService().getProperty("dspace.dir")
             + File.separator + "config" + File.separator + FORM_DEF_FILE;
-
         buildInputs(defsFile);
     }
-
 
     public DCInputsReader(String fileName)
         throws DCInputsReaderException {
         buildInputs(fileName);
     }
 
+    private DCInputsReader(String fileName, boolean bypassCache)
+        throws DCInputsReaderException {
+        parseInputs(fileName);
+    }
 
     private void buildInputs(String fileName)
         throws DCInputsReaderException {
+        File inputFile = new File(fileName);
+        String cacheKey = inputFile.toPath().toAbsolutePath().normalize().toString();
+        long lastModified = inputFile.lastModified();
+        long length = inputFile.length();
+        CachedInputs cached = INPUTS_CACHE.get(cacheKey);
+        if (cached == null || cached.lastModified != lastModified || cached.length != length) {
+            synchronized (INPUTS_CACHE) {
+                cached = INPUTS_CACHE.get(cacheKey);
+                if (cached == null || cached.lastModified != lastModified || cached.length != length) {
+                    DCInputsReader parsed = new DCInputsReader(fileName, true);
+                    cached = new CachedInputs(lastModified, length,
+                        immutableFormDefns(parsed.formDefns), immutableValuePairs(parsed.valuePairs));
+                    INPUTS_CACHE.put(cacheKey, cached);
+                }
+            }
+        }
+        formDefns = cached.formDefns;
+        valuePairs = cached.valuePairs;
+    }
+
+    private static Map<String, List<List<Map<String, String>>>> immutableFormDefns(
+        Map<String, List<List<Map<String, String>>>> source) {
+        Map<String, List<List<Map<String, String>>>> copy = new HashMap<>();
+        for (Map.Entry<String, List<List<Map<String, String>>>> form : source.entrySet()) {
+            List<List<Map<String, String>>> rowsCopy = new ArrayList<>();
+            for (List<Map<String, String>> row : form.getValue()) {
+                List<Map<String, String>> fieldsCopy = new ArrayList<>();
+                for (Map<String, String> field : row) {
+                    fieldsCopy.add(Collections.unmodifiableMap(new HashMap<>(field)));
+                }
+                rowsCopy.add(Collections.unmodifiableList(fieldsCopy));
+            }
+            copy.put(form.getKey(), Collections.unmodifiableList(rowsCopy));
+        }
+        return Collections.unmodifiableMap(copy);
+    }
+
+    private static Map<String, List<String>> immutableValuePairs(Map<String, List<String>> source) {
+        Map<String, List<String>> copy = new HashMap<>();
+        for (Map.Entry<String, List<String>> entry : source.entrySet()) {
+            copy.put(entry.getKey(), Collections.unmodifiableList(new ArrayList<>(entry.getValue())));
+        }
+        return Collections.unmodifiableMap(copy);
+    }
+
+    private void parseInputs(String fileName)
+        throws DCInputsReaderException {
         formDefns = new HashMap<String, List<List<Map<String, String>>>>();
         valuePairs = new HashMap<String, List<String>>();
-
         File inputFile = new File(fileName);
         String inputFileDir = inputFile.toPath().normalize().getParent().toString();
-
         String uri = inputFile.toURI().toString();
-
         try {
             // This document builder will *not* disable external
             // entities as they can be useful in managing large forms, but

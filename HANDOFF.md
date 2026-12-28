@@ -265,6 +265,46 @@ Risultati misurati (tempi locali, variabili con il carico della macchina):
 Nota: confrontare solo run adiacenti o a parità di JVM calda; il primo test in un
 fork JVM paga il setup del contesto.
 
+## Ottimizzazioni IT/test (profilazione WorkspaceItemRestRepositoryIT)
+
+Profilazione JFR della IT più lunga (`WorkspaceItemRestRepositoryIT`, 176 test):
+- `describeStep`/`DCInputsReader`: ~8,8% dei campioni, con parsing XML di
+  `submission-forms.xml` ripetuto; `AInprogressItemConverter.fillFromModel`
+  istanziava `DescribeStep` due volte (`newInstance()` per il cast e per il type check).
+- `getCsrfTokenCookie()` e `getClient()` in `AbstractControllerIntegrationTest`:
+  ~17,5% in `getBeanNamesForType`, perché ogni richiesta ricreava un `MockMvc`
+  (nuovo `DispatcherServlet`) per il token CSRF e per il client.
+- `resetSharedState()`: ~19,8% `destroy()` + ~13,7% reset; ~13,1% in
+  `reloadConfig()` (ricostruzione `TreeData` di Commons Configuration e log INFO
+  di `toString`), eseguito a ogni test anche senza modifiche di configurazione.
+
+Modifiche:
+- `AInprogressItemConverter.fillFromModel`: una sola istanza di step, riusata per
+  cast e verifica del tipo.
+- `DCInputsReader`: cache statica thread-safe per path canonicalizzato, invalidata
+  su `lastModified` + `length`, con strutture immutabili condivise; gli errori di
+  parsing non vengono cachati.
+- `AbstractControllerIntegrationTest`: `csrfMockMvc` riusato per test; `getClient()`
+  cachea i `MockMvc` per token (normalizzato) all'interno dell'istanza di test.
+- `DSpaceConfigurationService`: `setDynamicProperties()` scrive direttamente sulla
+  configurazione (senza passare dai mutatori pubblici); flag `configurationModified`
+  tracciato da `setProperty`/`addPropertyValue`/`loadConfig`/`clear`/`clearConfig`
+  e azzerato dopo load/reload.
+- `AbstractIntegrationTestWithDatabase.resetSharedState()`: `reloadConfig()`
+  eseguito solo se il servizio segnala modifiche (fallback a reload per implementazioni
+  non `DSpaceConfigurationService`).
+
+Risultati (`WorkspaceItemRestRepositoryIT`):
+- baseline: 151,1s;
+- primi 3 fix: 138,8s (-12,3s, -8%);
+- tutti i fix: 120,0s (-31,1s vs baseline, ~-20,6%), 175/176 verdi;
+  unico failure `lookupPubmedMetadataTest:5064` (HTTP 500 su chiamata esterna PubMed,
+  flaky già presente in baseline, non correlato).
+- Test mirati: `DSpaceConfigurationServiceTest` 28/28 e `SubmissionConfigTest` 1/1 verdi;
+  checkstyle/license OK.
+- Log: `/tmp/opencode/it-workspace-fixes.log`, `/tmp/opencode/it-workspace-gains.log`,
+  `/tmp/opencode/unit-gains.log`.
+
 ## Parallelismo IT con forkCount (prototipo)
 
 - `dspace-api/pom.xml` e `dspace-server-webapp/pom.xml`: aggiunta proprietà

@@ -80,6 +80,10 @@ public final class DSpaceConfigurationService implements ConfigurationService {
     // Current Configuration Definition File
     private String configDefinition = null;
 
+    // Whether configuration has been modified through the public mutators
+    // since the last initial load/reload. Dynamic properties do not count.
+    private volatile boolean configurationModified = false;
+
     /**
      * Initializes a ConfigurationService based on default values. The DSpace
      * Home directory is determined based on system properties / searching.
@@ -396,6 +400,7 @@ public final class DSpaceConfigurationService implements ConfigurationService {
         Configuration configuration = getConfiguration();
         boolean isNew = !configuration.containsKey(name);
         configuration.addProperty(name, value);
+        configurationModified = true;
         return isNew;
     }
 
@@ -418,10 +423,12 @@ public final class DSpaceConfigurationService implements ConfigurationService {
             if (value == null && oldValue != null) {
                 changed = true;
                 getConfiguration().clearProperty(name);
+                configurationModified = true;
                 log.info("Cleared the configuration setting for name ({})", name);
             } else if (value != null && !value.equals(oldValue)) {
                 changed = true;
                 getConfiguration().setProperty(name, value);
+                configurationModified = true;
             }
         }
         return changed;
@@ -484,6 +491,7 @@ public final class DSpaceConfigurationService implements ConfigurationService {
             // Either this config doesn't exist, or it is not the same value,
             // so we'll update it.
             getConfiguration().setProperty(key, value);
+            configurationModified = true;
             return true;
         }
     }
@@ -493,6 +501,7 @@ public final class DSpaceConfigurationService implements ConfigurationService {
      */
     public void clear() {
         getConfiguration().clear();
+        configurationModified = true;
         log.info("Cleared all configuration settings");
     }
 
@@ -503,6 +512,7 @@ public final class DSpaceConfigurationService implements ConfigurationService {
      */
     public void clearConfig(String key) {
         getConfiguration().clearProperty(key);
+        configurationModified = true;
     }
 
     // loading from files code
@@ -568,6 +578,7 @@ public final class DSpaceConfigurationService implements ConfigurationService {
 
         // Finally, set any dynamic, default properties
         setDynamicProperties();
+        configurationModified = false;
 
         log.info("Started up configuration service and loaded settings: {}", this::toString);
     }
@@ -590,25 +601,37 @@ public final class DSpaceConfigurationService implements ConfigurationService {
 
             // Finally, (re)set any dynamic, default properties
             setDynamicProperties();
+            configurationModified = false;
         } catch (ConfigurationException ce) {
             log.error("Unable to reload configurations based on definition at {}",
                     this.configDefinition, ce);
         }
-        log.info("Reloaded configuration service: {}", this::toString);
+        log.debug("Reloaded configuration service: {}", this::toString);
+    }
+
+    /**
+     * Returns whether configuration was modified through the public mutators
+     * since the last initial load or reload.
+     *
+     * @return true if configuration was modified
+     */
+    public boolean isConfigurationModified() {
+        return configurationModified;
     }
 
     /**
      * Sets properties which are determined dynamically rather than
-     * loaded via configuration.
+     * loaded via configuration. These are not user modifications and do not
+     * mark the configuration as modified.
      */
     private void setDynamicProperties() {
         // Ensure our DSPACE_HOME property is set to the determined homePath
-        setProperty(DSPACE_HOME, this.homePath);
+        getConfiguration().setProperty(DSPACE_HOME, this.homePath);
 
         try {
             // Attempt to set a default "serverId" property to value of hostname
             String defaultServerId = InetAddress.getLocalHost().getHostName();
-            setProperty(DSPACE_SERVER_ID, defaultServerId);
+            getConfiguration().setProperty(DSPACE_SERVER_ID, defaultServerId);
         } catch (UnknownHostException e) {
             // oh well
         }
