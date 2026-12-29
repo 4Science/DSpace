@@ -21,64 +21,97 @@ on:
       - 'LICENSES_THIRD_PARTY'
       - 'NOTICE'
       - '**/*.md'
+  workflow_dispatch:
+    inputs:
+      it_shards:
+        description: "Number of parallel Integration Test shards"
+        required: false
+        default: "2"
+        type: choice
+        options:
+          - "2"
+          - "3"
+          - "4"
 
 permissions:
-  contents: read  #  to fetch code (actions/checkout)
+  contents: read  # to fetch code (actions/checkout)
+  actions: read   # to read timing artifacts from a previous run
 
 jobs:
-  tests:
+  # Decide how to split Integration Tests, based on timings collected from the
+  # previous successful run (or the committed baseline when no timings exist yet).
+  plan-it-shards:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      shard_count: ${{ steps.plan.outputs.shard_count }}
+    steps:
+      - name: Checkout codebase
+        uses: actions/checkout@v7
+
+      - name: Check Python
+        run: python3 --version
+
+      - name: Restore previous integration test timings
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          CURRENT_RUN_ID: ${{ github.run_id }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: |
+          set -euo pipefail
+          out=/tmp/previous-it-timings
+          mkdir -p "$out"
+          prev_run=$(gh run list --repo "$REPO" --workflow build.yml --branch "$BRANCH" \
+            --status success --limit 20 --json databaseId,createdAt \
+            --jq "[.[] | select(.databaseId != ($CURRENT_RUN_ID | tonumber))] | sort_by(.createdAt) | reverse | .[0].databaseId // empty" \
+            2>/dev/null || true)
+          if [ -z "$prev_run" ]; then
+            echo "No previous successful run found; using committed baseline timings."
+            exit 0
+          fi
+          echo "Looking for IT timing artifacts in previous successful run $prev_run"
+          if ! gh run download "$prev_run" --repo "$REPO" --pattern 'it-timings-*' --dir "$out"; then
+            echo "Previous run has no IT timing artifacts; using committed baseline timings."
+            find "$out" -mindepth 1 -delete
+          fi
+          find "$out" -maxdepth 3 -type f -print || true
+
+      - name: Plan balanced integration test shards
+        id: plan
+        env:
+          SHARD_COUNT: ${{ inputs.it_shards || '2' }}
+        run: |
+          set -euo pipefail
+          python3 scripts/ci/plan_it_shards.py \
+            --repo-root . \
+            --baseline scripts/ci/it-timings-baseline.json \
+            --timings-dir /tmp/previous-it-timings \
+            --shard-count "$SHARD_COUNT" \
+            --output /tmp/it-shard-matrix.json | tee -a "$GITHUB_STEP_SUMMARY"
+          MATRIX_JSON="$(cat /tmp/it-shard-matrix.json)"
+          printf 'matrix=%s\n' "$MATRIX_JSON" >> "$GITHUB_OUTPUT"
+          printf 'shard_count=%s\n' "$SHARD_COUNT" >> "$GITHUB_OUTPUT"
+
+  unit-tests:
     runs-on: ubuntu-latest
     env:
       # Give Maven 1GB of memory to work with
       MAVEN_OPTS: "-Xmx1024M"
-    strategy:
-      # Create a matrix of two separate configurations for Unit vs Integration Tests
-      # This will ensure those tasks are run in parallel
-      # Also specify version of Java to use (this can allow us to optionally run tests on multiple JDKs in future)
-      matrix:
-        include:
-          # NOTE: Unit Tests include a retry for occasionally failing tests
-          #  - surefire.rerunFailingTestsCount => try again for flakey tests, and keep track of/report on number of retries
-          - type: "Unit Tests"
-            java: 21
-            mvnflags: "-Dtest.argLine=-Xmx2048m -DskipUnitTests=false -Dsurefire.rerunFailingTestsCount=2"
-            resultsdir: "**/target/surefire-reports/**"
-            cachekey: "unit"
-          # NOTE: ITs skip all code validation checks, as they are already done by Unit Test job.
-          #  - enforcer.skip     => Skip maven-enforcer-plugin rules
-          #  - checkstyle.skip   => Skip all checkstyle checks by maven-checkstyle-plugin
-          #  - license.skip      => Skip all license header checks by license-maven-plugin
-          #  - xml.skip          => Skip all XML/XSLT validation by xml-maven-plugin
-          #  - failsafe.rerunFailingTestsCount => try again for flakey tests, and keep track of/report on number of retries
-          - type: "Integration Tests"
-            java: 21
-            mvnflags: "-DskipIntegrationTests=false -Denforcer.skip=true -Dcheckstyle.skip=true -Dlicense.skip=true -Dxml.skip=true -Dfailsafe.rerunFailingTestsCount=2"
-            resultsdir: "**/target/failsafe-reports/**"
-            cachekey: "it"
-      # Do NOT exit immediately if one matrix job fails
-      # This ensures ITs continue running even if Unit Tests fail, or visa versa
-      fail-fast: false
-    name: Run ${{ matrix.type }}
-    # These are the actual CI steps to perform per job
+    name: Run Unit Tests
     steps:
-      # https://github.com/actions/checkout
       - name: Checkout codebase
         uses: actions/checkout@v7
 
-      # https://github.com/actions/setup-java
-      - name: Install JDK ${{ matrix.java }}
+      - name: Install JDK 21
         uses: actions/setup-java@v6
         with:
-          java-version: ${{ matrix.java }}
+          java-version: 21
           distribution: 'temurin'
           cache: 'maven'
 
-      #- name: Install Grobid (only IT)
-      #  run:  ./dspace-api/src/test/data/dspaceFolder/bin/install_grobid.sh
-      #  if: matrix.type == 'Integration Tests'
-
       # Keep the class-level incremental compiler state and compiled classes across
-      # workflow runs. There is no remote shared cache yet: each matrix job keeps its
+      # workflow runs. There is no remote shared cache yet: each job keeps its
       # own native GitHub Actions cache (Maven dependencies are cached by setup-java).
       - name: Restore incremental build cache
         uses: actions/cache@v4
@@ -87,9 +120,9 @@ jobs:
             **/target/classes/**
             **/target/test-classes/**
             **/target/incremental-compiler/**
-          key: incremental-${{ matrix.cachekey }}-${{ github.ref_name }}-${{ github.sha }}
+          key: incremental-unit-${{ github.ref_name }}-${{ github.sha }}
           restore-keys: |
-            incremental-${{ matrix.cachekey }}-${{ github.ref_name }}-
+            incremental-unit-${{ github.ref_name }}-
 
       # The incremental compiler extension is a SNAPSHOT and is not published to
       # Maven Central: build and install it outside the repo so its .mvn/extensions.xml
@@ -100,10 +133,11 @@ jobs:
           cd /tmp/incremental-compiler-extension
           mvn --no-transfer-progress -q -DskipTests install
 
-      # Run parallel Maven builds based on the above 'strategy.matrix'
-      - name: Run Maven ${{ matrix.type }}
+      # NOTE: Unit Tests include a retry for occasionally failing tests
+      #  - surefire.rerunFailingTestsCount => try again for flakey tests, and keep track of/report on number of retries
+      - name: Run Maven Unit Tests
         env:
-          TEST_FLAGS: ${{ matrix.mvnflags }}
+          TEST_FLAGS: "-DskipUnitTests=false -Dsurefire.rerunFailingTestsCount=2"
           submission__P__lookup__P__ads__P__apikey: ${{ secrets.ADS_APIKEY }}
           submission__P__lookup__P__epo__P__consumerKey: ${{ secrets.EPO_APIKEY }}
           submission__P__lookup__P__epo__P__consumerSecretKey: ${{ secrets.EPO_APISECRET }}
@@ -113,18 +147,110 @@ jobs:
 
       # Save test reports even on green runs, so per-method timings can be inspected
       # from the XML files downloaded with the artifact.
-      - name: Upload Results of ${{ matrix.type }} to Artifact
+      - name: Upload Results of Unit Tests to Artifact
         if: ${{ always() }}
         uses: actions/upload-artifact@v7
         with:
-          name: ${{ matrix.type }} results
-          path: ${{ matrix.resultsdir }}
+          name: Unit Tests results
+          path: "**/target/surefire-reports/**"
 
       # Upload code coverage report to artifact, so that it can be shared with the 'codecov' job (see below)
       - name: Upload code coverage report to Artifact
         uses: actions/upload-artifact@v7
         with:
-          name: ${{ matrix.type }} coverage report
+          name: Unit Tests coverage report
+          path: 'dspace/target/site/jacoco-aggregate/jacoco.xml'
+          retention-days: 14
+
+  integration-tests:
+    needs: plan-it-shards
+    runs-on: ubuntu-latest
+    env:
+      # Give Maven 1GB of memory to work with
+      MAVEN_OPTS: "-Xmx1024M"
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJson(needs.plan-it-shards.outputs.matrix) }}
+    name: Integration Tests (${{ matrix.label }})
+    steps:
+      - name: Checkout codebase
+        uses: actions/checkout@v7
+
+      - name: Install JDK 21
+        uses: actions/setup-java@v6
+        with:
+          java-version: 21
+          distribution: 'temurin'
+          cache: 'maven'
+
+      # All shards compile the same reactor output, so they share the same cache
+      # key. If concurrent saves race, GitHub keeps the first one; the contents
+      # are equivalent and only warnings are emitted.
+      - name: Restore incremental build cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            **/target/classes/**
+            **/target/test-classes/**
+            **/target/incremental-compiler/**
+          key: incremental-it-${{ github.ref_name }}-${{ github.sha }}
+          restore-keys: |
+            incremental-it-${{ github.ref_name }}-
+
+      # The incremental compiler extension is a SNAPSHOT and is not published to
+      # Maven Central: build and install it outside the repo so its .mvn/extensions.xml
+      # is not loaded while building it.
+      - name: Install incremental compiler extension
+        run: |
+          git clone --depth 1 https://github.com/cmunier/incremental-compiler-maven-extension.git /tmp/incremental-compiler-extension
+          cd /tmp/incremental-compiler-extension
+          mvn --no-transfer-progress -q -DskipTests install
+
+      # NOTE: ITs skip all code validation checks, as they are already done by Unit Tests.
+      #  - enforcer.skip     => Skip maven-enforcer-plugin rules
+      #  - checkstyle.skip   => Skip all checkstyle checks by maven-checkstyle-plugin
+      #  - license.skip      => Skip all license header checks by license-maven-plugin
+      #  - xml.skip          => Skip all XML/XSLT validation by xml-maven-plugin
+      #  - failsafe.rerunFailingTestsCount => try again for flakey tests, and keep track of/report on number of retries
+      #  - it.test           => only the classes assigned to this shard
+      - name: Run Maven Integration Tests (${{ matrix.label }})
+        env:
+          TEST_FLAGS: "-DskipIntegrationTests=false -Denforcer.skip=true -Dcheckstyle.skip=true -Dlicense.skip=true -Dxml.skip=true -Dfailsafe.rerunFailingTestsCount=2 -Dit.test=${{ matrix.it_test }}"
+          submission__P__lookup__P__ads__P__apikey: ${{ secrets.ADS_APIKEY }}
+          submission__P__lookup__P__epo__P__consumerKey: ${{ secrets.EPO_APIKEY }}
+          submission__P__lookup__P__epo__P__consumerSecretKey: ${{ secrets.EPO_APISECRET }}
+          orcid__P__clientid: ${{ secrets.ORCID_APIKEY }}
+          orcid__P__clientsecret: ${{ secrets.ORCID_APISECRET }}
+        run: mvn --no-transfer-progress -V install -P-assembly -Pcoverage-report $TEST_FLAGS
+
+      # Save test reports even on green runs, so per-method timings can be inspected
+      # from the XML files downloaded with the artifact.
+      - name: Upload Results of Integration Tests (${{ matrix.label }}) to Artifact
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: Integration Tests shard-${{ matrix.shard }}-${{ matrix.shard_count }} results
+          path: "**/target/failsafe-reports/**"
+
+      - name: Collect integration test timings (${{ matrix.label }})
+        if: ${{ always() }}
+        run: python3 scripts/ci/collect_it_timings.py --reports-root . --output "/tmp/it-timings-shard-${{ matrix.shard }}.json"
+
+      - name: Upload integration test timings (${{ matrix.label }})
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: it-timings-shard-${{ matrix.shard }}
+          path: /tmp/it-timings-shard-${{ matrix.shard }}.json
+          retention-days: 14
+          if-no-files-found: ignore
+
+      # Upload code coverage report to artifact, so that it can be shared with the 'codecov' job (see below)
+      - name: Upload code coverage report (${{ matrix.label }}) to Artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: Integration Tests shard-${{ matrix.shard }}-${{ matrix.shard_count }} coverage report
           path: 'dspace/target/site/jacoco-aggregate/jacoco.xml'
           retention-days: 14
 
@@ -132,8 +258,8 @@ jobs:
   # job above. This is necessary because Codecov uploads seem to randomly fail at times.
   # See https://community.codecov.com/t/upload-issues-unable-to-locate-build-via-github-actions-api/3954
   codecov:
-    # Must run after 'tests' job above
-    needs: tests
+    # Must run after Unit Tests and Integration Tests jobs above
+    needs: [unit-tests, integration-tests]
     # Only run on the upstream repository: forks do not have the CODECOV_TOKEN secret,
     # and Codecov refuses to create a commit on a protected branch without a token.
     if: github.repository == 'dspace/dspace'
@@ -142,7 +268,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      # Download artifacts from previous 'tests' job
+      # Download artifacts from previous test jobs
       - name: Download coverage artifacts
         uses: actions/download-artifact@v8
 
