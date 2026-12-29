@@ -206,30 +206,40 @@ public class IPMatcher {
      */
     private static int ipToBytes(String ip, byte[] bytes, boolean mustHave4)
         throws IPMatcherException {
-        String[] parts = ip.split("\\.");
+        int count = 0;
+        int start = 0;
 
-        if (parts.length > 4 || mustHave4 && parts.length != 4) {
+        for (int i = 0; i <= ip.length(); i++) {
+            if (i == ip.length() || ip.charAt(i) == '.') {
+                if (i == start) {
+                    throw new IPMatcherException("Malformed IP specification " + ip);
+                }
+
+                int p = 0;
+                for (int j = start; j < i; j++) {
+                    char c = ip.charAt(j);
+                    if (c < '0' || c > '9') {
+                        throw new IPMatcherException("Malformed IP specification " + ip);
+                    }
+                    p = p * 10 + (c - '0');
+                    if (p > 255) {
+                        throw new IPMatcherException("Malformed IP specification " + ip);
+                    }
+                }
+
+                if (count >= 4) {
+                    throw new IPMatcherException("Malformed IP specification " + ip);
+                }
+                bytes[count++] = (byte) (p < 128 ? p : p - 256);
+                start = i + 1;
+            }
+        }
+
+        if (mustHave4 && count != 4) {
             throw new IPMatcherException("Malformed IP specification " + ip);
         }
 
-        try {
-
-            for (int i = 0; i < parts.length; i++) {
-                int p = Integer.parseInt(parts[i]);
-                if (p < 0 || p > 255) {
-                    throw new IPMatcherException("Malformed IP specification "
-                                                     + ip);
-
-                }
-
-                bytes[i] = (byte) (p < 128 ? p : p - 256);
-            }
-        } catch (NumberFormatException nfe) {
-            throw new IPMatcherException("Malformed IP specification " + ip,
-                                         nfe);
-        }
-
-        return parts.length;
+        return count;
     }
 
     /**
@@ -243,7 +253,9 @@ public class IPMatcher {
      *                            malformed)
      */
     public boolean match(String ipIn) throws IPMatcherException {
-        log.debug("ipIn: " + ipIn);
+        if (log.isDebugEnabled()) {
+            log.debug("ipIn: " + ipIn);
+        }
         byte[] candidate;
 
         if (ipIn.indexOf(':') < 0) {

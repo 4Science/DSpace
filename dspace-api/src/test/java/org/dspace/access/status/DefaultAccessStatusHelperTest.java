@@ -22,7 +22,6 @@ import java.util.List;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.dspace.AbstractUnitTest;
-import org.dspace.authorize.AuthorizeException;
 import org.dspace.authorize.ResourcePolicy;
 import org.dspace.authorize.factory.AuthorizeServiceFactory;
 import org.dspace.authorize.service.ResourcePolicyService;
@@ -66,6 +65,7 @@ public class DefaultAccessStatusHelperTest  extends AbstractUnitTest {
     private Item itemWithoutPrimaryBitstream;
     private Item itemWithPrimaryAndMultipleBitstreams;
     private Item itemWithoutPrimaryAndMultipleBitstreams;
+    private final List<Item> createdItems = new ArrayList<>();
     private DefaultAccessStatusHelper helper;
     private LocalDate threshold;
 
@@ -101,40 +101,25 @@ public class DefaultAccessStatusHelperTest  extends AbstractUnitTest {
     @Override
     public void init() {
         super.init();
-        try {
-            context.turnOffAuthorisationSystem();
-            owningCommunity = communityService.create(null, context);
-            collection = collectionService.create(context, owningCommunity);
-            itemWithoutBundle = installItemService.installItem(context,
-                    workspaceItemService.create(context, collection, true));
-            itemWithoutBitstream = installItemService.installItem(context,
-                    workspaceItemService.create(context, collection, true));
-            itemWithBitstream = installItemService.installItem(context,
-                    workspaceItemService.create(context, collection, true));
-            itemWithEmbargo = installItemService.installItem(context,
-                    workspaceItemService.create(context, collection, true));
-            itemWithDateRestriction = installItemService.installItem(context,
-                    workspaceItemService.create(context, collection, true));
-            itemWithGroupRestriction = installItemService.installItem(context,
-                    workspaceItemService.create(context, collection, true));
-            itemWithoutPolicy = installItemService.installItem(context,
-                    workspaceItemService.create(context, collection, true));
-            itemWithoutPrimaryBitstream = installItemService.installItem(context,
-                    workspaceItemService.create(context, collection, true));
-            itemWithPrimaryAndMultipleBitstreams = installItemService.installItem(context,
-                    workspaceItemService.create(context, collection, true));
-            itemWithoutPrimaryAndMultipleBitstreams = installItemService.installItem(context,
-                    workspaceItemService.create(context, collection, true));
-            context.restoreAuthSystemState();
-        } catch (AuthorizeException ex) {
-            log.error("Authorization Error in init", ex);
-            fail("Authorization Error in init: " + ex.getMessage());
-        } catch (SQLException ex) {
-            log.error("SQL Error in init", ex);
-            fail("SQL Error in init: " + ex.getMessage());
-        }
+        createdItems.clear();
         helper = new DefaultAccessStatusHelper();
         threshold = LocalDate.of(10000, 1, 1);
+    }
+
+    private Item createItem() throws Exception {
+        context.turnOffAuthorisationSystem();
+        try {
+            if (owningCommunity == null) {
+                owningCommunity = communityService.create(null, context);
+                collection = collectionService.create(context, owningCommunity);
+            }
+            Item item = installItemService.installItem(context,
+                    workspaceItemService.create(context, collection, true));
+            createdItems.add(item);
+            return item;
+        } finally {
+            context.restoreAuthSystemState();
+        }
     }
 
     /**
@@ -148,31 +133,29 @@ public class DefaultAccessStatusHelperTest  extends AbstractUnitTest {
     @Override
     public void destroy() {
         context.turnOffAuthorisationSystem();
-        try {
-            itemService.delete(context, itemWithoutBundle);
-            itemService.delete(context, itemWithoutBitstream);
-            itemService.delete(context, itemWithBitstream);
-            itemService.delete(context, itemWithEmbargo);
-            itemService.delete(context, itemWithDateRestriction);
-            itemService.delete(context, itemWithGroupRestriction);
-            itemService.delete(context, itemWithoutPolicy);
-            itemService.delete(context, itemWithoutPrimaryBitstream);
-            itemService.delete(context, itemWithPrimaryAndMultipleBitstreams);
-            itemService.delete(context, itemWithoutPrimaryAndMultipleBitstreams);
-        } catch (Exception e) {
-            // ignore
+        for (Item item : createdItems) {
+            try {
+                itemService.delete(context, item);
+            } catch (Exception e) {
+                // ignore
+            }
         }
-        try {
-            collectionService.delete(context, collection);
-        } catch (Exception e) {
-            // ignore
+        if (collection != null) {
+            try {
+                collectionService.delete(context, collection);
+            } catch (Exception e) {
+                // ignore
+            }
         }
-        try {
-            communityService.delete(context, owningCommunity);
-        } catch (Exception e) {
-            // ignore
+        if (owningCommunity != null) {
+            try {
+                communityService.delete(context, owningCommunity);
+            } catch (Exception e) {
+                // ignore
+            }
         }
         context.restoreAuthSystemState();
+        createdItems.clear();
         itemWithoutBundle = null;
         itemWithoutBitstream = null;
         itemWithBitstream = null;
@@ -224,6 +207,7 @@ public class DefaultAccessStatusHelperTest  extends AbstractUnitTest {
      */
     @Test
     public void testWithoutBundle() throws Exception {
+        itemWithoutBundle = createItem();
         // getAccessStatusFromItem
         AccessStatus accessStatus = helper.getAccessStatusFromItem(context,
                 itemWithoutBundle, threshold, DefaultAccessStatusHelper.STATUS_FOR_CURRENT_USER);
@@ -239,6 +223,7 @@ public class DefaultAccessStatusHelperTest  extends AbstractUnitTest {
      */
     @Test
     public void testWithoutBitstream() throws Exception {
+        itemWithoutBitstream = createItem();
         context.turnOffAuthorisationSystem();
         bundleService.create(context, itemWithoutBitstream, Constants.CONTENT_BUNDLE_NAME);
         context.restoreAuthSystemState();
@@ -264,6 +249,7 @@ public class DefaultAccessStatusHelperTest  extends AbstractUnitTest {
      */
     @Test
     public void testWithBitstream() throws Exception {
+        itemWithBitstream = createItem();
         context.turnOffAuthorisationSystem();
         Bundle bundle = bundleService.create(context, itemWithBitstream, Constants.CONTENT_BUNDLE_NAME);
         Bitstream bitstream = bitstreamService.create(context, bundle,
@@ -293,6 +279,7 @@ public class DefaultAccessStatusHelperTest  extends AbstractUnitTest {
      */
     @Test
     public void testWithEmbargo() throws Exception {
+        itemWithEmbargo = createItem();
         context.turnOffAuthorisationSystem();
         Bundle bundle = bundleService.create(context, itemWithEmbargo, Constants.CONTENT_BUNDLE_NAME);
         Bitstream bitstream = bitstreamService.create(context, bundle,
@@ -332,6 +319,7 @@ public class DefaultAccessStatusHelperTest  extends AbstractUnitTest {
      */
     @Test
     public void testWithDateRestriction() throws Exception {
+        itemWithDateRestriction = createItem();
         context.turnOffAuthorisationSystem();
         Bundle bundle = bundleService.create(context, itemWithDateRestriction, Constants.CONTENT_BUNDLE_NAME);
         Bitstream bitstream = bitstreamService.create(context, bundle,
@@ -371,6 +359,7 @@ public class DefaultAccessStatusHelperTest  extends AbstractUnitTest {
      */
     @Test
     public void testWithGroupRestriction() throws Exception {
+        itemWithGroupRestriction = createItem();
         context.turnOffAuthorisationSystem();
         Bundle bundle = bundleService.create(context, itemWithGroupRestriction, Constants.CONTENT_BUNDLE_NAME);
         Bitstream bitstream = bitstreamService.create(context, bundle,
@@ -408,6 +397,7 @@ public class DefaultAccessStatusHelperTest  extends AbstractUnitTest {
      */
     @Test
     public void testWithoutPolicy() throws Exception {
+        itemWithoutPolicy = createItem();
         context.turnOffAuthorisationSystem();
         Bundle bundle = bundleService.create(context, itemWithoutPolicy, Constants.CONTENT_BUNDLE_NAME);
         Bitstream bitstream = bitstreamService.create(context, bundle,
@@ -438,6 +428,7 @@ public class DefaultAccessStatusHelperTest  extends AbstractUnitTest {
      */
     @Test
     public void testWithoutPrimaryBitstream() throws Exception {
+        itemWithoutPrimaryBitstream = createItem();
         context.turnOffAuthorisationSystem();
         Bundle bundle = bundleService.create(context, itemWithoutPrimaryBitstream, Constants.CONTENT_BUNDLE_NAME);
         Bitstream bitstream = bitstreamService.create(context, bundle,
@@ -467,6 +458,7 @@ public class DefaultAccessStatusHelperTest  extends AbstractUnitTest {
      */
     @Test
     public void testWithPrimaryAndMultipleBitstreams() throws Exception {
+        itemWithPrimaryAndMultipleBitstreams = createItem();
         context.turnOffAuthorisationSystem();
         Bundle bundle = bundleService.create(context, itemWithPrimaryAndMultipleBitstreams,
                 Constants.CONTENT_BUNDLE_NAME);
@@ -518,6 +510,7 @@ public class DefaultAccessStatusHelperTest  extends AbstractUnitTest {
      */
     @Test
     public void testWithNoPrimaryAndMultipleBitstreams() throws Exception {
+        itemWithoutPrimaryAndMultipleBitstreams = createItem();
         context.turnOffAuthorisationSystem();
         Bundle bundle = bundleService.create(context, itemWithoutPrimaryAndMultipleBitstreams,
                 Constants.CONTENT_BUNDLE_NAME);
@@ -568,6 +561,7 @@ public class DefaultAccessStatusHelperTest  extends AbstractUnitTest {
      */
     @Test
     public void testWithEmbargoForCurrentOrAnonymousAsGuest() throws Exception {
+        itemWithEmbargo = createItem();
         context.turnOffAuthorisationSystem();
         Bundle bundle = bundleService.create(context, itemWithEmbargo, Constants.CONTENT_BUNDLE_NAME);
         Bitstream bitstream = bitstreamService.create(context, bundle,
@@ -633,6 +627,7 @@ public class DefaultAccessStatusHelperTest  extends AbstractUnitTest {
      */
     @Test
     public void testWithEmbargoForCurrentOrAnonymousAsAdmin() throws Exception {
+        itemWithEmbargo = createItem();
         context.turnOffAuthorisationSystem();
         Bundle bundle = bundleService.create(context, itemWithEmbargo, Constants.CONTENT_BUNDLE_NAME);
         Bitstream bitstream = bitstreamService.create(context, bundle,

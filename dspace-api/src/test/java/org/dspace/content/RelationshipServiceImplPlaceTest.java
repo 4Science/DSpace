@@ -100,144 +100,257 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
     @Override
     public void init() {
         super.init();
+    }
+
+    private void ensureCommunityAndCollection() throws Exception {
+        if (community != null) {
+            return;
+        }
+        context.turnOffAuthorisationSystem();
         try {
-            context.turnOffAuthorisationSystem();
             community = communityService.create(null, context);
-
             col = collectionService.create(context, community);
-            WorkspaceItem is = workspaceItemService.create(context, col, false);
-            WorkspaceItem authorIs = workspaceItemService.create(context, col, false);
+        } finally {
+            context.restoreAuthSystemState();
+        }
+    }
 
-            item = installItemService.installItem(context, is);
-            itemService.addMetadata(context, item, "dspace", "entity", "type", null, "Publication");
+    private Item createFixtureItem(String entityType, String schema, String element,
+                                   String qualifier, String value) throws Exception {
+        ensureCommunityAndCollection();
+        context.turnOffAuthorisationSystem();
+        try {
+            WorkspaceItem workspaceItem = workspaceItemService.create(context, col, false);
+            Item created = installItemService.installItem(context, workspaceItem);
+            itemService.addMetadata(context, created, "dspace", "entity", "type", null, entityType);
+            if (value != null) {
+                itemService.addMetadata(context, created, schema, element, qualifier, null, value);
+            }
+            return created;
+        } finally {
+            context.restoreAuthSystemState();
+        }
+    }
 
-            authorItem = installItemService.installItem(context, authorIs);
-            itemService.addMetadata(context, authorItem, "dspace", "entity", "type", null, "Person");
-            itemService.addMetadata(context, authorItem, "person", "familyName", null, null, "familyName");
-            itemService.addMetadata(context, authorItem, "person", "givenName", null, null, "firstName");
+    private Item createPerson(String familyName, String givenName) throws Exception {
+        ensureCommunityAndCollection();
+        context.turnOffAuthorisationSystem();
+        try {
+            WorkspaceItem workspaceItem = workspaceItemService.create(context, col, false);
+            Item created = installItemService.installItem(context, workspaceItem);
+            itemService.addMetadata(context, created, "dspace", "entity", "type", null, "Person");
+            itemService.addMetadata(context, created, "person", "familyName", null, null, familyName);
+            itemService.addMetadata(context, created, "person", "givenName", null, null, givenName);
+            return created;
+        } finally {
+            context.restoreAuthSystemState();
+        }
+    }
 
-            WorkspaceItem wi;
+    private void ensureItem() throws Exception {
+        if (item == null) {
+            item = createFixtureItem("Publication", null, null, null, null);
+        }
+    }
 
-            wi = workspaceItemService.create(context, col, false);
-            author1 = installItemService.installItem(context, wi);
-            itemService.addMetadata(context, author1, "dspace", "entity", "type", null, "Person");
-            itemService.addMetadata(context, author1, "person", "familyName", null, null, "Author");
-            itemService.addMetadata(context, author1, "person", "givenName", null, null, "First");
+    private void ensureAuthorItem() throws Exception {
+        if (authorItem == null) {
+            authorItem = createPerson("familyName", "firstName");
+        }
+    }
 
-            wi = workspaceItemService.create(context, col, false);
-            author2 = installItemService.installItem(context, wi);
-            itemService.addMetadata(context, author2, "dspace", "entity", "type", null, "Person");
-            itemService.addMetadata(context, author2, "person", "familyName", null, null, "Author");
-            itemService.addMetadata(context, author2, "person", "givenName", null, null, "Second");
+    private void ensureAuthor1() throws Exception {
+        if (author1 == null) {
+            author1 = createPerson("Author", "First");
+        }
+    }
 
-            wi = workspaceItemService.create(context, col, false);
-            author3 = installItemService.installItem(context, wi);
-            itemService.addMetadata(context, author3, "dspace", "entity", "type", null, "Person");
-            itemService.addMetadata(context, author3, "person", "familyName", null, null, "Author");
-            itemService.addMetadata(context, author3, "person", "givenName", null, null, "Third");
+    private void ensureAuthor2() throws Exception {
+        if (author2 == null) {
+            author2 = createPerson("Author", "Second");
+        }
+    }
 
-            wi = workspaceItemService.create(context, col, false);
-            author4 = installItemService.installItem(context, wi);
-            itemService.addMetadata(context, author4, "dspace", "entity", "type", null, "Person");
-            itemService.addMetadata(context, author4, "person", "familyName", null, null, "Author");
-            itemService.addMetadata(context, author4, "person", "givenName", null, null, "Fourth");
+    private void ensureAuthor3() throws Exception {
+        if (author3 == null) {
+            author3 = createPerson("Author", "Third");
+        }
+    }
 
-            wi = workspaceItemService.create(context, col, false);
-            author5 = installItemService.installItem(context, wi);
-            itemService.addMetadata(context, author5, "dspace", "entity", "type", null, "Person");
-            itemService.addMetadata(context, author5, "person", "familyName", null, null, "Author");
-            itemService.addMetadata(context, author5, "person", "givenName", null, null, "Fifth");
+    private void ensureAuthor4() throws Exception {
+        if (author4 == null) {
+            author4 = createPerson("Author", "Fourth");
+        }
+    }
 
-            wi = workspaceItemService.create(context, col, false);
-            author6 = installItemService.installItem(context, wi);
-            itemService.addMetadata(context, author6, "dspace", "entity", "type", null, "Person");
-            itemService.addMetadata(context, author6, "person", "familyName", null, null, "Author");
-            itemService.addMetadata(context, author6, "person", "givenName", null, null, "Sixth");
+    private void ensureAuthor5() throws Exception {
+        if (author5 == null) {
+            author5 = createPerson("Author", "Fifth");
+        }
+    }
 
-            wi = workspaceItemService.create(context, col, false);
-            publication1 = installItemService.installItem(context, wi);
-            itemService.addMetadata(context, publication1, "dspace", "entity", "type", null, "Publication");
-            itemService.addMetadata(context, publication1, "dc", "title", null, null, "Publication 1");
+    private void ensureAuthor6() throws Exception {
+        if (author6 == null) {
+            author6 = createPerson("Author", "Sixth");
+        }
+    }
 
-            wi = workspaceItemService.create(context, col, false);
-            publication2 = installItemService.installItem(context, wi);
-            itemService.addMetadata(context, publication2, "dspace", "entity", "type", null, "Publication");
-            itemService.addMetadata(context, publication2, "dc", "title", null, null, "Publication 2");
+    private void ensurePublication1() throws Exception {
+        if (publication1 == null) {
+            publication1 = createFixtureItem("Publication", "dc", "title", null, "Publication 1");
+        }
+    }
 
-            wi = workspaceItemService.create(context, col, false);
-            publication3 = installItemService.installItem(context, wi);
-            itemService.addMetadata(context, publication3, "dspace", "entity", "type", null, "Publication");
-            itemService.addMetadata(context, publication3, "dc", "title", null, null, "Publication 3");
+    private void ensurePublication2() throws Exception {
+        if (publication2 == null) {
+            publication2 = createFixtureItem("Publication", "dc", "title", null, "Publication 2");
+        }
+    }
 
-            wi = workspaceItemService.create(context, col, false);
-            publication4 = installItemService.installItem(context, wi);
-            itemService.addMetadata(context, publication4, "dspace", "entity", "type", null, "Publication");
-            itemService.addMetadata(context, publication4, "dc", "title", null, null, "Publication 4");
+    private void ensurePublication3() throws Exception {
+        if (publication3 == null) {
+            publication3 = createFixtureItem("Publication", "dc", "title", null, "Publication 3");
+        }
+    }
 
-            wi = workspaceItemService.create(context, col, false);
-            publication5 = installItemService.installItem(context, wi);
-            itemService.addMetadata(context, publication5, "dspace", "entity", "type", null, "Publication");
-            itemService.addMetadata(context, publication5, "dc", "title", null, null, "Publication 5");
+    private void ensurePublication4() throws Exception {
+        if (publication4 == null) {
+            publication4 = createFixtureItem("Publication", "dc", "title", null, "Publication 4");
+        }
+    }
 
-            wi = workspaceItemService.create(context, col, false);
-            publication6 = installItemService.installItem(context, wi);
-            itemService.addMetadata(context, publication6, "dspace", "entity", "type", null, "Publication");
-            itemService.addMetadata(context, publication6, "dc", "title", null, null, "Publication 6");
+    private void ensurePublication5() throws Exception {
+        if (publication5 == null) {
+            publication5 = createFixtureItem("Publication", "dc", "title", null, "Publication 5");
+        }
+    }
 
-            wi = workspaceItemService.create(context, col, false);
-            project1 = installItemService.installItem(context, wi);
-            itemService.addMetadata(context, project1, "dspace", "entity", "type", null, "Project");
-            itemService.addMetadata(context, project1, "dc", "title", null, null, "Project 1");
+    private void ensurePublication6() throws Exception {
+        if (publication6 == null) {
+            publication6 = createFixtureItem("Publication", "dc", "title", null, "Publication 6");
+        }
+    }
 
-            wi = workspaceItemService.create(context, col, false);
-            project2 = installItemService.installItem(context, wi);
-            itemService.addMetadata(context, project2, "dspace", "entity", "type", null, "Project");
-            itemService.addMetadata(context, project2, "dc", "title", null, null, "Project 2");
+    private void ensureProject1() throws Exception {
+        if (project1 == null) {
+            project1 = createFixtureItem("Project", "dc", "title", null, "Project 1");
+        }
+    }
 
-            wi = workspaceItemService.create(context, col, false);
-            project3 = installItemService.installItem(context, wi);
-            itemService.addMetadata(context, project3, "dspace", "entity", "type", null, "Project");
-            itemService.addMetadata(context, project3, "dc", "title", null, null, "Project 3");
+    private void ensureProject2() throws Exception {
+        if (project2 == null) {
+            project2 = createFixtureItem("Project", "dc", "title", null, "Project 2");
+        }
+    }
 
-            wi = workspaceItemService.create(context, col, false);
-            project4 = installItemService.installItem(context, wi);
-            itemService.addMetadata(context, project4, "dspace", "entity", "type", null, "Project");
-            itemService.addMetadata(context, project4, "dc", "title", null, null, "Project 4");
+    private void ensureProject3() throws Exception {
+        if (project3 == null) {
+            project3 = createFixtureItem("Project", "dc", "title", null, "Project 3");
+        }
+    }
 
-            wi = workspaceItemService.create(context, col, false);
-            project5 = installItemService.installItem(context, wi);
-            itemService.addMetadata(context, project5, "dspace", "entity", "type", null, "Project");
-            itemService.addMetadata(context, project5, "dc", "title", null, null, "Project 5");
+    private void ensureProject4() throws Exception {
+        if (project4 == null) {
+            project4 = createFixtureItem("Project", "dc", "title", null, "Project 4");
+        }
+    }
 
-            wi = workspaceItemService.create(context, col, false);
-            project6 = installItemService.installItem(context, wi);
-            itemService.addMetadata(context, project6, "dspace", "entity", "type", null, "Project");
-            itemService.addMetadata(context, project6, "dc", "title", null, null, "Project 6");
+    private void ensureProject5() throws Exception {
+        if (project5 == null) {
+            project5 = createFixtureItem("Project", "dc", "title", null, "Project 5");
+        }
+    }
 
+    private void ensureProject6() throws Exception {
+        if (project6 == null) {
+            project6 = createFixtureItem("Project", "dc", "title", null, "Project 6");
+        }
+    }
 
+    private void ensurePublicationEntityType() throws Exception {
+        if (publicationEntityType != null) {
+            return;
+        }
+        context.turnOffAuthorisationSystem();
+        try {
             publicationEntityType = entityTypeService.create(context, "Publication");
+        } finally {
+            context.restoreAuthSystemState();
+        }
+    }
+
+    private void ensureProjectEntityType() throws Exception {
+        if (projectEntityType != null) {
+            return;
+        }
+        context.turnOffAuthorisationSystem();
+        try {
             projectEntityType = entityTypeService.create(context, "Project");
+        } finally {
+            context.restoreAuthSystemState();
+        }
+    }
+
+    private void ensurePersonEntityType() throws Exception {
+        if (personEntityType != null) {
+            return;
+        }
+        context.turnOffAuthorisationSystem();
+        try {
             personEntityType = entityTypeService.create(context, "Person");
+        } finally {
+            context.restoreAuthSystemState();
+        }
+    }
+
+    private void ensureIsAuthorOfPublication() throws Exception {
+        if (isAuthorOfPublication != null) {
+            return;
+        }
+        ensurePublicationEntityType();
+        ensurePersonEntityType();
+        context.turnOffAuthorisationSystem();
+        try {
             isAuthorOfPublication = relationshipTypeService
                 .create(context, publicationEntityType, personEntityType,
                         "isAuthorOfPublication", "isPublicationOfAuthor",
                         null, null, null, null);
+        } finally {
+            context.restoreAuthSystemState();
+        }
+    }
+
+    private void ensureIsProjectOfPublication() throws Exception {
+        if (isProjectOfPublication != null) {
+            return;
+        }
+        ensurePublicationEntityType();
+        ensureProjectEntityType();
+        context.turnOffAuthorisationSystem();
+        try {
             isProjectOfPublication = relationshipTypeService
                 .create(context, publicationEntityType, projectEntityType,
-                    "isProjectOfPublication", "isPublicationOfProject",
-                    null, null, null, null);
+                        "isProjectOfPublication", "isPublicationOfProject",
+                        null, null, null, null);
+        } finally {
+            context.restoreAuthSystemState();
+        }
+    }
+
+    private void ensureIsProjectOfPerson() throws Exception {
+        if (isProjectOfPerson != null) {
+            return;
+        }
+        ensurePersonEntityType();
+        ensureProjectEntityType();
+        context.turnOffAuthorisationSystem();
+        try {
             isProjectOfPerson = relationshipTypeService
                 .create(context, personEntityType, projectEntityType,
                         "isProjectOfPerson", "isPersonOfProject",
                         null, null, null, null);
-
+        } finally {
             context.restoreAuthSystemState();
-        } catch (AuthorizeException ex) {
-            log.error("Authorization Error in init", ex);
-            fail("Authorization Error in init: " + ex.getMessage());
-        } catch (SQLException ex) {
-            log.error("SQL Error in init", ex);
-            fail("SQL Error in init: " + ex.getMessage());
         }
     }
 
@@ -264,6 +377,10 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
      */
     @Test
     public void addMetadataAndRelationshipTest() throws Exception {
+        ensureAuthorItem();
+        ensureCommunityAndCollection();
+        ensureIsAuthorOfPublication();
+        ensureItem();
         context.turnOffAuthorisationSystem();
 
         // Here we add the first set of metadata to the item
@@ -337,6 +454,10 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
      */
     @Test
     public void AddMetadataAndRelationshipWithSpecificPlaceTest() throws Exception {
+        ensureAuthorItem();
+        ensureCommunityAndCollection();
+        ensureIsAuthorOfPublication();
+        ensureItem();
         context.turnOffAuthorisationSystem();
 
         // Here we add the first set of metadata to the item
@@ -415,6 +536,10 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
      */
     @Test
     public void AddAndRemoveMetadataAndRelationshipsTest() throws Exception {
+        ensureAuthorItem();
+        ensureCommunityAndCollection();
+        ensureIsAuthorOfPublication();
+        ensureItem();
         context.turnOffAuthorisationSystem();
 
         // Here we add the first set of metadata to the item
@@ -524,6 +649,9 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void AddAndUpdateMetadataAndRelationshipsTest() throws Exception {
+        ensureAuthorItem();
+        ensureIsAuthorOfPublication();
+        ensureItem();
         context.turnOffAuthorisationSystem();
 
         // Add metadata and relationships to the item
@@ -594,6 +722,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void createUseForPlaceRelationshipAppendingLeftNoMetadataTest() throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureAuthor3();
+        ensureIsAuthorOfPublication();
+        ensurePublication1();
         context.turnOffAuthorisationSystem();
 
         // Add three Authors to the same Publication, appending to the end
@@ -612,6 +745,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void createUseForPlaceRelationshipWithLeftPlaceAtTheStartNoMetadataTest() throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureAuthor3();
+        ensureIsAuthorOfPublication();
+        ensurePublication1();
         context.turnOffAuthorisationSystem();
 
         // Add two Authors to the same Publication, appending to the end
@@ -632,6 +770,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void createUseForPlaceRelationshipWithLeftPlaceInTheMiddleNoMetadataTest() throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureAuthor3();
+        ensureIsAuthorOfPublication();
+        ensurePublication1();
         context.turnOffAuthorisationSystem();
 
         // Add two Authors to the same Publication, appending to the end
@@ -652,6 +795,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void createUseForPlaceRelationshipWithLeftPlaceAtTheEndNoMetadataTest() throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureAuthor3();
+        ensureIsAuthorOfPublication();
+        ensurePublication1();
         context.turnOffAuthorisationSystem();
 
         // Add three Authors to the same Publication, appending to the end
@@ -672,6 +820,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void createUseForPlaceRelationshipAppendingLeftWithMetadataTest() throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureAuthor3();
+        ensureIsAuthorOfPublication();
+        ensurePublication1();
         context.turnOffAuthorisationSystem();
 
         // Add a dc.contributor.author MDV
@@ -705,6 +858,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void createUseForPlaceRelationshipWithLeftPlaceAtTheStartWithMetadataTest() throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureAuthor3();
+        ensureIsAuthorOfPublication();
+        ensurePublication1();
         context.turnOffAuthorisationSystem();
 
         // Add a dc.contributor.author MDV
@@ -738,6 +896,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void createUseForPlaceRelationshipWithLeftPlaceInTheMiddleWithMetadataTest() throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureAuthor3();
+        ensureIsAuthorOfPublication();
+        ensurePublication1();
         context.turnOffAuthorisationSystem();
 
         // Add a dc.contributor.author MDV
@@ -772,6 +935,15 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
     @Test
     public void createUseForPlaceRelationshipWithLeftPlaceInTheMiddleWithMetadataTest_ignoreOtherRels(
     ) throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureAuthor3();
+        ensureIsAuthorOfPublication();
+        ensureIsProjectOfPerson();
+        ensureIsProjectOfPublication();
+        ensureProject1();
+        ensureProject2();
+        ensurePublication1();
         context.turnOffAuthorisationSystem();
 
         // Add a dc.contributor.author MDV
@@ -817,6 +989,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void createUseForPlaceRelationshipWithLeftPlaceAtTheEndWithMetadataTest() throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureAuthor3();
+        ensureIsAuthorOfPublication();
+        ensurePublication1();
         context.turnOffAuthorisationSystem();
 
         // Add a dc.contributor.author MDV
@@ -850,6 +1027,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void createUseForPlaceRelationshipAppendingRightNoMetadataTest() throws Exception {
+        ensureAuthor1();
+        ensureIsAuthorOfPublication();
+        ensurePublication1();
+        ensurePublication2();
+        ensurePublication3();
         context.turnOffAuthorisationSystem();
 
         // Add three Publications to the same Author, appending to the end
@@ -868,6 +1050,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void createUseForPlaceRelationshipWithRightPlaceAtTheStartNoMetadataTest() throws Exception {
+        ensureAuthor1();
+        ensureIsAuthorOfPublication();
+        ensurePublication1();
+        ensurePublication2();
+        ensurePublication3();
         context.turnOffAuthorisationSystem();
 
         // Add two Publications to the same Author, appending to the end
@@ -888,6 +1075,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void createUseForPlaceRelationshipWithRightPlaceInTheMiddleNoMetadataTest() throws Exception {
+        ensureAuthor1();
+        ensureIsAuthorOfPublication();
+        ensurePublication1();
+        ensurePublication2();
+        ensurePublication3();
         context.turnOffAuthorisationSystem();
 
         // Add two Publications to the same Author, appending to the end
@@ -909,6 +1101,14 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
     @Test
     public void createUseForPlaceRelationshipWithRightPlaceInTheMiddleNoMetadataTest_ignoreOtherRels(
     ) throws Exception {
+        ensureAuthor1();
+        ensureIsAuthorOfPublication();
+        ensureIsProjectOfPerson();
+        ensureProject1();
+        ensureProject2();
+        ensurePublication1();
+        ensurePublication2();
+        ensurePublication3();
         context.turnOffAuthorisationSystem();
 
         // Add two Publications to the same Author, appending to the end
@@ -941,6 +1141,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void createUseForPlaceRelationshipWithRightPlaceAtTheEndNoMetadataTest() throws Exception {
+        ensureAuthor1();
+        ensureIsAuthorOfPublication();
+        ensurePublication1();
+        ensurePublication2();
+        ensurePublication3();
         context.turnOffAuthorisationSystem();
 
         // Add three Publications to the same Author, appending to the end
@@ -961,6 +1166,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void createNonUseForPlaceRelationshipAppendingLeftTest() throws Exception {
+        ensureAuthor1();
+        ensureIsProjectOfPerson();
+        ensureProject1();
+        ensureProject2();
+        ensureProject3();
         context.turnOffAuthorisationSystem();
 
         // Add three Projects to the same Author, appending to the end
@@ -979,6 +1189,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void createNonUseForPlaceRelationshipWithLeftPlaceAtTheStartTest() throws Exception {
+        ensureAuthor1();
+        ensureIsProjectOfPerson();
+        ensureProject1();
+        ensureProject2();
+        ensureProject3();
         context.turnOffAuthorisationSystem();
 
         // Add two Projects to the same Author, appending to the end
@@ -999,6 +1214,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void createNonUseForPlaceRelationshipWithLeftPlaceInTheMiddleTest() throws Exception {
+        ensureAuthor1();
+        ensureIsProjectOfPerson();
+        ensureProject1();
+        ensureProject2();
+        ensureProject3();
         context.turnOffAuthorisationSystem();
 
         // Add two Projects to the same Author, appending to the end
@@ -1019,6 +1239,13 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void createNonUseForPlaceRelationshipWithLeftPlaceInTheMiddleTest_ignoreOtherRels() throws Exception {
+        ensureAuthor1();
+        ensureIsAuthorOfPublication();
+        ensureIsProjectOfPerson();
+        ensureProject1();
+        ensureProject2();
+        ensureProject3();
+        ensurePublication1();
         context.turnOffAuthorisationSystem();
 
         // Add two Projects to the same Author, appending to the end
@@ -1046,6 +1273,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void createNonUseForPlaceRelationshipWithLeftPlaceAtTheEndTest() throws Exception {
+        ensureAuthor1();
+        ensureIsProjectOfPerson();
+        ensureProject1();
+        ensureProject2();
+        ensureProject3();
         context.turnOffAuthorisationSystem();
 
         // Add two Projects to the same Author, appending to the end
@@ -1066,6 +1298,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void createNonUseForPlaceRelationshipAppendingRightTest() throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureAuthor3();
+        ensureIsProjectOfPerson();
+        ensureProject1();
         context.turnOffAuthorisationSystem();
 
         // Add three Authors to the same Project, appending to the end
@@ -1084,6 +1321,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void createNonUseForPlaceRelationshipWithRightPlaceAtTheStartTest() throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureAuthor3();
+        ensureIsProjectOfPerson();
+        ensureProject1();
         context.turnOffAuthorisationSystem();
 
         // Add two Authors to the same Project, appending to the end
@@ -1104,6 +1346,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void createNonUseForPlaceRelationshipWithRightPlaceInTheMiddleTest() throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureAuthor3();
+        ensureIsProjectOfPerson();
+        ensureProject1();
         context.turnOffAuthorisationSystem();
 
         // Add two Authors to the same Project, appending to the end
@@ -1124,6 +1371,13 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void createNonUseForPlaceRelationshipWithRightPlaceInTheMiddleTest_ignoreOtherRels() throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureAuthor3();
+        ensureIsProjectOfPerson();
+        ensureIsProjectOfPublication();
+        ensureProject1();
+        ensurePublication1();
         context.turnOffAuthorisationSystem();
 
         // Add two Authors to the same Project, appending to the end
@@ -1151,6 +1405,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void createNonUseForPlaceRelationshipWithRightPlaceAtTheEndTest() throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureAuthor3();
+        ensureIsProjectOfPerson();
+        ensureProject1();
         context.turnOffAuthorisationSystem();
 
         // Add two Authors to the same Project, appending to the end
@@ -1173,6 +1432,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void moveUseForPlaceRelationshipToCurrentLeftPlaceNoMetadataTest() throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureAuthor3();
+        ensureIsAuthorOfPublication();
+        ensurePublication1();
         context.turnOffAuthorisationSystem();
 
         // Add three Authors to the same Publication, appending to the end
@@ -1195,6 +1459,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void moveUseForPlaceRelationshipToLeftPlaceAtTheStartNoMetadataTest() throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureAuthor3();
+        ensureIsAuthorOfPublication();
+        ensurePublication1();
         context.turnOffAuthorisationSystem();
 
         // Add three Authors to the same Publication, appending to the end
@@ -1215,6 +1484,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void moveUseForPlaceRelationshipUpToLeftPlaceInTheMiddleNoMetadataTest() throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureAuthor3();
+        ensureIsAuthorOfPublication();
+        ensurePublication1();
         context.turnOffAuthorisationSystem();
 
         // Add three Authors to the same Publication, appending to the end
@@ -1236,6 +1510,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void moveUseForPlaceRelationshipDownToLeftPlaceInTheMiddleNoMetadataTest() throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureAuthor3();
+        ensureIsAuthorOfPublication();
+        ensurePublication1();
         context.turnOffAuthorisationSystem();
 
         // Add three Authors to the same Publication, appending to the end
@@ -1257,6 +1536,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void moveUseForPlaceRelationshipToLeftPlaceAtTheEndNoMetadataTest() throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureAuthor3();
+        ensureIsAuthorOfPublication();
+        ensurePublication1();
         context.turnOffAuthorisationSystem();
 
         // Add three Authors to the same Publication, appending to the end
@@ -1278,6 +1562,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void moveUseForPlaceRelationshipToLeftPlaceAtTheEndOverlapNoMetadataTest() throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureAuthor3();
+        ensureIsAuthorOfPublication();
+        ensurePublication1();
         context.turnOffAuthorisationSystem();
 
         // Add three Authors to the same Publication, appending to the end
@@ -1299,6 +1588,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void moveUseForPlaceRelationshipToCurrentLeftPlaceWithMetadataTest() throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureAuthor3();
+        ensureIsAuthorOfPublication();
+        ensurePublication1();
         context.turnOffAuthorisationSystem();
 
         // Initialize MDVs and Relationships
@@ -1330,6 +1624,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void moveUseForPlaceRelationshipToLeftPlaceAtTheStartWithMetadataTest() throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureAuthor3();
+        ensureIsAuthorOfPublication();
+        ensurePublication1();
         context.turnOffAuthorisationSystem();
 
         // Initialize MDVs and Relationships
@@ -1359,6 +1658,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void moveUseForPlaceRelationshipUpToLeftPlaceInTheMiddleWithTest() throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureAuthor3();
+        ensureIsAuthorOfPublication();
+        ensurePublication1();
         context.turnOffAuthorisationSystem();
 
         // Initialize MDVs and Relationships
@@ -1382,6 +1686,14 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void moveUseForPlaceRelationshipUpToLeftPlaceInTheMiddleWithTest_ignoreOtherRels() throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureAuthor3();
+        ensureIsAuthorOfPublication();
+        ensureIsProjectOfPublication();
+        ensureProject1();
+        ensureProject2();
+        ensurePublication1();
         context.turnOffAuthorisationSystem();
 
         // NOTE: unrelated relationship => should not be affected
@@ -1418,6 +1730,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void moveUseForPlaceRelationshipDownToLeftPlaceInTheMiddleWithMetadataTest() throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureAuthor3();
+        ensureIsAuthorOfPublication();
+        ensurePublication1();
         context.turnOffAuthorisationSystem();
 
         // Initialize MDVs and Relationships
@@ -1442,6 +1759,15 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
     @Test
     public void moveUseForPlaceRelationshipDownToLeftPlaceInTheMiddleWithMetadataTest_ignoreOtherRels(
     ) throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureAuthor3();
+        ensureIsAuthorOfPublication();
+        ensureIsProjectOfPerson();
+        ensureIsProjectOfPublication();
+        ensureProject1();
+        ensureProject2();
+        ensurePublication1();
         context.turnOffAuthorisationSystem();
 
         // Initialize MDVs and Relationships
@@ -1478,6 +1804,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void moveUseForPlaceRelationshipToLeftPlaceAtTheEndWithMetadataTest() throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureAuthor3();
+        ensureIsAuthorOfPublication();
+        ensurePublication1();
         context.turnOffAuthorisationSystem();
 
         // Initialize MDVs and Relationships
@@ -1501,6 +1832,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void moveUseForPlaceRelationshipToLeftPlaceAtTheEndOverlapWithMetadataTest() throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureAuthor3();
+        ensureIsAuthorOfPublication();
+        ensurePublication1();
         context.turnOffAuthorisationSystem();
 
         // Initialize MDVs and Relationships
@@ -1524,6 +1860,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void moveUseForPlaceRelationshipToCurrentRightPlaceNoMetadataTest() throws Exception {
+        ensureAuthor1();
+        ensureIsAuthorOfPublication();
+        ensurePublication1();
+        ensurePublication2();
+        ensurePublication3();
         context.turnOffAuthorisationSystem();
 
         // Add three Publications to the same Author, appending to the end
@@ -1547,6 +1888,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void moveUseForPlaceRelationshipToRightPlaceAtTheStartNoMetadataTest() throws Exception {
+        ensureAuthor1();
+        ensureIsAuthorOfPublication();
+        ensurePublication1();
+        ensurePublication2();
+        ensurePublication3();
         context.turnOffAuthorisationSystem();
 
         // Add three Publications to the same Author, appending to the end
@@ -1568,6 +1914,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void moveUseForPlaceRelationshipUpToRightPlaceInTheMiddleNoMetadataTest() throws Exception {
+        ensureAuthor1();
+        ensureIsAuthorOfPublication();
+        ensurePublication1();
+        ensurePublication2();
+        ensurePublication3();
         context.turnOffAuthorisationSystem();
 
         // Add three Authors to the same Publication, appending to the end
@@ -1589,6 +1940,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void moveUseForPlaceRelationshipDownToRightPlaceInTheMiddleNoMetadataTest() throws Exception {
+        ensureAuthor1();
+        ensureIsAuthorOfPublication();
+        ensurePublication1();
+        ensurePublication2();
+        ensurePublication3();
         context.turnOffAuthorisationSystem();
 
         // Add three Authors to the same Publication, appending to the end
@@ -1610,6 +1966,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void moveUseForPlaceRelationshipToRightPlaceAtTheEndNoMetadataTest() throws Exception {
+        ensureAuthor1();
+        ensureIsAuthorOfPublication();
+        ensurePublication1();
+        ensurePublication2();
+        ensurePublication3();
         context.turnOffAuthorisationSystem();
 
         // Add three Authors to the same Publication, appending to the end
@@ -1631,6 +1992,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void moveUseForPlaceRelationshipToRightPlaceAtTheEndOverlapNoMetadataTest() throws Exception {
+        ensureAuthor1();
+        ensureIsAuthorOfPublication();
+        ensurePublication1();
+        ensurePublication2();
+        ensurePublication3();
         context.turnOffAuthorisationSystem();
 
         // Add three Authors to the same Publication, appending to the end
@@ -1652,6 +2018,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void moveNonUseForPlaceRelationshipToCurrentLeftPlaceNoMetadataTest() throws Exception {
+        ensureAuthor1();
+        ensureIsProjectOfPerson();
+        ensureProject1();
+        ensureProject2();
+        ensureProject3();
         context.turnOffAuthorisationSystem();
 
         // Add three Projects to the same Author, appending to the end
@@ -1675,6 +2046,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void moveNonUseForPlaceRelationshipToLeftPlaceAtTheStartNoMetadataTest() throws Exception {
+        ensureAuthor1();
+        ensureIsProjectOfPerson();
+        ensureProject1();
+        ensureProject2();
+        ensureProject3();
         context.turnOffAuthorisationSystem();
 
         // Add three Projects to the same Author, appending to the end
@@ -1696,6 +2072,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void moveNonUseForPlaceRelationshipUpToLeftPlaceInTheMiddleNoMetadataTest() throws Exception {
+        ensureAuthor1();
+        ensureIsProjectOfPerson();
+        ensureProject1();
+        ensureProject2();
+        ensureProject3();
         context.turnOffAuthorisationSystem();
 
         // Add three Projects to the same Author, appending to the end
@@ -1717,6 +2098,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void moveNonUseForPlaceRelationshipDownToLeftPlaceInTheMiddleNoMetadataTest() throws Exception {
+        ensureAuthor1();
+        ensureIsProjectOfPerson();
+        ensureProject1();
+        ensureProject2();
+        ensureProject3();
         context.turnOffAuthorisationSystem();
 
         // Add three Projects to the same Author, appending to the end
@@ -1738,6 +2124,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void moveNonUseForPlaceRelationshipToLeftPlaceAtTheEndNoMetadataTest() throws Exception {
+        ensureAuthor1();
+        ensureIsProjectOfPerson();
+        ensureProject1();
+        ensureProject2();
+        ensureProject3();
         context.turnOffAuthorisationSystem();
 
         // Add three Projects to the same Author, appending to the end
@@ -1759,6 +2150,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void moveNonUseForPlaceRelationshipToLeftPlaceAtTheEndOverlapNoMetadataTest() throws Exception {
+        ensureAuthor1();
+        ensureIsProjectOfPerson();
+        ensureProject1();
+        ensureProject2();
+        ensureProject3();
         context.turnOffAuthorisationSystem();
 
         // Add three Projects to the same Author, appending to the end
@@ -1780,6 +2176,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void moveNonUseForPlaceRelationshipToCurrentRightPlaceNoMetadataTest() throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureAuthor3();
+        ensureIsProjectOfPerson();
+        ensureProject1();
         context.turnOffAuthorisationSystem();
 
         // Add three Authors to the same Project, appending to the end
@@ -1803,6 +2204,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void moveNonUseForPlaceRelationshipToRightPlaceAtTheStartNoMetadataTest() throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureAuthor3();
+        ensureIsProjectOfPerson();
+        ensureProject1();
         context.turnOffAuthorisationSystem();
 
         // Add three Authors to the same Project, appending to the end
@@ -1824,6 +2230,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void moveNonUseForPlaceRelationshipUpToRightPlaceInTheMiddleNoMetadataTest() throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureAuthor3();
+        ensureIsProjectOfPerson();
+        ensureProject1();
         context.turnOffAuthorisationSystem();
 
         // Add three Authors to the same Project, appending to the end
@@ -1846,6 +2257,15 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
     @Test
     public void moveNonUseForPlaceRelationshipUpToRightPlaceInTheMiddleNoMetadataTest_ignoreOtherRels(
     ) throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureAuthor3();
+        ensureIsProjectOfPerson();
+        ensureIsProjectOfPublication();
+        ensureProject1();
+        ensurePublication1();
+        ensurePublication2();
+        ensurePublication3();
         context.turnOffAuthorisationSystem();
 
         // Add three Authors to the same Project, appending to the end
@@ -1886,6 +2306,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void moveNonUseForPlaceRelationshipDownToRightPlaceInTheMiddleNoMetadataTest() throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureAuthor3();
+        ensureIsProjectOfPerson();
+        ensureProject1();
         context.turnOffAuthorisationSystem();
 
         // Add three Authors to the same Project, appending to the end
@@ -1908,6 +2333,13 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
     @Test
     public void moveNonUseForPlaceRelationshipDownToRightPlaceInTheMiddleNoMetadataTest_ignoreOtherRels(
     ) throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureAuthor3();
+        ensureIsProjectOfPerson();
+        ensureIsProjectOfPublication();
+        ensureProject1();
+        ensurePublication1();
         context.turnOffAuthorisationSystem();
 
         // Add three Authors to the same Project, appending to the end
@@ -1937,6 +2369,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void moveNonUseForPlaceRelationshipToRightPlaceAtTheEndNoMetadataTest() throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureAuthor3();
+        ensureIsProjectOfPerson();
+        ensureProject1();
         context.turnOffAuthorisationSystem();
 
         // Add three Authors to the same Project, appending to the end
@@ -1960,6 +2397,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void deleteUseForPlaceRelationshipFromLeftStartNoMetadataTest() throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureAuthor3();
+        ensureIsAuthorOfPublication();
+        ensurePublication1();
         context.turnOffAuthorisationSystem();
 
         // Add three Authors to the same Publication, appending to the end
@@ -1980,6 +2422,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void deleteUseForPlaceRelationshipFromLeftMiddleNoMetadataTest() throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureAuthor3();
+        ensureIsAuthorOfPublication();
+        ensurePublication1();
         context.turnOffAuthorisationSystem();
 
         // Add three Authors to the same Publication, appending to the end
@@ -2000,6 +2447,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void deleteUseForPlaceRelationshipFromLeftEndNoMetadataTest() throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureAuthor3();
+        ensureIsAuthorOfPublication();
+        ensurePublication1();
         context.turnOffAuthorisationSystem();
 
         // Add three Authors to the same Publication, appending to the end
@@ -2020,6 +2472,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void deleteUseForPlaceRelationshipFromLeftStartWithMetadataNoCopyTest() throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureAuthor3();
+        ensureIsAuthorOfPublication();
+        ensurePublication1();
         context.turnOffAuthorisationSystem();
 
         // Initialize MDVs and Relationships
@@ -2047,6 +2504,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void deleteUseForPlaceRelationshipFromLeftStartWithMetadataCopyTest() throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureAuthor3();
+        ensureIsAuthorOfPublication();
+        ensurePublication1();
         context.turnOffAuthorisationSystem();
 
         // Initialize MDVs and Relationships
@@ -2077,6 +2539,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void deleteUseForPlaceRelationshipFromLeftMiddleWithMetadataNoCopyTest() throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureAuthor3();
+        ensureIsAuthorOfPublication();
+        ensurePublication1();
         context.turnOffAuthorisationSystem();
 
         // Initialize MDVs and Relationships
@@ -2104,6 +2571,13 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void deleteUseForPlaceRelationshipFromLeftMiddleWithMetadataNoCopyTest_ignoreOtherRels() throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureAuthor3();
+        ensureIsAuthorOfPublication();
+        ensureIsProjectOfPublication();
+        ensureProject1();
+        ensurePublication1();
         context.turnOffAuthorisationSystem();
 
         // Initialize MDVs and Relationships
@@ -2139,6 +2613,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void deleteUseForPlaceRelationshipFromLeftMiddleWithMetadataCopyTest() throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureAuthor3();
+        ensureIsAuthorOfPublication();
+        ensurePublication1();
         context.turnOffAuthorisationSystem();
 
         // Initialize MDVs and Relationships
@@ -2168,6 +2647,15 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void deleteUseForPlaceRelationshipFromLeftMiddleWithMetadataCopyTest_ignoreOtherRels() throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureAuthor3();
+        ensureIsAuthorOfPublication();
+        ensureIsProjectOfPerson();
+        ensureIsProjectOfPublication();
+        ensureProject1();
+        ensureProject2();
+        ensurePublication1();
         context.turnOffAuthorisationSystem();
 
         // Initialize MDVs and Relationships
@@ -2217,6 +2705,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void deleteUseForPlaceRelationshipFromLeftEndWithMetadataNoCopyTest() throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureAuthor3();
+        ensureIsAuthorOfPublication();
+        ensurePublication1();
         context.turnOffAuthorisationSystem();
 
         // Initialize MDVs and Relationships
@@ -2245,6 +2738,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void deleteUseForPlaceRelationshipFromLeftEndWithMetadataCopyTest() throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureAuthor3();
+        ensureIsAuthorOfPublication();
+        ensurePublication1();
         context.turnOffAuthorisationSystem();
 
         // Initialize MDVs and Relationships
@@ -2273,6 +2771,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void deleteUseForPlaceRelationshipFromRightStartNoMetadataTest() throws Exception {
+        ensureAuthor1();
+        ensureIsAuthorOfPublication();
+        ensurePublication1();
+        ensurePublication2();
+        ensurePublication3();
         context.turnOffAuthorisationSystem();
 
         // Add three Publications to the same Author, appending to the end
@@ -2293,6 +2796,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void deleteUseForPlaceRelationshipFromRightMiddleNoMetadataTest() throws Exception {
+        ensureAuthor1();
+        ensureIsAuthorOfPublication();
+        ensurePublication1();
+        ensurePublication2();
+        ensurePublication3();
         context.turnOffAuthorisationSystem();
 
         // Add three Publications to the same Author, appending to the end
@@ -2313,6 +2821,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void deleteUseForPlaceRelationshipFromRightEndNoMetadataTest() throws Exception {
+        ensureAuthor1();
+        ensureIsAuthorOfPublication();
+        ensurePublication1();
+        ensurePublication2();
+        ensurePublication3();
         context.turnOffAuthorisationSystem();
 
         // Add three Publications to the same Author, appending to the end
@@ -2333,6 +2846,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void deleteNonUseForPlaceRelationshipFromLeftStartNoMetadataTest() throws Exception {
+        ensureAuthor1();
+        ensureIsProjectOfPerson();
+        ensureProject1();
+        ensureProject2();
+        ensureProject3();
         context.turnOffAuthorisationSystem();
 
         // Add three Projects to the same Author, appending to the end
@@ -2353,6 +2871,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void deleteNonUseForPlaceRelationshipFromLeftMiddleNoMetadataTest() throws Exception {
+        ensureAuthor1();
+        ensureIsProjectOfPerson();
+        ensureProject1();
+        ensureProject2();
+        ensureProject3();
         context.turnOffAuthorisationSystem();
 
         // Add three Projects to the same Author, appending to the end
@@ -2373,6 +2896,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void deleteNonUseForPlaceRelationshipFromLeftEndNoMetadataTest() throws Exception {
+        ensureAuthor1();
+        ensureIsProjectOfPerson();
+        ensureProject1();
+        ensureProject2();
+        ensureProject3();
         context.turnOffAuthorisationSystem();
 
         // Add three Projects to the same Author, appending to the end
@@ -2393,6 +2921,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void deleteNonUseForPlaceRelationshipFromRightStartNoMetadataTest() throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureAuthor3();
+        ensureIsProjectOfPerson();
+        ensureProject1();
         context.turnOffAuthorisationSystem();
 
         // Add three Authors to the same Project, appending to the end
@@ -2413,6 +2946,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void deleteNonUseForPlaceRelationshipFromRightMiddleNoMetadataTest() throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureAuthor3();
+        ensureIsProjectOfPerson();
+        ensureProject1();
         context.turnOffAuthorisationSystem();
 
         // Add three Authors to the same Project, appending to the end
@@ -2433,6 +2971,13 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void deleteNonUseForPlaceRelationshipFromRightMiddleNoMetadataTest_ignoreOtherRels() throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureAuthor3();
+        ensureIsProjectOfPerson();
+        ensureIsProjectOfPublication();
+        ensureProject1();
+        ensurePublication1();
         context.turnOffAuthorisationSystem();
 
         // Add three Authors to the same Project, appending to the end
@@ -2461,6 +3006,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void deleteNonUseForPlaceRelationshipFromRightEndNoMetadataTest() throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureAuthor3();
+        ensureIsProjectOfPerson();
+        ensureProject1();
         context.turnOffAuthorisationSystem();
 
         // Add three Authors to the same Project, appending to the end
@@ -2481,6 +3031,15 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void changeLeftItemInUseForPlaceRelationshipAtTheStartNoMetadataTest() throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureAuthor3();
+        ensureAuthor4();
+        ensureAuthor5();
+        ensureAuthor6();
+        ensureIsAuthorOfPublication();
+        ensurePublication1();
+        ensurePublication2();
         context.turnOffAuthorisationSystem();
 
         // Add three Authors to publication1, appending to the end
@@ -2513,6 +3072,15 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void changeLeftItemInUseForPlaceRelationshipInTheMiddleNoMetadataTest() throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureAuthor3();
+        ensureAuthor4();
+        ensureAuthor5();
+        ensureAuthor6();
+        ensureIsAuthorOfPublication();
+        ensurePublication1();
+        ensurePublication2();
         context.turnOffAuthorisationSystem();
 
         // Add three Authors to publication1, appending to the end
@@ -2545,6 +3113,15 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void changeLeftItemInUseForPlaceRelationshipAtTheEndNoMetadataTest() throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureAuthor3();
+        ensureAuthor4();
+        ensureAuthor5();
+        ensureAuthor6();
+        ensureIsAuthorOfPublication();
+        ensurePublication1();
+        ensurePublication2();
         context.turnOffAuthorisationSystem();
 
         // Add three Authors to publication1, appending to the end
@@ -2577,6 +3154,15 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void changeLeftItemInUseForPlaceRelationshipAtTheStartWithMetadataTest() throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureAuthor3();
+        ensureAuthor4();
+        ensureAuthor5();
+        ensureAuthor6();
+        ensureIsAuthorOfPublication();
+        ensurePublication1();
+        ensurePublication2();
         context.turnOffAuthorisationSystem();
 
         // Add three Authors to publication1, with regular MDVs in between
@@ -2627,6 +3213,15 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void changeLeftItemInUseForPlaceRelationshipInTheMiddleWithMetadataTest() throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureAuthor3();
+        ensureAuthor4();
+        ensureAuthor5();
+        ensureAuthor6();
+        ensureIsAuthorOfPublication();
+        ensurePublication1();
+        ensurePublication2();
         context.turnOffAuthorisationSystem();
 
         // Add three Authors to publication1, with regular MDVs in between
@@ -2677,6 +3272,19 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void changeLeftItemInUseForPlaceRelationshipInTheMiddleWithMetadataTest_ignoreOtherRels() throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureAuthor3();
+        ensureAuthor4();
+        ensureAuthor5();
+        ensureAuthor6();
+        ensureIsAuthorOfPublication();
+        ensureIsProjectOfPublication();
+        ensureProject1();
+        ensureProject2();
+        ensureProject3();
+        ensurePublication1();
+        ensurePublication2();
         context.turnOffAuthorisationSystem();
 
         // Add three Authors to publication1, with regular MDVs in between
@@ -2752,6 +3360,15 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void changeLeftItemInUseForPlaceRelationshipAtTheEndWithMetadataTest() throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureAuthor3();
+        ensureAuthor4();
+        ensureAuthor5();
+        ensureAuthor6();
+        ensureIsAuthorOfPublication();
+        ensurePublication1();
+        ensurePublication2();
         context.turnOffAuthorisationSystem();
 
         // Add three Authors to publication1, with regular MDVs in between
@@ -2802,6 +3419,15 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void changeRightItemInUseForPlaceRelationshipAtTheStartNoMetadataTest() throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureIsAuthorOfPublication();
+        ensurePublication1();
+        ensurePublication2();
+        ensurePublication3();
+        ensurePublication4();
+        ensurePublication5();
+        ensurePublication6();
         context.turnOffAuthorisationSystem();
 
         // Add three Publications to author1, appending to the end
@@ -2834,6 +3460,15 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void changeRightItemInUseForPlaceRelationshipInTheMiddleNoMetadataTest() throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureIsAuthorOfPublication();
+        ensurePublication1();
+        ensurePublication2();
+        ensurePublication3();
+        ensurePublication4();
+        ensurePublication5();
+        ensurePublication6();
         context.turnOffAuthorisationSystem();
 
         // Add three Publications to author1, appending to the end
@@ -2866,6 +3501,17 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void changeRightItemInUseForPlaceRelationshipInTheMiddleNoMetadataTest_ignoreOtherRels() throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureIsAuthorOfPublication();
+        ensureIsProjectOfPerson();
+        ensureProject1();
+        ensurePublication1();
+        ensurePublication2();
+        ensurePublication3();
+        ensurePublication4();
+        ensurePublication5();
+        ensurePublication6();
         context.turnOffAuthorisationSystem();
 
         // Add three Publications to author1, appending to the end
@@ -2911,6 +3557,15 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void changeRightItemInUseForPlaceRelationshipAtTheEndNoMetadataTest() throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureIsAuthorOfPublication();
+        ensurePublication1();
+        ensurePublication2();
+        ensurePublication3();
+        ensurePublication4();
+        ensurePublication5();
+        ensurePublication6();
         context.turnOffAuthorisationSystem();
 
         // Add three Publications to author1, appending to the end
@@ -2943,6 +3598,15 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void changeLeftItemInNonUseForPlaceRelationshipAtTheStart() throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureIsProjectOfPerson();
+        ensureProject1();
+        ensureProject2();
+        ensureProject3();
+        ensureProject4();
+        ensureProject5();
+        ensureProject6();
         context.turnOffAuthorisationSystem();
 
         // Add three Projects to author1, appending to the end
@@ -2975,6 +3639,15 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void changeLeftItemInNonUseNonForPlaceRelationshipInTheMiddle() throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureIsProjectOfPerson();
+        ensureProject1();
+        ensureProject2();
+        ensureProject3();
+        ensureProject4();
+        ensureProject5();
+        ensureProject6();
         context.turnOffAuthorisationSystem();
 
         // Add three Projects to author1, appending to the end
@@ -3007,6 +3680,15 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void changeLeftItemInNonUseForPlaceRelationshipAtTheEnd() throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureIsProjectOfPerson();
+        ensureProject1();
+        ensureProject2();
+        ensureProject3();
+        ensureProject4();
+        ensureProject5();
+        ensureProject6();
         context.turnOffAuthorisationSystem();
 
         // Add three Projects to author1, appending to the end
@@ -3039,6 +3721,15 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void changeRightItemInUseNonForPlaceRelationshipAtTheStartTest() throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureAuthor3();
+        ensureAuthor4();
+        ensureAuthor5();
+        ensureAuthor6();
+        ensureIsProjectOfPerson();
+        ensureProject1();
+        ensureProject2();
         context.turnOffAuthorisationSystem();
 
         // Add three Authors to project1, appending to the end
@@ -3071,6 +3762,15 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void changeRightItemInNonUseForPlaceRelationshipInTheMiddleTest() throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureAuthor3();
+        ensureAuthor4();
+        ensureAuthor5();
+        ensureAuthor6();
+        ensureIsProjectOfPerson();
+        ensureProject1();
+        ensureProject2();
         context.turnOffAuthorisationSystem();
 
         // Add three Authors to project1, appending to the end
@@ -3103,6 +3803,19 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void changeRightItemInNonUseForPlaceRelationshipInTheMiddleTest_ignoreOtherRels() throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureAuthor3();
+        ensureAuthor4();
+        ensureAuthor5();
+        ensureAuthor6();
+        ensureIsProjectOfPerson();
+        ensureIsProjectOfPublication();
+        ensureProject1();
+        ensureProject2();
+        ensureProject3();
+        ensurePublication1();
+        ensurePublication2();
         context.turnOffAuthorisationSystem();
 
         // Add three Authors to project1, appending to the end
@@ -3154,6 +3867,15 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void changeRightItemInNonUseForPlaceRelationshipAtTheEndTest() throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureAuthor3();
+        ensureAuthor4();
+        ensureAuthor5();
+        ensureAuthor6();
+        ensureIsProjectOfPerson();
+        ensureProject1();
+        ensureProject2();
         context.turnOffAuthorisationSystem();
 
         // Add three Authors to project1, appending to the end
@@ -3186,6 +3908,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void changeLeftItemInNonUseForPlaceRelationshipAtTheStartToSameItemNoChanges() throws Exception {
+        ensureAuthor1();
+        ensureIsProjectOfPerson();
+        ensureProject1();
+        ensureProject2();
+        ensureProject3();
         context.turnOffAuthorisationSystem();
 
         // Add three Projects to author1, appending to the end
@@ -3207,6 +3934,11 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void changeRightItemInNonUseForPlaceRelationshipAtTheStartToSameItemNoChanges() throws Exception {
+        ensureAuthor1();
+        ensureIsProjectOfPerson();
+        ensureProject1();
+        ensureProject2();
+        ensureProject3();
         context.turnOffAuthorisationSystem();
 
         // Add three Projects to author1, appending to the end
@@ -3228,6 +3960,15 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void changeLeftItemInNonUseForPlaceRelationshipAtTheStartWithSiblingsInOldLeftItem() throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureAuthor4();
+        ensureAuthor5();
+        ensureAuthor6();
+        ensureIsProjectOfPerson();
+        ensureProject1();
+        ensureProject2();
+        ensureProject3();
         context.turnOffAuthorisationSystem();
 
         // Add three Projects to author1, appending to the end
@@ -3260,6 +4001,15 @@ public class RelationshipServiceImplPlaceTest extends AbstractUnitTest {
 
     @Test
     public void changeRightItemInNonUseForPlaceRelationshipAtTheStartWithSiblingsInOldRightItem() throws Exception {
+        ensureAuthor1();
+        ensureAuthor2();
+        ensureAuthor3();
+        ensureIsProjectOfPerson();
+        ensureProject1();
+        ensureProject2();
+        ensureProject4();
+        ensureProject5();
+        ensureProject6();
         context.turnOffAuthorisationSystem();
 
         // Add three Authors to project1, appending to the end

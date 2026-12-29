@@ -104,9 +104,9 @@ public class HttpConnectionPoolServiceTest
     @Test
     public void testGetClientWithDefaultServiceUnavailableRetryStrategy()
             throws IOException, URISyntaxException {
-        ServiceUnavailableRetryStrategy retryStrategy = new DefaultServiceUnavailableRetryStrategy(3, 2000);
+        ServiceUnavailableRetryStrategy retryStrategy = new DefaultServiceUnavailableRetryStrategy(3, 50);
         configurationService.setProperty("grobid.client.maxRetries", 3);
-        configurationService.setProperty("grobid.client.retryInterval", 2000);
+        configurationService.setProperty("grobid.client.retryInterval", 50);
         configurationService.setProperty("grobid.service.url", "http://localhost:8070");
         HttpConnectionPoolService instance = new HttpConnectionPoolService("grobid");
         instance.configurationService = configurationService;

@@ -624,11 +624,14 @@ public class DSpaceConfigurationServiceTest {
         // NOTE: If this fails, then somehow the configuration reloaded *immediately*
         assertEquals("D-space", dscs.getProperty("prop.to.auto.reload"));
 
-        // Wait now for 3 seconds
-        Thread.sleep(3_000);
+        // Poll until the property reloads (reload time is set in config-definition.xml to 2 seconds)
+        long deadline = System.currentTimeMillis() + 5_000;
+        while (!"DSpace".equals(dscs.getProperty("prop.to.auto.reload"))
+                && System.currentTimeMillis() < deadline) {
+            Thread.sleep(100);
+        }
 
         // Check again. Property should have reloaded
-        // NOTE: reload time is set in config-definition.xml to reload every 2 seconds
         assertEquals("DSpace", dscs.getProperty("prop.to.auto.reload"));
 
         // Restore our test local.properties file to original content
