@@ -7,6 +7,7 @@
  */
 package org.dspace.authorize;
 
+import org.dspace.kernel.DSpaceKernel;
 import org.dspace.services.ConfigurationService;
 import org.dspace.utils.DSpace;
 
@@ -23,6 +24,11 @@ public class AuthorizeConfiguration {
     private static ConfigurationService configurationService;
 
     /**
+     * The kernel the cached {@link ConfigurationService} belongs to.
+     */
+    private static DSpaceKernel kernel;
+
+    /**
      * Default constructor
      */
     private AuthorizeConfiguration() { }
@@ -32,10 +38,13 @@ public class AuthorizeConfiguration {
      * called at the start of each method
      */
     private synchronized static void init() {
-        if (configurationService != null) {
+        DSpace dspace = new DSpace();
+        DSpaceKernel currentKernel = dspace.getKernel();
+        if (configurationService != null && kernel == currentKernel) {
             return;
         }
-        configurationService = new DSpace().getConfigurationService();
+        configurationService = dspace.getConfigurationService();
+        kernel = currentKernel;
     }
     /**
      * Are community admins allowed to create new, not strictly community
