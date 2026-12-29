@@ -199,6 +199,12 @@ public class AbstractIntegrationTest extends AbstractUnitTest {
                         .getDeclaredField("lastCheckedMillis");
                 lastCheckedField.setAccessible(true);
                 lastCheckedField.setLong(detector, 0L);
+                // Force the next check to report a change even if this detector has not recorded a
+                // baseline modification time yet. A zero value would only initialize the baseline.
+                Field lastModifiedField = FileHandlerReloadingDetector.class
+                        .getDeclaredField("lastModifiedMillis");
+                lastModifiedField.setAccessible(true);
+                lastModifiedField.setLong(detector, 1L);
                 return;
             }
             for (Field field : detector.getClass().getDeclaredFields()) {
