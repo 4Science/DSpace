@@ -68,26 +68,29 @@ public class RelationshipMetadataServiceImpl implements RelationshipMetadataServ
                                                                    boolean enableVirtualMetadata) {
         List<RelationshipMetadataValue> fullMetadataValueList = new LinkedList<>();
         try {
-            EntityType entityType = itemService.getEntityType(context, item);
-            if (entityType != null) {
-                // NOTE: The following code will add metadata fields of type relation.*.latestForDiscovery
-                //       (e.g. relation.isAuthorOfPublication.latestForDiscovery).
-                //       These fields contain the UUIDs of the items that have a relationship with current item,
-                //       from the perspective of the other item. In other words, given a relationship with this item,
-                //       the current item should have "latest status" in order for the other item to appear in
-                //       relation.*.latestForDiscovery fields.
-                fullMetadataValueList.addAll(findLatestForDiscoveryMetadataValues(context, item, entityType));
+            // NOTE: The following code will, among other things,
+            //       add metadata fields of type relation.* (e.g. relation.isAuthorOfPublication).
+            //       These fields contain the UUIDs of the items that have a relationship with current item,
+            //       from the perspective of this item. In other words, given a relationship with this item,
+            //       the other item should have "latest status" in order to appear in relation.* fields.
+            List<Relationship> relationships = relationshipService.findByItem(context, item, -1, -1, true);
 
-                // NOTE: The following code will, among other things,
-                //       add metadata fields of type relation.* (e.g. relation.isAuthorOfPublication).
-                //       These fields contain the UUIDs of the items that have a relationship with current item,
-                //       from the perspective of this item. In other words, given a relationship with this item,
-                //       the other item should have "latest status" in order to appear in relation.* fields.
-                List<Relationship> relationships = relationshipService.findByItem(context, item, -1, -1, true);
-                for (Relationship relationship : relationships) {
-                    fullMetadataValueList
-                        .addAll(findRelationshipMetadataValueForItemRelationship(context, item, entityType.getLabel(),
-                                relationship, enableVirtualMetadata));
+            if (!relationships.isEmpty()) {
+                EntityType entityType = itemService.getEntityType(context, item);
+                if (entityType != null) {
+                    // NOTE: The following code will add metadata fields of type relation.*.latestForDiscovery
+                    //       (e.g. relation.isAuthorOfPublication.latestForDiscovery).
+                    //       These fields contain the UUIDs of the items that have a relationship with current item,
+                    //       from the perspective of the other item. In other words, given a relationship with this item,
+                    //       the current item should have "latest status" in order for the other item to appear in
+                    //       relation.*.latestForDiscovery fields.
+                    fullMetadataValueList.addAll(findLatestForDiscoveryMetadataValues(context, item, entityType));
+
+                    for (Relationship relationship : relationships) {
+                        fullMetadataValueList
+                            .addAll(findRelationshipMetadataValueForItemRelationship(context, item, entityType.getLabel(),
+                                    relationship, enableVirtualMetadata));
+                    }
                 }
 
             }

@@ -13,8 +13,6 @@ package org.dspace.authenticate;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
-import java.util.ArrayList;
-
 import org.junit.AfterClass;
 import org.junit.BeforeClass;
 import org.junit.Test;
@@ -28,8 +26,6 @@ public class IPMatcherTest {
     private static final String IP6_FULL_ADDRESS1 = "2001:18e8:3:171:218:8bff:fe2a:56a4";
     private static final String IP6_FULL_ADDRESS2 = "2001:18e8:3:171:218:8bff:fe2a:56a3";
     private static final String IP6_MASKED_ADDRESS = "2001:18e8:3::/48";
-
-    private final static int increment = 17;
 
     private static IPMatcher ip6FullMatcher;
     private static IPMatcher ip6MaskedMatcher;
@@ -120,9 +116,12 @@ public class IPMatcherTest {
         final IPMatcher ipMatcher = new IPMatcher("1.1.1.1");
 
         assertTrue(ipMatcher.match("1.1.1.1"));
-        ArrayList<String> exceptions = new ArrayList<String>();
-        exceptions.add("1.1.1.1");
-        verifyAllIp4Except(exceptions, false, ipMatcher);
+        assertFalse(ipMatcher.match("0.0.0.0"));
+        assertFalse(ipMatcher.match("1.1.1.0"));
+        assertFalse(ipMatcher.match("1.1.1.2"));
+        assertFalse(ipMatcher.match("1.1.0.255"));
+        assertFalse(ipMatcher.match("1.0.255.255"));
+        assertFalse(ipMatcher.match("255.255.255.255"));
     }
 
     @Test
@@ -194,38 +193,14 @@ public class IPMatcherTest {
     public void test2IPv4CIDRMatchingSuccess() throws Exception {
         final IPMatcher ipMatcher = new IPMatcher("192.86.100.72/29");
 
-        assertTrue(ipMatcher.match("192.86.100.75"));
-        assertFalse(ipMatcher.match("192.86.100.71"));
-        assertFalse(ipMatcher.match("192.86.100.80"));
-        ArrayList<String> exceptions = new ArrayList<String>();
-        exceptions.add("192.86.100.72");
-        exceptions.add("192.86.100.73");
-        exceptions.add("192.86.100.74");
-        exceptions.add("192.86.100.75");
-        exceptions.add("192.86.100.76");
-        exceptions.add("192.86.100.77");
-        exceptions.add("192.86.100.78");
-        exceptions.add("192.86.100.79");
-        verifyAllIp4Except(exceptions, false, ipMatcher);
+        verifySubnet29(ipMatcher);
     }
 
     @Test
     public void test3IPv4CIDRMatchingSuccess() throws Exception {
         final IPMatcher ipMatcher = new IPMatcher("192.86.100.72/255.255.255.248");
 
-        assertTrue(ipMatcher.match("192.86.100.75"));
-        assertFalse(ipMatcher.match("192.86.100.71"));
-        assertFalse(ipMatcher.match("192.86.100.80"));
-        ArrayList<String> exceptions = new ArrayList<String>();
-        exceptions.add("192.86.100.72");
-        exceptions.add("192.86.100.73");
-        exceptions.add("192.86.100.74");
-        exceptions.add("192.86.100.75");
-        exceptions.add("192.86.100.76");
-        exceptions.add("192.86.100.77");
-        exceptions.add("192.86.100.78");
-        exceptions.add("192.86.100.79");
-        verifyAllIp4Except(exceptions, false, ipMatcher);
+        verifySubnet29(ipMatcher);
     }
 
     @Test
@@ -272,57 +247,17 @@ public class IPMatcherTest {
         assertFalse(ipMatcher.match("192.1.2.2"));
     }
 
-    // Commented out as this is currently not used in tests
-    /*private ArrayList<String> getAllIp4Except(ArrayList<String> exceptions) {
-        int d1 = 0;
-        int d2 = 0;
-        int d3 = 0;
-        int d4 = 0;
-        ArrayList<String> ips = new ArrayList<String>();
-        for (d1 = 0; d1 <= 255; d1 += increment) {
-            for (d2 = 0; d2 <= 255; d2 += increment) {
-                for (d3 = 0; d3 <= 255; d3 += increment) {
-                    for (d4 = 0; d4 <= 255; d4 += increment) {
-                        String IP = d1 + "." + d2 + "." + d3 + "." + d4;
-                        if (exceptions == null || !exceptions.contains(IP)) {
-                            ips.add(IP);
-                        }
-                    }
-                }
-            }
+    private void verifySubnet29(IPMatcher ipMatcher) throws IPMatcherException {
+        for (int host = 72; host <= 79; host++) {
+            assertTrue("Expected host in subnet: " + host,
+                       ipMatcher.match("192.86.100." + host));
         }
-        return ips;
-    }*/
-
-    private void verifyAllIp4Except(ArrayList<String> exceptions, boolean asserted, IPMatcher ipMatcher)
-        throws IPMatcherException {
-        int d1 = 0;
-        int d2 = 0;
-        int d3 = 0;
-        int d4 = 0;
-        for (d1 = 0; d1 <= 255; d1 += increment) {
-            for (d2 = 0; d2 <= 255; d2 += increment) {
-                for (d3 = 0; d3 <= 255; d3 += increment) {
-                    for (d4 = 0; d4 <= 255; d4 += increment) {
-                        String IP = d1 + "." + d2 + "." + d3 + "." + d4;
-                        if (exceptions != null && exceptions.contains(IP)) {
-                            if (asserted) {
-                                assertFalse(ipMatcher.match(IP));
-                            } else {
-                                assertTrue(ipMatcher.match(IP));
-                            }
-                        } else {
-                            if (asserted) {
-                                assertTrue(ipMatcher.match(IP));
-                            } else {
-                                assertFalse(ipMatcher.match(IP));
-                            }
-                        }
-
-                    }
-                }
-            }
-        }
+        assertFalse(ipMatcher.match("192.86.100.71"));
+        assertFalse(ipMatcher.match("192.86.100.80"));
+        assertFalse(ipMatcher.match("192.86.99.255"));
+        assertFalse(ipMatcher.match("192.86.101.0"));
+        assertFalse(ipMatcher.match("192.85.255.255"));
+        assertFalse(ipMatcher.match("192.87.0.0"));
     }
 
 

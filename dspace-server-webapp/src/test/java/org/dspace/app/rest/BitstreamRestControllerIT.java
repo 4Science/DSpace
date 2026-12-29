@@ -1660,6 +1660,7 @@ public class BitstreamRestControllerIT extends AbstractControllerIntegrationTest
 
     @Test
     public void restrictedBitstreamWithAccessTokenTest() throws Exception {
+        configurationService.setProperty("request.item.grant.link.filesize", "1");
         context.turnOffAuthorisationSystem();
 
         EPerson eperson2 = EPersonBuilder.createEPerson(context)
@@ -1682,8 +1683,8 @@ public class BitstreamRestControllerIT extends AbstractControllerIntegrationTest
 
         Item item;
 
-        // Create large bitstream over threshold
-        byte[] bytes = new byte[21 * 1024 * 1024]; // 21MB
+        // Create large bitstream over the 1MB threshold
+        byte[] bytes = new byte[2 * 1024 * 1024]; // 2MB
         try (InputStream is = new ByteArrayInputStream(bytes)) {
 
             item = ItemBuilder.createItem(context, col1)
