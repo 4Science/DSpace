@@ -38,8 +38,9 @@ permissions:
   actions: read   # to read timing artifacts from a previous run
 
 jobs:
-  # Decide how to split Integration Tests, based on timings collected from the
-  # previous successful run (or the committed baseline when no timings exist yet).
+  # Decide how to split Integration Tests, based on per-class median timings from
+  # recent successful runs and calibrated shard overhead, or on the committed
+  # baseline when no timing history exists yet.
   plan-it-shards:
     runs-on: ubuntu-latest
     outputs:
@@ -61,21 +62,42 @@ jobs:
         run: |
           set -euo pipefail
           out=/tmp/previous-it-timings
+          rm -rf "$out"
           mkdir -p "$out"
-          prev_run=$(gh run list --repo "$REPO" --workflow build.yml --branch "$BRANCH" \
+          prev_runs=$(gh run list --repo "$REPO" --workflow build.yml --branch "$BRANCH" \
             --status success --limit 20 --json databaseId,createdAt \
-            --jq "[.[] | select(.databaseId != ($CURRENT_RUN_ID | tonumber))] | sort_by(.createdAt) | reverse | .[0].databaseId // empty" \
+            --jq "[.[] | select(.databaseId != ($CURRENT_RUN_ID | tonumber))] | sort_by(.createdAt) | reverse | .[:3][] | .databaseId" \
             2>/dev/null || true)
-          if [ -z "$prev_run" ]; then
+          if [ -z "$prev_runs" ]; then
             echo "No previous successful run found; using committed baseline timings."
             exit 0
           fi
-          echo "Looking for IT timing artifacts in previous successful run $prev_run"
-          if ! gh run download "$prev_run" --repo "$REPO" --pattern 'it-timings-*' --dir "$out"; then
-            echo "Previous run has no IT timing artifacts; using committed baseline timings."
+          found=0
+          while IFS= read -r run_id; do
+            [ -n "$run_id" ] || continue
+            dest="$out/run-$run_id"
+            mkdir -p "$dest"
+            echo "Looking for IT timing artifacts in previous successful run $run_id"
+            if gh run download "$run_id" --repo "$REPO" --pattern 'it-timings-*' --dir "$dest"; then
+              if find "$dest" -type f -name '*.json' -print -quit | grep -q .; then
+                found=$((found + 1))
+                echo "Found IT timing artifacts in run $run_id"
+              else
+                echo "Run $run_id has no IT timing JSON artifacts."
+                rm -rf "$dest"
+              fi
+            else
+              echo "Run $run_id has no IT timing artifacts."
+              rm -rf "$dest"
+            fi
+          done <<< "$prev_runs"
+          if [ "$found" -eq 0 ]; then
+            echo "No timing artifacts found in recent runs; using committed baseline timings."
             find "$out" -mindepth 1 -delete
+          else
+            echo "Using timing history from $found recent run(s)."
           fi
-          find "$out" -maxdepth 3 -type f -print || true
+          find "$out" -maxdepth 4 -type f -print || true
 
       - name: Plan balanced integration test shards
         id: plan
@@ -222,7 +244,13 @@ jobs:
           submission__P__lookup__P__epo__P__consumerSecretKey: ${{ secrets.EPO_APISECRET }}
           orcid__P__clientid: ${{ secrets.ORCID_APIKEY }}
           orcid__P__clientsecret: ${{ secrets.ORCID_APISECRET }}
-        run: mvn --no-transfer-progress -V install -P-assembly -Pcoverage-report $TEST_FLAGS
+        run: |
+          start_ms=$(date +%s%3N)
+          status=0
+          mvn --no-transfer-progress -V install -P-assembly -Pcoverage-report $TEST_FLAGS || status=$?
+          end_ms=$(date +%s%3N)
+          python3 -c "print(($end_ms - $start_ms) / 1000)" > /tmp/it-maven-seconds
+          exit "$status"
 
       # Save test reports even on green runs, so per-method timings can be inspected
       # from the XML files downloaded with the artifact.
@@ -235,7 +263,11 @@ jobs:
 
       - name: Collect integration test timings (${{ matrix.label }})
         if: ${{ always() }}
-        run: python3 scripts/ci/collect_it_timings.py --reports-root . --output "/tmp/it-timings-shard-${{ matrix.shard }}.json"
+        run: >-
+          python3 scripts/ci/collect_it_timings.py
+          --reports-root .
+          --output "/tmp/it-timings-shard-${{ matrix.shard }}.json"
+          --maven-seconds-file /tmp/it-maven-seconds
 
       - name: Upload integration test timings (${{ matrix.label }})
         if: ${{ always() }}
