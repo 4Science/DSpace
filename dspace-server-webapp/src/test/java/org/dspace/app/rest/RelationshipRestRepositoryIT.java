@@ -3023,7 +3023,8 @@ public class RelationshipRestRepositoryIT extends AbstractEntityIntegrationTest 
 
         // Create entity items
         Item journal = ItemBuilder.createItem(context, journalCollection).withTitle(journalTitle).build();
-        Item journalVolume = ItemBuilder.createItem(context, journalVolumeCollection).withTitle("JournalVolume").build();
+        Item journalVolume = ItemBuilder.createItem(context, journalVolumeCollection)
+                .withTitle("JournalVolume").build();
         Item journalIssue = ItemBuilder.createItem(context, journalIssueCollection).withTitle("JournalIssue").build();
         Item publication = ItemBuilder.createItem(context, col2).withTitle("Publication").build();
 
