@@ -31,7 +31,7 @@ definitions:
           - bash scripts/ci/ensure_incremental_extension.sh
           # install runs test-compile too (skipUnitTests only disables test execution),
           # so test-classes and their incremental state are saved in the cache.
-          - mvn install -ntp -T 1C -B -P-assembly,pipeline -Drun.jvmArguments="-XX:MaxRAMPercentage=50.0 -XX:+UseStringDeduplication -XX:+UseCompressedOops -XX:+UnlockExperimentalVMOptions -XX:+UseContainerSupport" $MAVEN_ARGS
+          - mvn install -ntp -T 1C -B -P-assembly,pipeline -Drun.jvmArguments="-XX:MaxRAMPercentage=50.0 -XX:+UseG1GC -XX:MaxGCPauseMillis=1000" $MAVEN_ARGS
           - mkdir -p target/local-repo/eu/munier/maven/extensions/incremental-compiler-maven-extension
           - cp -rf ~/.m2/repository/eu/munier/maven/extensions/incremental-compiler-maven-extension/* target/local-repo/eu/munier/maven/extensions/incremental-compiler-maven-extension/
           - python3 scripts/ci/plan_it_shards.py --repo-root . --baseline scripts/ci/it-timings-baseline.json --overhead-baseline scripts/ci/it-overhead-baseline.json --shard-count 4 --output target/it-shard-matrix.json
@@ -67,7 +67,7 @@ definitions:
           - mkdir -p ~/.m2/repository
           - cp -rf target/local-repo/** ~/.m2/repository/
           - bash scripts/ci/ensure_incremental_extension.sh
-          - mvn -T 1C test -B -pl dspace-api,dspace-server-webapp,dspace-services,dspace-oai -P-assembly -nsu -ntp -Dmaven.main.skip -DuseIncrementalCompilation=false -Dtest.argLine="-XX:MaxMetaspaceSize=2g -Xmx2g -XX:+UseG1GC -XX:MaxGCPauseMillis=1000 -XX:+HeapDumpOnOutOfMemoryError -XX:+UseStringDeduplication -XX:+UseCompressedOops -XX:+UnlockExperimentalVMOptions -XX:+UseContainerSupport" -DskipUnitTests=false $MAVEN_ARGS
+          - mvn -T 1C test -B -pl dspace-api,dspace-server-webapp,dspace-services,dspace-oai -P-assembly -nsu -ntp -Dmaven.main.skip -DuseIncrementalCompilation=false -Dtest.argLine="-XX:MaxMetaspaceSize=2g -Xmx2g -XX:+UseG1GC -XX:MaxGCPauseMillis=1000 -XX:+HeapDumpOnOutOfMemoryError" -DskipUnitTests=false $MAVEN_ARGS
         test_reports:
           junit:
             - dspace-api/target/surefire-reports/*.xml
@@ -272,6 +272,10 @@ definitions:
               type: scoped
               paths:
                 - target/it-timings-shard-1.json
+            - name: "Runner performance shard 1"
+              type: scoped
+              paths:
+                - target/runner-perf/shard-1-*
             - name: "Crash files"
               type: scoped
               paths:
@@ -317,6 +321,10 @@ definitions:
               type: scoped
               paths:
                 - target/it-timings-shard-2.json
+            - name: "Runner performance shard 2"
+              type: scoped
+              paths:
+                - target/runner-perf/shard-2-*
             - name: "Crash files"
               type: scoped
               paths:
@@ -362,6 +370,10 @@ definitions:
               type: scoped
               paths:
                 - target/it-timings-shard-3.json
+            - name: "Runner performance shard 3"
+              type: scoped
+              paths:
+                - target/runner-perf/shard-3-*
             - name: "Crash files"
               type: scoped
               paths:
@@ -407,6 +419,10 @@ definitions:
               type: scoped
               paths:
                 - target/it-timings-shard-4.json
+            - name: "Runner performance shard 4"
+              type: scoped
+              paths:
+                - target/runner-perf/shard-4-*
             - name: "Crash files"
               type: scoped
               paths:
@@ -590,6 +606,22 @@ definitions:
           - git commit -am "Enable test environment for ${BRANCH_NAME}" || echo "No changes to commit"
           - git push
 
+    - step: &runner-performance
+        runs-on:
+          - self.hosted
+          - linux.arm64
+          - arm64.group
+        name: runner-performance
+        size: 2x
+        script:
+          - bash scripts/ci/runner_perf_probe.sh target/runner-perf/runner-report.txt
+        artifacts:
+          upload:
+            - name: "Runner performance report"
+              type: scoped
+              paths:
+                - target/runner-perf/**
+
     - step: &check-branch-name-allowed
         name: Check allowed branch name
         image: alpine:latest
@@ -667,6 +699,8 @@ pipelines:
   custom:
     install:
       - step: *install
+    runner-performance:
+      - step: *runner-performance
     integration-tests-with-test-jars:
       - step: *integration-tests-with-test-jars
     integration-dspace-api:
