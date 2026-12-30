@@ -24,8 +24,69 @@ echo "Shard ${shard_index} estimated duration: ${estimated_seconds}s (tests ${es
 echo "Shard ${shard_index} test classes: ${it_test}"
 
 repo_root="$(pwd)"
-gc_log="${repo_root}/target/runner-perf/shard-${shard_index}-gc.log"
-jvm_args="${IT_JVM_ARGS:--XX:MaxMetaspaceSize=2g -Xmx3g -Xms1g -XX:+UseG1GC -XX:MaxGCPauseMillis=1000 -XX:+HeapDumpOnOutOfMemoryError -Xlog:gc*:file=${gc_log}:time,uptime,level,tags}"
+fork_count="${IT_FORK_COUNT:-2}"
+if ! [[ "$fork_count" =~ ^[1-9][0-9]*$ ]]; then
+  echo "ERROR: IT_FORK_COUNT must be a positive integer, got '${fork_count}'" >&2
+  exit 2
+fi
+
+maven_fork_args=("-Dit.forkCount=${fork_count}")
+if [ "$fork_count" -gt 1 ]; then
+  # Failsafe runs each fork in its own JVM, but the test environment (H2 DB,
+  # embedded Solr cores and uploads) lives on disk. Give every fork an
+  # isolated copy of the testEnvironment.zip content and point dspace.dir at
+  # the copy matching ${surefire.forkNumber}.
+  testing_root="${repo_root}/target/it-forks"
+  rm -rf "$testing_root"
+  mkdir -p "${testing_root}/base"
+  find_test_env_zip() {
+    local root="$1"
+    [ -d "$root" ] || return 0
+    find "$root" -type f -name 'dspace-parent-*-testEnvironment.zip' -printf '%T@ %p\n' 2>/dev/null \
+      | sort -n | tail -n 1 | cut -d' ' -f2- || true
+  }
+  test_env_zip="$(find_test_env_zip "${repo_root}/target/local-repo/org/dspace/dspace-parent")"
+  if [ -z "$test_env_zip" ]; then
+    test_env_zip="$(find_test_env_zip "$HOME/.m2/repository/org/dspace/dspace-parent")"
+  fi
+  if [ -z "$test_env_zip" ] || [ ! -f "$test_env_zip" ]; then
+    echo "ERROR: testEnvironment.zip not found in target/local-repo or ~/.m2" >&2
+    exit 1
+  fi
+  unzip -q "$test_env_zip" -d "${testing_root}/base"
+  if [ ! -d "${testing_root}/base/dspace" ]; then
+    echo "ERROR: ${test_env_zip} does not contain a dspace/ directory" >&2
+    exit 1
+  fi
+  IFS=',' read -r -a it_module_array <<< "$it_modules"
+  echo "Preparing ${fork_count} isolated DSpace test environments per fork for modules: ${it_modules}"
+  for module in "${it_module_array[@]}"; do
+    module_dir="${repo_root}/${module}"
+    if [ ! -d "$module_dir" ]; then
+      echo "ERROR: shard module directory not found: ${module_dir}" >&2
+      exit 1
+    fi
+    rm -rf "${module_dir}/target/it-forks"
+    for ((fork = 1; fork <= fork_count; fork++)); do
+      fork_dir="${module_dir}/target/it-forks/fork-${fork}"
+      mkdir -p "$fork_dir"
+      cp -a "${testing_root}/base/dspace" "${fork_dir}/dspace"
+      find "${fork_dir}/dspace" -name 'write.lock' -delete 2>/dev/null || true
+    done
+  done
+  rm -rf "$testing_root"
+  it_dspace_dir='${project.build.directory}/it-forks/fork-${surefire.forkNumber}/dspace'
+  maven_fork_args+=("-Dit.dspace.dir=${it_dspace_dir}")
+fi
+
+perf_dir="${repo_root}/target/runner-perf"
+if [ "$fork_count" -gt 1 ]; then
+  default_jvm_args="-XX:MaxMetaspaceSize=1g -Xmx2g -Xms1g -XX:+UseG1GC -XX:MaxGCPauseMillis=1000 -XX:+HeapDumpOnOutOfMemoryError -Xlog:gc*:file=${perf_dir}/shard-${shard_index}-gc-%p.log:time,uptime,level,tags"
+else
+  default_jvm_args="-XX:MaxMetaspaceSize=2g -Xmx3g -Xms1g -XX:+UseG1GC -XX:MaxGCPauseMillis=1000 -XX:+HeapDumpOnOutOfMemoryError -Xlog:gc*:file=${perf_dir}/shard-${shard_index}-gc-%p.log:time,uptime,level,tags"
+fi
+jvm_args="${IT_JVM_ARGS:-$default_jvm_args}"
+echo "Shard ${shard_index} fork count: ${fork_count}"
 echo "Shard ${shard_index} JVM args: ${jvm_args}"
 
 start_ms="$(date +%s%3N)"
@@ -35,6 +96,7 @@ python3 scripts/ci/run_with_perf.py \
   --output "target/runner-perf/shard-${shard_index}-runtime.json" -- \
   mvn verify -pl "$it_modules" -nsu -ntp -Dmaven.main.skip -DuseIncrementalCompilation=true \
     -Dit.test="$it_test" -DskipUnitTests=true -DskipIntegrationTests=false -B \
+    "${maven_fork_args[@]}" \
     -Denforcer.skip=true -Dcheckstyle.skip=true -Dlicense.skip=true -Dxml.skip=true \
     -Djacoco.skip=true -Dmaven.source.skip=true -Dmaven.javadoc.skip=true \
     -Dsurefire.rerunFailingTestsCount=2 \
