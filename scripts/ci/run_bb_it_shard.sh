@@ -23,7 +23,9 @@ echo "Shard ${shard_index}: modules=${it_modules}"
 echo "Shard ${shard_index} estimated duration: ${estimated_seconds}s (tests ${estimated_test_seconds}s + overhead ${estimated_overhead_seconds}s)"
 echo "Shard ${shard_index} test classes: ${it_test}"
 
-jvm_args="${IT_JVM_ARGS:--XX:MaxMetaspaceSize=2g -Xmx3g -Xms1g -XX:+UseG1GC -XX:MaxGCPauseMillis=1000 -XX:+HeapDumpOnOutOfMemoryError -Xlog:gc*:file=target/runner-perf/shard-${shard_index}-gc.log:time,uptime,level,tags}"
+repo_root="$(pwd)"
+gc_log="${repo_root}/target/runner-perf/shard-${shard_index}-gc.log"
+jvm_args="${IT_JVM_ARGS:--XX:MaxMetaspaceSize=2g -Xmx3g -Xms1g -XX:+UseG1GC -XX:MaxGCPauseMillis=1000 -XX:+HeapDumpOnOutOfMemoryError -Xlog:gc*:file=${gc_log}:time,uptime,level,tags}"
 echo "Shard ${shard_index} JVM args: ${jvm_args}"
 
 start_ms="$(date +%s%3N)"
