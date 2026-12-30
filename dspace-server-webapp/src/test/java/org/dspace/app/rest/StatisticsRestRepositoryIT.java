@@ -84,6 +84,7 @@ import org.dspace.app.rest.repository.StatisticsRestRepository;
 import org.dspace.app.rest.test.AbstractControllerIntegrationTest;
 import org.dspace.app.rest.utils.UsageReportUtils;
 import org.dspace.authorize.service.AuthorizeService;
+import org.dspace.builder.AbstractBuilder;
 import org.dspace.builder.BitstreamBuilder;
 import org.dspace.builder.CollectionBuilder;
 import org.dspace.builder.CommunityBuilder;
@@ -3078,6 +3079,7 @@ public class StatisticsRestRepositoryIT extends AbstractControllerIntegrationTes
         pointCountry.addValue("views", 8);
         pointCountry.setIdAndLabel(Locale.US.getCountry(), Locale.US.getDisplayCountry(context.getCurrentLocale()));
 
+        AbstractBuilder.flushBatch();
         getClient(adminToken)
             .perform(get("/api/statistics/usagereports/search/object")
                          .param("category", "collection-downloadReports")
@@ -3363,6 +3365,7 @@ public class StatisticsRestRepositoryIT extends AbstractControllerIntegrationTes
         pointCountry.addValue("views", 8);
         pointCountry.setIdAndLabel(Locale.US.getCountry(), Locale.US.getDisplayCountry(context.getCurrentLocale()));
 
+        AbstractBuilder.flushBatch();
         getClient(adminToken)
             .perform(get("/api/statistics/usagereports/search/object")
                          .param("category", "community-downloadReports")
