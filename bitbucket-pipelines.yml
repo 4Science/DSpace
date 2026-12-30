@@ -34,7 +34,7 @@ definitions:
           - mvn install -ntp -T 1C -B -P-assembly,pipeline -Drun.jvmArguments="-XX:MaxRAMPercentage=50.0 -XX:+UseG1GC -XX:MaxGCPauseMillis=1000" $MAVEN_ARGS
           - mkdir -p target/local-repo/eu/munier/maven/extensions/incremental-compiler-maven-extension
           - cp -rf ~/.m2/repository/eu/munier/maven/extensions/incremental-compiler-maven-extension/* target/local-repo/eu/munier/maven/extensions/incremental-compiler-maven-extension/
-          - python3 scripts/ci/plan_it_shards.py --repo-root . --baseline scripts/ci/it-timings-baseline.json --overhead-baseline scripts/ci/it-overhead-baseline.json --shard-count 4 --output target/it-shard-matrix.json
+          - python3 scripts/ci/plan_it_shards.py --repo-root . --baseline scripts/ci/it-timings-baseline.json --overhead-baseline scripts/ci/it-overhead-baseline.json --timings-dir .ci-cache/it-timings --shard-count 4 --output target/it-shard-matrix.json
           - bash scripts/ci/incremental_cache.sh save
         artifacts:
           - target/local-repo/**
@@ -269,7 +269,7 @@ definitions:
                 - dspace/modules/server/target/failsafe-reports/*-output.txt
               capture-on: failed
             - name: "Integration Test: timings shard 1"
-              type: scoped
+              type: shared
               paths:
                 - target/it-timings-shard-1.json
             - name: "Runner performance shard 1"
@@ -318,7 +318,7 @@ definitions:
                 - dspace/modules/server/target/failsafe-reports/*-output.txt
               capture-on: failed
             - name: "Integration Test: timings shard 2"
-              type: scoped
+              type: shared
               paths:
                 - target/it-timings-shard-2.json
             - name: "Runner performance shard 2"
@@ -367,7 +367,7 @@ definitions:
                 - dspace/modules/server/target/failsafe-reports/*-output.txt
               capture-on: failed
             - name: "Integration Test: timings shard 3"
-              type: scoped
+              type: shared
               paths:
                 - target/it-timings-shard-3.json
             - name: "Runner performance shard 3"
@@ -416,7 +416,7 @@ definitions:
                 - dspace/modules/server/target/failsafe-reports/*-output.txt
               capture-on: failed
             - name: "Integration Test: timings shard 4"
-              type: scoped
+              type: shared
               paths:
                 - target/it-timings-shard-4.json
             - name: "Runner performance shard 4"
@@ -429,6 +429,31 @@ definitions:
                 - ./**/*.dump
                 - ./**/*.dumpstream
               capture-on: failed
+
+    - step: &collect-it-timings
+        runs-on:
+          - self.hosted
+          - linux.arm64
+          - arm64.group
+        name: collect-it-timings
+        size: 1x
+        caches:
+          - maven-incremental-cache
+        script:
+          - *setEnv
+          - bash scripts/ci/ensure_python3.sh
+          - python3 scripts/ci/update_it_timings.py --artifacts-dir target --timings-dir .ci-cache/it-timings --keep 5
+        artifacts:
+          download:
+            - "Integration Test: timings shard 1"
+            - "Integration Test: timings shard 2"
+            - "Integration Test: timings shard 3"
+            - "Integration Test: timings shard 4"
+          upload:
+            - name: "IT timings history"
+              type: scoped
+              paths:
+                - .ci-cache/it-timings/*.json
 
     - step: &build-and-push
         runs-on:
@@ -670,10 +695,12 @@ pipelines:
       - step: *check-branch-name-allowed
       - step: *install
       - parallel: *parallel-test-steps
+      - step: *collect-it-timings
     'dspace-cris-20*_02_x':
       - step: *check-branch-name-allowed
       - step: *install
       - parallel: *parallel-test-steps
+      - step: *collect-it-timings
       - parallel: *parallel-build-and-push
       - step: *deploy-on-dev
       - step: *deploy-on-staging
@@ -681,6 +708,7 @@ pipelines:
       - step: *check-branch-name-allowed
       - step: *install
       - parallel: *parallel-test-steps
+      - step: *collect-it-timings
       - parallel: *parallel-build-and-push
       - step: *deploy-on-dev
       - step: *deploy-on-staging
@@ -689,6 +717,7 @@ pipelines:
       - step: *check-branch-name-allowed
       - step: *install
       - parallel: *parallel-test-steps
+      - step: *collect-it-timings
       - parallel: *parallel-build-and-push
       - step: *deploy-on-test
 
@@ -696,6 +725,7 @@ pipelines:
     '**':
       - step: *install
       - parallel: *parallel-test-steps
+      - step: *collect-it-timings
   custom:
     install:
       - step: *install
