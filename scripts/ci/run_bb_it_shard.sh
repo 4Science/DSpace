@@ -8,12 +8,17 @@ bash scripts/ci/ensure_python3.sh
 mkdir -p "$HOME/.m2/repository"
 cp -rf target/local-repo/. "$HOME/.m2/repository/"
 bash scripts/ci/ensure_incremental_extension.sh
+bash scripts/ci/incremental_cache.sh restore
 
 matrix="target/it-shard-matrix.json"
 it_test="$(python3 scripts/ci/select_it_shard.py --matrix "$matrix" --shard "$shard_index" --field it_test)"
 it_modules="$(python3 scripts/ci/select_it_shard.py --matrix "$matrix" --shard "$shard_index" --field modules)"
+estimated_seconds="$(python3 scripts/ci/select_it_shard.py --matrix "$matrix" --shard "$shard_index" --field estimated_seconds)"
+estimated_test_seconds="$(python3 scripts/ci/select_it_shard.py --matrix "$matrix" --shard "$shard_index" --field estimated_test_seconds)"
+estimated_overhead_seconds="$(python3 scripts/ci/select_it_shard.py --matrix "$matrix" --shard "$shard_index" --field estimated_overhead_seconds)"
 
 echo "Shard ${shard_index}: modules=${it_modules}"
+echo "Shard ${shard_index} estimated duration: ${estimated_seconds}s (tests ${estimated_test_seconds}s + overhead ${estimated_overhead_seconds}s)"
 echo "Shard ${shard_index} test classes: ${it_test}"
 
 start_ms="$(date +%s%3N)"
@@ -25,8 +30,10 @@ mvn verify -pl "$it_modules" -nsu -ntp -Dmaven.main.skip -DuseIncrementalCompila
   $MAVEN_ARGS || status=$?
 end_ms="$(date +%s%3N)"
 
+actual_seconds=$(( (end_ms - start_ms) / 1000 ))
+echo "Shard ${shard_index} actual duration: ${actual_seconds}s (estimated ${estimated_seconds}s)"
 mkdir -p target
-echo $(( (end_ms - start_ms) / 1000 )) > target/maven-seconds.txt
+echo "${actual_seconds}" > target/maven-seconds.txt
 python3 scripts/ci/collect_it_timings.py \
   --reports-root . \
   --output "target/it-timings-shard-${shard_index}.json" \

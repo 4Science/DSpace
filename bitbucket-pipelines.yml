@@ -29,6 +29,8 @@ definitions:
           - bash scripts/ci/ensure_python3.sh
           - bash scripts/ci/incremental_cache.sh restore
           - bash scripts/ci/ensure_incremental_extension.sh
+          # install runs test-compile too (skipUnitTests only disables test execution),
+          # so test-classes and their incremental state are saved in the cache.
           - mvn install -ntp -T 1C -B -P-assembly,pipeline -Drun.jvmArguments="-XX:MaxRAMPercentage=50.0 -XX:+UseStringDeduplication -XX:+UseCompressedOops -XX:+UnlockExperimentalVMOptions -XX:+UseContainerSupport" $MAVEN_ARGS
           - mkdir -p target/local-repo/eu/munier/maven/extensions/incremental-compiler-maven-extension
           - cp -rf ~/.m2/repository/eu/munier/maven/extensions/incremental-compiler-maven-extension/* target/local-repo/eu/munier/maven/extensions/incremental-compiler-maven-extension/
@@ -44,8 +46,10 @@ definitions:
           - dspace/modules/server-boot/target/**
           - dspace/modules/additions/target/classes/**
           - dspace/modules/additions/target/test-classes/**
+          - dspace/modules/additions/target/incremental-compiler/**
           - dspace/modules/server/target/classes/**
           - dspace/modules/server/target/test-classes/**
+          - dspace/modules/server/target/incremental-compiler/**
 
     - step: &unit-test-code-checks
         runs-on:
@@ -120,11 +124,13 @@ definitions:
           - docker
           - gradlewrapper-java21
           - maven-java21
+          - maven-incremental-cache
         script:
           - *setEnv
           - mkdir -p ~/.m2/repository
           - cp -rf target/local-repo/** ~/.m2/repository/
           - bash scripts/ci/ensure_incremental_extension.sh
+          - bash scripts/ci/incremental_cache.sh restore
           - mvn verify -pl dspace-api -nsu -ntp -Dmaven.main.skip -DuseIncrementalCompilation=true -DskipUnitTests=true -DskipIntegrationTests=false -B -Dsurefire.rerunFailingTestsCount=2 -Dtest.argLine="-XX:MaxMetaspaceSize=1g -Xmx1g -XX:+UseG1GC -XX:MaxGCPauseMillis=1000 -XX:+HeapDumpOnOutOfMemoryError -XX:+UseStringDeduplication -XX:+UseCompressedOops -XX:+UnlockExperimentalVMOptions -XX:+UseContainerSupport" $MAVEN_ARGS
         artifacts:
           upload:
@@ -160,12 +166,14 @@ definitions:
           - docker
           - gradlewrapper-java21
           - maven-java21
+          - maven-incremental-cache
         script:
           - *setEnv
           - #- ./dspace-api/src/test/data/dspaceFolder/bin/install_grobid.sh
           - mkdir -p ~/.m2/repository
           - cp -rf target/local-repo/** ~/.m2/repository/
           - bash scripts/ci/ensure_incremental_extension.sh
+          - bash scripts/ci/incremental_cache.sh restore
           - mvn verify -pl dspace-server-webapp -nsu -ntp -Dmaven.main.skip -DuseIncrementalCompilation=true -Dit.test=*IT,\!GenericAuthorizationFeatureIT,\!WorkspaceItemRestRepositoryIT,\!ItemImportIT,\!ItemRestRepositoryIT,\!LeftTiltedRelationshipRestRepositoryIT,\!RelationshipRestRepositoryIT,\!StatisticsRestRepositoryIT,\!DiscoveryRestControllerIT,\!PatchMetadataIT,\!VersionRestRepositoryIT,\!CollectionRestRepositoryIT,\!DiscoveryScopeBasedRestControllerIT,\!BrowsesResourceControllerIT,\!BitstreamRestRepositoryIT,\!RightTiltedRelationshipRestRepositoryIT,\!ResearcherProfileRestRepositoryIT,\!StatisticsRestSearchByCategoryRepositoryIT,\!TaskRestRepositoriesIT -DskipUnitTests=true -DskipIntegrationTests=false -B -Dsurefire.rerunFailingTestsCount=2 -Dtest.argLine="-XX:MaxMetaspaceSize=1g -Xmx2g -XX:+UseG1GC -XX:MaxGCPauseMillis=1000 -XX:+HeapDumpOnOutOfMemoryError -XX:+UseStringDeduplication -XX:+UseCompressedOops -XX:+UnlockExperimentalVMOptions -XX:+UseContainerSupport" $MAVEN_ARGS
         artifacts:
           upload:
@@ -198,11 +206,13 @@ definitions:
           - gradle-java21
           - gradlewrapper-java21
           - maven-java21
+          - maven-incremental-cache
         script:
           - *setEnv
           - mkdir -p ~/.m2/repository
           - cp -rf target/local-repo/** ~/.m2/repository/
           - bash scripts/ci/ensure_incremental_extension.sh
+          - bash scripts/ci/incremental_cache.sh restore
           - mvn verify -pl dspace-server-webapp -nsu -ntp -Dmaven.main.skip -Dit.test=GenericAuthorizationFeatureIT,WorkspaceItemRestRepositoryIT,ItemImportIT,ItemRestRepositoryIT,LeftTiltedRelationshipRestRepositoryIT,RelationshipRestRepositoryIT,StatisticsRestRepositoryIT,DiscoveryRestControllerIT,PatchMetadataIT,VersionRestRepositoryIT,CollectionRestRepositoryIT,DiscoveryScopeBasedRestControllerIT,BrowsesResourceControllerIT,BitstreamRestRepositoryIT,RightTiltedRelationshipRestRepositoryIT,ResearcherProfileRestRepositoryIT,StatisticsRestSearchByCategoryRepositoryIT,TaskRestRepositoriesIT -DskipUnitTests=true -DskipIntegrationTests=false -B -Dsurefire.rerunFailingTestsCount=2 -Dtest.argLine="-XX:MaxMetaspaceSize=1g -Xmx1g -XX:+UseG1GC -XX:MaxGCPauseMillis=1000 -XX:+HeapDumpOnOutOfMemoryError -XX:+UseStringDeduplication -XX:+UseCompressedOops -XX:+UnlockExperimentalVMOptions -XX:+UseContainerSupport" $MAVEN_ARGS
         artifacts:
           upload:
@@ -237,6 +247,7 @@ definitions:
           - gradle-java21
           - gradlewrapper-java21
           - maven-java21
+          - maven-incremental-cache
         script:
           - *setEnv
           - bash scripts/ci/run_bb_it_shard.sh 1
@@ -281,6 +292,7 @@ definitions:
           - gradle-java21
           - gradlewrapper-java21
           - maven-java21
+          - maven-incremental-cache
         script:
           - *setEnv
           - bash scripts/ci/run_bb_it_shard.sh 2
@@ -325,6 +337,7 @@ definitions:
           - gradle-java21
           - gradlewrapper-java21
           - maven-java21
+          - maven-incremental-cache
         script:
           - *setEnv
           - bash scripts/ci/run_bb_it_shard.sh 3
@@ -369,6 +382,7 @@ definitions:
           - gradle-java21
           - gradlewrapper-java21
           - maven-java21
+          - maven-incremental-cache
         script:
           - *setEnv
           - bash scripts/ci/run_bb_it_shard.sh 4

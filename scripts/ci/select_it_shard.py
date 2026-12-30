@@ -13,7 +13,14 @@ def main() -> int:
     parser.add_argument(
         "--field",
         default="it_test",
-        choices=("it_test", "modules", "label", "estimated_seconds"),
+        choices=(
+            "it_test",
+            "modules",
+            "label",
+            "estimated_seconds",
+            "estimated_test_seconds",
+            "estimated_overhead_seconds",
+        ),
     )
     args = parser.parse_args()
 
