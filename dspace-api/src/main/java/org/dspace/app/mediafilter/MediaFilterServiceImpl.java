@@ -52,6 +52,7 @@ import org.dspace.core.Context;
 import org.dspace.core.SelfNamedPlugin;
 import org.dspace.core.UUIDIterator;
 import org.dspace.core.factory.CoreServiceFactory;
+import org.dspace.discovery.IndexingService;
 import org.dspace.discovery.SearchUtils;
 import org.dspace.eperson.Group;
 import org.dspace.eperson.service.GroupService;
@@ -98,6 +99,9 @@ public class MediaFilterServiceImpl implements MediaFilterService, InitializingB
     protected ConfigurationService configurationService;
     @Autowired(required = true)
     protected List<PolicyUpdater> policyUpdaters;
+
+    @Autowired(required = true)
+    protected IndexingService indexingService;
 
     protected DSpaceRunnableHandler handler;
 
@@ -171,6 +175,7 @@ public class MediaFilterServiceImpl implements MediaFilterService, InitializingB
             if (StringUtils.isNotBlank(solrQuery)) {
                 discoverQuery.addFilterQuery(solrQuery);
             }
+            indexingService.flushBatch();
             final SolrClient solr = SearchUtils.getSearchService().getSolrSearchCore().getSolr();
             QueryResponse response = solr.query(discoverQuery);
             int currPos = 0;

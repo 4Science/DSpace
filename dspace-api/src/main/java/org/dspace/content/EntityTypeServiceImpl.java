@@ -30,7 +30,9 @@ import org.dspace.content.service.EntityTypeService;
 import org.dspace.content.service.ItemService;
 import org.dspace.core.Constants;
 import org.dspace.core.Context;
+import org.dspace.discovery.IndexingService;
 import org.dspace.discovery.SearchService;
+import org.dspace.discovery.SearchServiceException;
 import org.dspace.discovery.SolrSearchCore;
 import org.dspace.discovery.indexobject.IndexableCollection;
 import org.dspace.eperson.EPerson;
@@ -57,6 +59,9 @@ public class EntityTypeServiceImpl implements EntityTypeService {
 
     @Autowired
     protected SearchService searchService;
+
+    @Autowired
+    protected IndexingService indexingService;
 
     @Override
     public EntityType findByEntityType(Context context, String entityType) throws SQLException {
@@ -177,6 +182,11 @@ public class EntityTypeServiceImpl implements EntityTypeService {
         sQuery.setFacetMinCount(1);
         sQuery.setFacetLimit(Integer.MAX_VALUE);
         sQuery.setFacetSort(FacetParams.FACET_SORT_INDEX);
+        try {
+            indexingService.flushBatch();
+        } catch (SearchServiceException e) {
+            throw new SolrServerException("Failed to flush pending search batch", e);
+        }
         QueryResponse qResp = solrSearchCore.getSolr().query(sQuery, solrSearchCore.REQUEST_METHOD);
         FacetField facetField = qResp.getFacetField("search.entitytype");
         if (Objects.nonNull(facetField)) {

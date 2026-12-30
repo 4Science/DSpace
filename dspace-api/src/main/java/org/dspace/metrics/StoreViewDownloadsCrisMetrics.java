@@ -32,6 +32,7 @@ import org.dspace.core.Constants;
 import org.dspace.core.Context;
 import org.dspace.discovery.IndexingService;
 import org.dspace.discovery.SearchService;
+import org.dspace.discovery.SearchServiceException;
 import org.dspace.eperson.EPerson;
 import org.dspace.eperson.factory.EPersonServiceFactory;
 import org.dspace.scripts.DSpaceRunnable;
@@ -117,6 +118,11 @@ public class StoreViewDownloadsCrisMetrics extends
         discoverQuery.setStart(start);
         discoverQuery.setRows(SOLR_PAGINATION);
         discoverQuery.setFields("search.resourceid");
+        try {
+            indexingService.flushBatch();
+        } catch (SearchServiceException e) {
+            log.error("Failed to flush pending search batch", e);
+        }
         return searchService.getSolrSearchCore().getSolr().query(discoverQuery);
     }
 

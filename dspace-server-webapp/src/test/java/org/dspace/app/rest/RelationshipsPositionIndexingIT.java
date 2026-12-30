@@ -41,7 +41,9 @@ import org.dspace.content.Item;
 import org.dspace.content.Relationship;
 import org.dspace.content.RelationshipType;
 import org.dspace.content.service.EntityTypeService;
+import org.dspace.discovery.IndexingService;
 import org.dspace.discovery.SearchService;
+import org.dspace.discovery.SearchServiceException;
 import org.dspace.services.ConfigurationService;
 import org.dspace.util.UUIDUtils;
 import org.dspace.utils.DSpace;
@@ -78,6 +80,7 @@ public class RelationshipsPositionIndexingIT extends AbstractEntityIntegrationTe
     private ConfigurationService configurationService;
 
     final SearchService searchService = new DSpace().getSingletonService(SearchService.class);
+    final IndexingService indexingService = new DSpace().getSingletonService(IndexingService.class);
 
     @Override
     @Before
@@ -947,6 +950,11 @@ public class RelationshipsPositionIndexingIT extends AbstractEntityIntegrationTe
         SolrQuery solrQuery = new SolrQuery();
         solrQuery.setQuery(query);
         solrQuery.addFilterQuery(filterQuery);
+        try {
+            indexingService.flushBatch();
+        } catch (SearchServiceException e) {
+            throw new RuntimeException(e);
+        }
         return  searchService.getSolrSearchCore().getSolr().query(solrQuery);
     }
 

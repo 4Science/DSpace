@@ -34,7 +34,9 @@ import org.dspace.content.factory.ContentServiceFactory;
 import org.dspace.content.service.ItemService;
 import org.dspace.core.Context;
 import org.dspace.core.NameAwarePlugin;
+import org.dspace.discovery.IndexingService;
 import org.dspace.discovery.SearchService;
+import org.dspace.discovery.SearchServiceException;
 import org.dspace.external.factory.ExternalServiceFactory;
 import org.dspace.external.provider.ExternalDataProvider;
 import org.dspace.external.service.ExternalDataService;
@@ -66,6 +68,8 @@ public class ItemAuthority implements ChoiceAuthority, LinkableEntityAuthority {
 
     private SearchService searchService = dspace.getServiceManager().getServiceByName(
         "org.dspace.discovery.SearchService", SearchService.class);
+
+    private IndexingService indexingService = dspace.getSingletonService(IndexingService.class);
 
     private ItemAuthorityServiceFactory itemAuthorityServiceFactory = dspace.getServiceManager().getServiceByName(
             "itemAuthorityServiceFactory", ItemAuthorityServiceFactory.class);
@@ -111,6 +115,11 @@ public class ItemAuthority implements ChoiceAuthority, LinkableEntityAuthority {
             limit = 20;
         }
 
+        try {
+            indexingService.flushBatch();
+        } catch (SearchServiceException e) {
+            log.error("Failed to flush pending search batch", e);
+        }
         SolrClient solr = searchService.getSolrSearchCore().getSolr();
         if (Objects.isNull(solr)) {
             log.error("unable to find solr instance");
@@ -274,6 +283,11 @@ public class ItemAuthority implements ChoiceAuthority, LinkableEntityAuthority {
 
     @Override
     public Map<String, String> getExtra(String key, String locale) {
+        try {
+            indexingService.flushBatch();
+        } catch (SearchServiceException e) {
+            log.error("Failed to flush pending search batch", e);
+        }
         SolrClient solr = searchService.getSolrSearchCore().getSolr();
         if (Objects.isNull(solr)) {
             log.error("unable to find solr instance");

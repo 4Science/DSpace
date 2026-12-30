@@ -16,6 +16,7 @@ import org.dspace.content.Collection;
 import org.dspace.content.Community;
 import org.dspace.content.DSpaceObject;
 import org.dspace.core.Context;
+import org.dspace.discovery.IndexingService;
 import org.dspace.discovery.SolrSearchCore;
 import org.dspace.discovery.indexobject.IndexableItem;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -35,6 +36,9 @@ public class ItemCountDAOSolr implements ItemCountDAO {
     @Autowired
     private SolrSearchCore solrSearchCore;
 
+    @Autowired
+    private IndexingService indexingService;
+
     @Override
     public int getCount(Context context, DSpaceObject dso) {
         String locationFilter;
@@ -47,6 +51,7 @@ public class ItemCountDAOSolr implements ItemCountDAO {
         }
 
         try {
+            indexingService.flushBatch();
             SolrClient solr = solrSearchCore.getSolr();
             if (solr == null) {
                 return 0;
