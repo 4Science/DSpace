@@ -2,7 +2,7 @@
 set -euo pipefail
 
 mode="${1:-}"
-cache_dir=".ci-cache"
+cache_dir=".ci-cache/incremental"
 archive="${cache_dir}/incremental-state.tar.gz"
 
 case "$mode" in

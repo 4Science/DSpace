@@ -6,7 +6,17 @@ definitions:
     gradle-java21: ~/.gradle/caches
     gradlewrapper-java21: ~/.gradle/wrapper
     maven-java21: ~/.m2/repository
-    maven-incremental-cache: .ci-cache
+    maven-incremental-cache:
+      key:
+        files:
+          - .mvn/**
+          - pom.xml
+          - '**/pom.xml'
+          - '**/src/**'
+          - bitbucket-pipelines.yml
+          - scripts/ci/ensure_incremental_extension.sh
+          - scripts/ci/incremental_cache.sh
+      path: .ci-cache/incremental
   mvnVars:
     &setEnv export MAVEN_ARGS="-Dorg.slf4j.simpleLogger.showDateTime=true -Dorg.slf4j.simpleLogger.dateTimeFormat=HH:mm:ss,SSS"
   steps:
@@ -427,8 +437,6 @@ definitions:
           - arm64.group
         name: collect-it-timings
         size: 1x
-        caches:
-          - maven-incremental-cache
         script:
           - *setEnv
           - bash scripts/ci/ensure_python3.sh
