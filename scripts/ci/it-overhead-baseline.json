@@ -1,0 +1,35 @@
+{
+  "source": "Measured GitHub Actions Run Maven Integration Tests step duration minus sum of Failsafe per-class test times; runs 52502685803 (2 shards) and 52505094015 (4 shards)",
+  "samples": [
+    {
+      "modules": ["dspace-api", "dspace-server-webapp"],
+      "maven_seconds": 617.0,
+      "test_seconds": 481.732
+    },
+    {
+      "modules": ["dspace-api", "dspace-server-webapp", "dspace/modules/additions", "dspace/modules/server"],
+      "maven_seconds": 783.0,
+      "test_seconds": 575.892
+    },
+    {
+      "modules": ["dspace-server-webapp"],
+      "maven_seconds": 312.0,
+      "test_seconds": 239.863
+    },
+    {
+      "modules": ["dspace-api", "dspace-server-webapp"],
+      "maven_seconds": 411.0,
+      "test_seconds": 283.658
+    },
+    {
+      "modules": ["dspace-server-webapp", "dspace/modules/additions"],
+      "maven_seconds": 436.0,
+      "test_seconds": 317.279
+    },
+    {
+      "modules": ["dspace-api", "dspace-server-webapp", "dspace/modules/server"],
+      "maven_seconds": 345.0,
+      "test_seconds": 224.854
+    }
+  ]
+}

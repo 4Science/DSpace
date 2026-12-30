@@ -6,6 +6,7 @@ definitions:
     gradle-java21: ~/.gradle/caches
     gradlewrapper-java21: ~/.gradle/wrapper
     maven-java21: ~/.m2/repository
+    maven-incremental-cache: .ci-cache
   mvnVars:
     &setEnv export MAVEN_ARGS="-Dorg.slf4j.simpleLogger.showDateTime=true -Dorg.slf4j.simpleLogger.dateTimeFormat=HH:mm:ss,SSS"
   steps:
@@ -22,16 +23,29 @@ definitions:
           - gradle-java21
           - gradlewrapper-java21
           - maven-java21
+          - maven-incremental-cache
         script:
           - *setEnv
+          - bash scripts/ci/ensure_python3.sh
+          - bash scripts/ci/incremental_cache.sh restore
+          - bash scripts/ci/ensure_incremental_extension.sh
           - mvn install -ntp -T 1C -B -P-assembly,pipeline -Drun.jvmArguments="-XX:MaxRAMPercentage=50.0 -XX:+UseStringDeduplication -XX:+UseCompressedOops -XX:+UnlockExperimentalVMOptions -XX:+UseContainerSupport" $MAVEN_ARGS
+          - mkdir -p target/local-repo/eu/munier/maven/extensions/incremental-compiler-maven-extension
+          - cp -rf ~/.m2/repository/eu/munier/maven/extensions/incremental-compiler-maven-extension/* target/local-repo/eu/munier/maven/extensions/incremental-compiler-maven-extension/
+          - python3 scripts/ci/plan_it_shards.py --repo-root . --baseline scripts/ci/it-timings-baseline.json --overhead-baseline scripts/ci/it-overhead-baseline.json --shard-count 4 --output target/it-shard-matrix.json
+          - bash scripts/ci/incremental_cache.sh save
         artifacts:
           - target/local-repo/**
+          - target/it-shard-matrix.json
           - dspace-server-webapp/target/**
           - dspace-api/target/**
           - dspace-services/target/**
           - dspace-oai/target/**
           - dspace/modules/server-boot/target/**
+          - dspace/modules/additions/target/classes/**
+          - dspace/modules/additions/target/test-classes/**
+          - dspace/modules/server/target/classes/**
+          - dspace/modules/server/target/test-classes/**
 
     - step: &unit-test-code-checks
         runs-on:
@@ -46,7 +60,9 @@ definitions:
           - maven-java21
         script:
           - *setEnv
+          - mkdir -p ~/.m2/repository
           - cp -rf target/local-repo/** ~/.m2/repository/
+          - bash scripts/ci/ensure_incremental_extension.sh
           - mvn -T 1C test -B -pl dspace-api,dspace-server-webapp,dspace-services,dspace-oai -P-assembly -nsu -ntp -Dmaven.main.skip -DuseIncrementalCompilation=false -Dtest.argLine="-XX:MaxMetaspaceSize=2g -Xmx2g -XX:+UseG1GC -XX:MaxGCPauseMillis=1000 -XX:+HeapDumpOnOutOfMemoryError -XX:+UseStringDeduplication -XX:+UseCompressedOops -XX:+UnlockExperimentalVMOptions -XX:+UseContainerSupport" -DskipUnitTests=false $MAVEN_ARGS
         test_reports:
           junit:
@@ -106,7 +122,9 @@ definitions:
           - maven-java21
         script:
           - *setEnv
+          - mkdir -p ~/.m2/repository
           - cp -rf target/local-repo/** ~/.m2/repository/
+          - bash scripts/ci/ensure_incremental_extension.sh
           - mvn verify -pl dspace-api -nsu -ntp -Dmaven.main.skip -DuseIncrementalCompilation=true -DskipUnitTests=true -DskipIntegrationTests=false -B -Dsurefire.rerunFailingTestsCount=2 -Dtest.argLine="-XX:MaxMetaspaceSize=1g -Xmx1g -XX:+UseG1GC -XX:MaxGCPauseMillis=1000 -XX:+HeapDumpOnOutOfMemoryError -XX:+UseStringDeduplication -XX:+UseCompressedOops -XX:+UnlockExperimentalVMOptions -XX:+UseContainerSupport" $MAVEN_ARGS
         artifacts:
           upload:
@@ -145,7 +163,9 @@ definitions:
         script:
           - *setEnv
           - #- ./dspace-api/src/test/data/dspaceFolder/bin/install_grobid.sh
+          - mkdir -p ~/.m2/repository
           - cp -rf target/local-repo/** ~/.m2/repository/
+          - bash scripts/ci/ensure_incremental_extension.sh
           - mvn verify -pl dspace-server-webapp -nsu -ntp -Dmaven.main.skip -DuseIncrementalCompilation=true -Dit.test=*IT,\!GenericAuthorizationFeatureIT,\!WorkspaceItemRestRepositoryIT,\!ItemImportIT,\!ItemRestRepositoryIT,\!LeftTiltedRelationshipRestRepositoryIT,\!RelationshipRestRepositoryIT,\!StatisticsRestRepositoryIT,\!DiscoveryRestControllerIT,\!PatchMetadataIT,\!VersionRestRepositoryIT,\!CollectionRestRepositoryIT,\!DiscoveryScopeBasedRestControllerIT,\!BrowsesResourceControllerIT,\!BitstreamRestRepositoryIT,\!RightTiltedRelationshipRestRepositoryIT,\!ResearcherProfileRestRepositoryIT,\!StatisticsRestSearchByCategoryRepositoryIT,\!TaskRestRepositoriesIT -DskipUnitTests=true -DskipIntegrationTests=false -B -Dsurefire.rerunFailingTestsCount=2 -Dtest.argLine="-XX:MaxMetaspaceSize=1g -Xmx2g -XX:+UseG1GC -XX:MaxGCPauseMillis=1000 -XX:+HeapDumpOnOutOfMemoryError -XX:+UseStringDeduplication -XX:+UseCompressedOops -XX:+UnlockExperimentalVMOptions -XX:+UseContainerSupport" $MAVEN_ARGS
         artifacts:
           upload:
@@ -180,7 +200,9 @@ definitions:
           - maven-java21
         script:
           - *setEnv
+          - mkdir -p ~/.m2/repository
           - cp -rf target/local-repo/** ~/.m2/repository/
+          - bash scripts/ci/ensure_incremental_extension.sh
           - mvn verify -pl dspace-server-webapp -nsu -ntp -Dmaven.main.skip -Dit.test=GenericAuthorizationFeatureIT,WorkspaceItemRestRepositoryIT,ItemImportIT,ItemRestRepositoryIT,LeftTiltedRelationshipRestRepositoryIT,RelationshipRestRepositoryIT,StatisticsRestRepositoryIT,DiscoveryRestControllerIT,PatchMetadataIT,VersionRestRepositoryIT,CollectionRestRepositoryIT,DiscoveryScopeBasedRestControllerIT,BrowsesResourceControllerIT,BitstreamRestRepositoryIT,RightTiltedRelationshipRestRepositoryIT,ResearcherProfileRestRepositoryIT,StatisticsRestSearchByCategoryRepositoryIT,TaskRestRepositoriesIT -DskipUnitTests=true -DskipIntegrationTests=false -B -Dsurefire.rerunFailingTestsCount=2 -Dtest.argLine="-XX:MaxMetaspaceSize=1g -Xmx1g -XX:+UseG1GC -XX:MaxGCPauseMillis=1000 -XX:+HeapDumpOnOutOfMemoryError -XX:+UseStringDeduplication -XX:+UseCompressedOops -XX:+UnlockExperimentalVMOptions -XX:+UseContainerSupport" $MAVEN_ARGS
         artifacts:
           upload:
@@ -195,6 +217,182 @@ definitions:
                 - dspace-server-webapp/target/surefire-reports/*-output.txt
                 - dspace-server-webapp/target/failsafe-reports/*-output.txt
               capture-on: failed
+            - name: "Crash files"
+              type: scoped
+              paths:
+                - ./**/*.dump
+                - ./**/*.dumpstream
+              capture-on: failed
+
+    - step: &integration-tests-shard-1
+        runs-on:
+          - self.hosted
+          - linux.arm64
+          - arm64.group
+        name: integration-tests-shard-1
+        size: 2x
+        services:
+          - docker
+        caches:
+          - gradle-java21
+          - gradlewrapper-java21
+          - maven-java21
+        script:
+          - *setEnv
+          - bash scripts/ci/run_bb_it_shard.sh 1
+        artifacts:
+          upload:
+            - name: "Integration Test Reports shard 1"
+              type: test-reports
+              paths:
+                - dspace-api/target/failsafe-reports/*.xml
+                - dspace-server-webapp/target/failsafe-reports/*.xml
+                - dspace/modules/additions/target/failsafe-reports/*.xml
+                - dspace/modules/server/target/failsafe-reports/*.xml
+            - name: "Integration Test: output details shard 1"
+              type: scoped
+              paths:
+                - dspace-api/target/failsafe-reports/*-output.txt
+                - dspace-server-webapp/target/failsafe-reports/*-output.txt
+                - dspace/modules/additions/target/failsafe-reports/*-output.txt
+                - dspace/modules/server/target/failsafe-reports/*-output.txt
+              capture-on: failed
+            - name: "Integration Test: timings shard 1"
+              type: scoped
+              paths:
+                - target/it-timings-shard-1.json
+            - name: "Crash files"
+              type: scoped
+              paths:
+                - ./**/*.dump
+                - ./**/*.dumpstream
+              capture-on: failed
+
+    - step: &integration-tests-shard-2
+        runs-on:
+          - self.hosted
+          - linux.arm64
+          - arm64.group
+        name: integration-tests-shard-2
+        size: 2x
+        services:
+          - docker
+        caches:
+          - gradle-java21
+          - gradlewrapper-java21
+          - maven-java21
+        script:
+          - *setEnv
+          - bash scripts/ci/run_bb_it_shard.sh 2
+        artifacts:
+          upload:
+            - name: "Integration Test Reports shard 2"
+              type: test-reports
+              paths:
+                - dspace-api/target/failsafe-reports/*.xml
+                - dspace-server-webapp/target/failsafe-reports/*.xml
+                - dspace/modules/additions/target/failsafe-reports/*.xml
+                - dspace/modules/server/target/failsafe-reports/*.xml
+            - name: "Integration Test: output details shard 2"
+              type: scoped
+              paths:
+                - dspace-api/target/failsafe-reports/*-output.txt
+                - dspace-server-webapp/target/failsafe-reports/*-output.txt
+                - dspace/modules/additions/target/failsafe-reports/*-output.txt
+                - dspace/modules/server/target/failsafe-reports/*-output.txt
+              capture-on: failed
+            - name: "Integration Test: timings shard 2"
+              type: scoped
+              paths:
+                - target/it-timings-shard-2.json
+            - name: "Crash files"
+              type: scoped
+              paths:
+                - ./**/*.dump
+                - ./**/*.dumpstream
+              capture-on: failed
+
+    - step: &integration-tests-shard-3
+        runs-on:
+          - self.hosted
+          - linux.arm64
+          - arm64.group
+        name: integration-tests-shard-3
+        size: 2x
+        services:
+          - docker
+        caches:
+          - gradle-java21
+          - gradlewrapper-java21
+          - maven-java21
+        script:
+          - *setEnv
+          - bash scripts/ci/run_bb_it_shard.sh 3
+        artifacts:
+          upload:
+            - name: "Integration Test Reports shard 3"
+              type: test-reports
+              paths:
+                - dspace-api/target/failsafe-reports/*.xml
+                - dspace-server-webapp/target/failsafe-reports/*.xml
+                - dspace/modules/additions/target/failsafe-reports/*.xml
+                - dspace/modules/server/target/failsafe-reports/*.xml
+            - name: "Integration Test: output details shard 3"
+              type: scoped
+              paths:
+                - dspace-api/target/failsafe-reports/*-output.txt
+                - dspace-server-webapp/target/failsafe-reports/*-output.txt
+                - dspace/modules/additions/target/failsafe-reports/*-output.txt
+                - dspace/modules/server/target/failsafe-reports/*-output.txt
+              capture-on: failed
+            - name: "Integration Test: timings shard 3"
+              type: scoped
+              paths:
+                - target/it-timings-shard-3.json
+            - name: "Crash files"
+              type: scoped
+              paths:
+                - ./**/*.dump
+                - ./**/*.dumpstream
+              capture-on: failed
+
+    - step: &integration-tests-shard-4
+        runs-on:
+          - self.hosted
+          - linux.arm64
+          - arm64.group
+        name: integration-tests-shard-4
+        size: 2x
+        services:
+          - docker
+        caches:
+          - gradle-java21
+          - gradlewrapper-java21
+          - maven-java21
+        script:
+          - *setEnv
+          - bash scripts/ci/run_bb_it_shard.sh 4
+        artifacts:
+          upload:
+            - name: "Integration Test Reports shard 4"
+              type: test-reports
+              paths:
+                - dspace-api/target/failsafe-reports/*.xml
+                - dspace-server-webapp/target/failsafe-reports/*.xml
+                - dspace/modules/additions/target/failsafe-reports/*.xml
+                - dspace/modules/server/target/failsafe-reports/*.xml
+            - name: "Integration Test: output details shard 4"
+              type: scoped
+              paths:
+                - dspace-api/target/failsafe-reports/*-output.txt
+                - dspace-server-webapp/target/failsafe-reports/*-output.txt
+                - dspace/modules/additions/target/failsafe-reports/*-output.txt
+                - dspace/modules/server/target/failsafe-reports/*-output.txt
+              capture-on: failed
+            - name: "Integration Test: timings shard 4"
+              type: scoped
+              paths:
+                - target/it-timings-shard-4.json
             - name: "Crash files"
               type: scoped
               paths:
@@ -378,12 +576,25 @@ definitions:
           - git commit -am "Enable test environment for ${BRANCH_NAME}" || echo "No changes to commit"
           - git push
 
+    - step: &check-branch-name-allowed
+        name: Check allowed branch name
+        image: alpine:latest
+        script:
+          - |
+            if [[ "$BITBUCKET_BRANCH" = "main-cris" ]] || [[ "$BITBUCKET_BRANCH" == dspace-cris-20*_02_x ]] || [[ "$BITBUCKET_BRANCH" == prod/* ]] || [[ "$BITBUCKET_BRANCH" == test/* ]]; then
+              echo "Branch $BITBUCKET_BRANCH is allowed."
+            else
+              echo "This pipeline can only run on main-cris, dspace-cris-20*_02_x, prod/**, or test/**"
+              exit 1
+            fi
+
     - parallel: &parallel-test-steps
         steps:
           - step: *unit-test-code-checks
-          - step: *integration-tests-with-test-jars
-          - step: *integration-tests-slow
-          - step: *integration-tests-dspace-api
+          - step: *integration-tests-shard-1
+          - step: *integration-tests-shard-2
+          - step: *integration-tests-shard-3
+          - step: *integration-tests-shard-4
 
     - parallel: &parallel-build-and-push
           - step: *build-and-push
@@ -410,15 +621,18 @@ definitions:
 pipelines:
   branches:
     'main-cris':
+      - step: *check-branch-name-allowed
       - step: *install
       - parallel: *parallel-test-steps
     'dspace-cris-20*_02_x':
+      - step: *check-branch-name-allowed
       - step: *install
       - parallel: *parallel-test-steps
       - parallel: *parallel-build-and-push
       - step: *deploy-on-dev
       - step: *deploy-on-staging
     'prod/**':
+      - step: *check-branch-name-allowed
       - step: *install
       - parallel: *parallel-test-steps
       - parallel: *parallel-build-and-push
@@ -426,6 +640,7 @@ pipelines:
       - step: *deploy-on-staging
       - step: *merge-prod-into-test
     'test/**':
+      - step: *check-branch-name-allowed
       - step: *install
       - parallel: *parallel-test-steps
       - parallel: *parallel-build-and-push
@@ -434,11 +649,7 @@ pipelines:
   pull-requests:
     '**':
       - step: *install
-      - parallel:
-          - step: *unit-test-code-checks
-          - step: *integration-tests-with-test-jars
-          - step: *integration-tests-slow
-          - step: *integration-tests-dspace-api
+      - parallel: *parallel-test-steps
   custom:
     install:
       - step: *install
@@ -455,6 +666,7 @@ pipelines:
       - parallel: *parallel-build-and-push
       - step: *deploy-on-dev
     deploy-on-staging:
+      - step: *check-branch-name-allowed
       - step: *install
       - parallel: *parallel-build-and-push
       - step: *deploy-on-staging
