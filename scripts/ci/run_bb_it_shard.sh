@@ -10,7 +10,6 @@ bash scripts/ci/runner_perf_probe.sh --snapshot "target/runner-perf/shard-${shar
 mkdir -p "$HOME/.m2/repository"
 cp -rf target/local-repo/. "$HOME/.m2/repository/"
 bash scripts/ci/ensure_incremental_extension.sh
-bash scripts/ci/incremental_cache.sh restore
 
 matrix="target/it-shard-matrix.json"
 it_test="$(python3 scripts/ci/select_it_shard.py --matrix "$matrix" --shard "$shard_index" --field it_test)"
