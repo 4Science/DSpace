@@ -110,8 +110,14 @@ else
   default_jvm_args="-XX:MaxMetaspaceSize=2g -Xmx3g -Xms1g -XX:+UseG1GC -XX:MaxGCPauseMillis=1000 -XX:+HeapDumpOnOutOfMemoryError -Xlog:gc*:file=${perf_dir}/shard-${shard_index}-gc-%p.log:time,uptime,level,tags"
 fi
 jvm_args="${IT_JVM_ARGS:-$default_jvm_args}"
+rerun_failing_tests="${IT_RERUN_FAILING_TESTS:-2}"
+if ! [[ "$rerun_failing_tests" =~ ^[0-9]+$ ]]; then
+  echo "ERROR: IT_RERUN_FAILING_TESTS must be a non-negative integer, got '${rerun_failing_tests}'" >&2
+  exit 2
+fi
 echo "Shard ${shard_index} fork count: ${fork_count}"
 echo "Shard ${shard_index} JVM args: ${jvm_args}"
+echo "Shard ${shard_index} rerun failing tests: ${rerun_failing_tests}"
 
 start_ms="$(date +%s%3N)"
 status=0
@@ -123,7 +129,7 @@ python3 scripts/ci/run_with_perf.py \
     "${maven_fork_args[@]}" \
     -Denforcer.skip=true -Dcheckstyle.skip=true -Dlicense.skip=true -Dxml.skip=true \
     -Djacoco.skip=true -Dmaven.source.skip=true -Dmaven.javadoc.skip=true \
-    -Dsurefire.rerunFailingTestsCount=2 \
+    -Dfailsafe.rerunFailingTestsCount="${rerun_failing_tests}" \
     -Dtest.argLine="$jvm_args" \
     $MAVEN_ARGS || status=$?
 end_ms="$(date +%s%3N)"
