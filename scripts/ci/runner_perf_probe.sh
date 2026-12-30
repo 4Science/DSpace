@@ -36,6 +36,12 @@ mkdir -p "$(dirname "$out")"
     echo "--- meminfo ---"
     grep -E '^(MemTotal|MemAvailable|SwapTotal):' /proc/meminfo || true
   fi
+  for f in /sys/fs/cgroup/cpu.stat /sys/fs/cgroup/memory.current /sys/fs/cgroup/memory.peak; do
+    if [ -r "$f" ]; then
+      echo "--- $f ---"
+      cat "$f"
+    fi
+  done
   if command -v systemd-detect-virt >/dev/null 2>&1; then
     echo "virt=$(systemd-detect-virt 2>/dev/null || true)"
   fi
@@ -44,6 +50,12 @@ mkdir -p "$(dirname "$out")"
   java -XX:+PrintFlagsFinal -version 2>&1 | grep -E ' (ActiveProcessorCount|UseContainerSupport|UseG1GC|UseStringDeduplication|UseCompressedOops|ParallelGCThreads|ConcGCThreads|CICompilerCount|UseLSE) ' || true
 
   if [ "$mode" = "full" ]; then
+    echo "--- workspace disk I/O (128 MiB) ---"
+    df -T . 2>/dev/null | tail -n 1 || true
+    io_file="$(dirname "$out")/.io-probe.bin"
+    dd if=/dev/zero of="$io_file" bs=1M count=128 conv=fdatasync 2>&1 | tail -n 1 || true
+    dd if="$io_file" of=/dev/null bs=1M 2>&1 | tail -n 1 || true
+    rm -f "$io_file"
     tmpdir="$(mktemp -d)"
     trap 'rm -rf "$tmpdir"' EXIT
     cat > "$tmpdir/PerfProbe.java" <<'JAVA'

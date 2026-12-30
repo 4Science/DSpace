@@ -23,7 +23,7 @@ echo "Shard ${shard_index}: modules=${it_modules}"
 echo "Shard ${shard_index} estimated duration: ${estimated_seconds}s (tests ${estimated_test_seconds}s + overhead ${estimated_overhead_seconds}s)"
 echo "Shard ${shard_index} test classes: ${it_test}"
 
-jvm_args="${IT_JVM_ARGS:--XX:MaxMetaspaceSize=2g -Xmx2g -XX:+UseG1GC -XX:MaxGCPauseMillis=1000 -XX:+HeapDumpOnOutOfMemoryError}"
+jvm_args="${IT_JVM_ARGS:--XX:MaxMetaspaceSize=2g -Xmx3g -Xms1g -XX:+UseG1GC -XX:MaxGCPauseMillis=1000 -XX:+HeapDumpOnOutOfMemoryError -Xlog:gc*:file=target/runner-perf/shard-${shard_index}-gc.log:time,uptime,level,tags}"
 echo "Shard ${shard_index} JVM args: ${jvm_args}"
 
 start_ms="$(date +%s%3N)"
@@ -33,6 +33,8 @@ python3 scripts/ci/run_with_perf.py \
   --output "target/runner-perf/shard-${shard_index}-runtime.json" -- \
   mvn verify -pl "$it_modules" -nsu -ntp -Dmaven.main.skip -DuseIncrementalCompilation=true \
     -Dit.test="$it_test" -DskipUnitTests=true -DskipIntegrationTests=false -B \
+    -Denforcer.skip=true -Dcheckstyle.skip=true -Dlicense.skip=true -Dxml.skip=true \
+    -Djacoco.skip=true -Dmaven.source.skip=true -Dmaven.javadoc.skip=true \
     -Dsurefire.rerunFailingTestsCount=2 \
     -Dtest.argLine="$jvm_args" \
     $MAVEN_ARGS || status=$?
