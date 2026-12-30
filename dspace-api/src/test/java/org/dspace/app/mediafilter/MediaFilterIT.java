@@ -435,8 +435,12 @@ public class MediaFilterIT extends AbstractIntegrationTestWithDatabase {
     }
 
     private CharSequence getContent(Bitstream bitstream) throws IOException, SQLException, AuthorizeException {
+        // TEXT bundles are now expected to be admin-only, and this test does not care about authZ
+        context.turnOffAuthorisationSystem();
         try (InputStream input = bitstreamService.retrieve(context, bitstream)) {
             return IOUtils.toString(input, StandardCharsets.UTF_8);
+        } finally {
+            context.restoreAuthSystemState();
         }
     }
 

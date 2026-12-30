@@ -441,7 +441,7 @@ public class BulkAccessControlScriptIT extends AbstractEntityIntegrationTest {
         getClient(token)
             .perform(
                 multipart(CURATE_SCRIPT_ENDPOINT)
-                    .param("properties", new ObjectMapper().writeValueAsString(List.of()))
+                    .param("properties", mapper.writeValueAsString(List.of()))
             )
             .andExpect(status().isInternalServerError())
             .andExpect(result -> assertTrue(result.getResolvedException()
@@ -594,7 +594,7 @@ public class BulkAccessControlScriptIT extends AbstractEntityIntegrationTest {
             .perform(
                 multipart(CURATE_SCRIPT_ENDPOINT)
                     .file(bitstreamFile)
-                    .param("properties", new ObjectMapper().writeValueAsString(list)));
+                    .param("properties", mapper.writeValueAsString(list)));
     }
 
 }

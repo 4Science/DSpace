@@ -19,11 +19,14 @@ import static org.mockito.Mockito.when;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
+import java.util.Locale;
 
+import org.dspace.app.util.XMLUtils;
 import org.dspace.harvest.model.OAIHarvesterValidationResult;
 import org.dspace.services.ConfigurationService;
 import org.jdom2.Element;
 import org.jdom2.input.SAXBuilder;
+import org.junit.BeforeClass;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.InjectMocks;
@@ -49,7 +52,13 @@ public class OAIHarvesterValidatorTest {
     @InjectMocks
     private OAIHarvesterValidatorImpl validator;
 
-    private SAXBuilder builder = new SAXBuilder();
+    private SAXBuilder builder = XMLUtils.getSAXBuilder();
+
+    @BeforeClass
+    public static void forceEnglishLocale() {
+        // XSD validation messages are localized, while these assertions expect the English messages
+        Locale.setDefault(Locale.ENGLISH);
+    }
 
     @Test
     public void testPersonValidationWithoutErrors() {

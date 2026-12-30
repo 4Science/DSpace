@@ -387,7 +387,6 @@ public class RestDSpaceRunnableHandler implements DSpaceRunnableHandler {
         }
     }
 
-
     @Override
     public Locale getLocale() {
         return this.locale;

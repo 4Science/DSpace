@@ -42,12 +42,14 @@ import java.text.SimpleDateFormat;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
 import org.apache.commons.collections4.IteratorUtils;
 import org.dspace.AbstractIntegrationTestWithDatabase;
+import org.dspace.app.util.XMLUtils;
 import org.dspace.authorize.AuthorizeException;
 import org.dspace.builder.CollectionBuilder;
 import org.dspace.builder.HarvestedCollectionBuilder;
@@ -84,6 +86,7 @@ import org.jdom2.Document;
 import org.jdom2.input.SAXBuilder;
 import org.junit.After;
 import org.junit.Before;
+import org.junit.BeforeClass;
 import org.junit.Test;
 import org.mockito.ArgumentCaptor;
 
@@ -121,7 +124,7 @@ public class OAIHarvesterIT extends AbstractIntegrationTestWithDatabase {
 
     private final PoolTaskService poolTaskService = XmlWorkflowServiceFactory.getInstance().getPoolTaskService();
 
-    private final SAXBuilder builder = new SAXBuilder();
+    private final SAXBuilder builder = XMLUtils.getSAXBuilder();
 
     private Community community;
 
@@ -130,6 +133,12 @@ public class OAIHarvesterIT extends AbstractIntegrationTestWithDatabase {
     private OAIHarvesterClient oaiHarvesterClient;
 
     private OAIHarvesterClient mockClient;
+
+    @BeforeClass
+    public static void forceEnglishLocale() {
+        // XSD validation messages are localized, while these assertions expect the English messages
+        Locale.setDefault(Locale.ENGLISH);
+    }
 
     @Before
     public void beforeTests() throws Exception {

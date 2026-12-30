@@ -63,13 +63,17 @@ public class OpenAlexPublicationExternalSourcesIT extends AbstractControllerInte
     private OpenAlexImportMetadataSourceServiceImpl openAlexImportMetadataSourceService;
 
     private Object originalLiveImportClient;
+    String token;
 
     @Before
+    @Override
     public void setUp() throws Exception {
         super.setUp();
         originalLiveImportClient =
             ReflectionTestUtils.getField(openAlexImportMetadataSourceService, "liveImportClient");
         ReflectionTestUtils.setField(openAlexImportMetadataSourceService, "liveImportClient", liveImportClient);
+        // All tests just require basic authentication privileges
+        token = getAuthToken(eperson.getEmail(), password);
     }
 
     @After()
@@ -79,7 +83,7 @@ public class OpenAlexPublicationExternalSourcesIT extends AbstractControllerInte
 
     @Test
     public void findOneOpenalexImportPublicationExternalSourceTest() throws Exception {
-        getClient().perform(get("/api/integration/externalsources?size=25")).andExpect(status().isOk())
+        getClient(token).perform(get("/api/integration/externalsources?size=25")).andExpect(status().isOk())
                    .andExpect(jsonPath("$._embedded.externalsources", Matchers.hasItem(
                        ExternalSourceMatcher.matchExternalSource("openalexPublication",
                                                                  "openalexPublication", false))));
@@ -94,11 +98,18 @@ public class OpenAlexPublicationExternalSourcesIT extends AbstractControllerInte
                 .thenReturn(jsonResponse);
 
 
-            getClient().perform(get("/api/integration/externalsources/openalexPublication/entries")
+            getClient(token).perform(get("/api/integration/externalsources/openalexPublication/entries")
                                     .param("query", "empty"))
                        .andExpect(status().isOk()).andExpect(jsonPath("$.page.number", is(0)));
             verify(liveImportClient, times(2)).executeHttpGetRequest(anyInt(), anyString(), anyMap());
         }
+    }
+
+    @Test
+    public void findOpenalexPublicationExternalSourceEntriesEmptyWithQueryAnonymousTest() throws Exception {
+        getClient().perform(get("/api/integration/externalsources/openalexPublication/entries")
+                                     .param("query", "empty"))
+                        .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -110,7 +121,7 @@ public class OpenAlexPublicationExternalSourcesIT extends AbstractControllerInte
             when(liveImportClient.executeHttpGetRequest(anyInt(), anyString(), anyMap()))
                 .thenReturn(jsonResponse);
 
-            getClient().perform(get("/api/integration/externalsources/openalexPublication/entries")
+            getClient(token).perform(get("/api/integration/externalsources/openalexPublication/entries")
                                     .param("query", "protein"))
                        .andExpect(status().isOk())
                        .andExpect(jsonPath("$._embedded.externalSourceEntries", Matchers.hasSize(1)))
@@ -209,7 +220,7 @@ public class OpenAlexPublicationExternalSourcesIT extends AbstractControllerInte
             when(liveImportClient.executeHttpGetRequest(anyInt(), anyString(), anyMap()))
                 .thenReturn(jsonResponse);
 
-            getClient().perform(get("/api/integration/externalsources/openalexPublication/entries")
+            getClient(token).perform(get("/api/integration/externalsources/openalexPublication/entries")
                                     .param("query", "covid"))
                        .andExpect(status().isOk())
                        .andExpect(jsonPath("$._embedded.externalSourceEntries", Matchers.hasSize(2)))

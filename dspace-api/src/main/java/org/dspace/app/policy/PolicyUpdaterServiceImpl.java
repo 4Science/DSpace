@@ -25,6 +25,7 @@ import org.dspace.core.Constants;
 import org.dspace.core.Context;
 import org.dspace.eperson.Group;
 import org.dspace.eperson.service.GroupService;
+import org.dspace.services.factory.DSpaceServicesFactory;
 
 /**
  * @author Vincenzo Mecca (vins01-4science - vincenzo.mecca at 4science.com)
@@ -73,6 +74,15 @@ public class PolicyUpdaterServiceImpl implements PolicyUpdaterService {
         throws SQLException, AuthorizeException {
 
         authorizeService.removeAllPolicies(context, bitstream);
+
+        // Bitstreams in admin-only (restricted) bundles keep no policies
+        List<String> restrictedBundles = List.of(DSpaceServicesFactory.getInstance().getConfigurationService()
+            .getArrayProperty("core.authorization.restricted-bundle", Constants.DEFAULT_RESTRICTED_BUNDLES));
+        for (Bundle bundle : bitstream.getBundles()) {
+            if (restrictedBundles.contains(bundle.getName())) {
+                return;
+            }
+        }
 
         if (formatFilter != null && publicFiltersClasses.contains(formatFilter.getClass().getSimpleName())) {
             Group anonymous = groupService.findByName(context, Group.ANONYMOUS);

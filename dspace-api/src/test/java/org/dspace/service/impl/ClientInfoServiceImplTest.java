@@ -12,6 +12,9 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.verify;
 
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -75,6 +78,32 @@ public class ClientInfoServiceImplTest extends AbstractDSpaceTest {
         // Ensure X-Forwarded-For also ALWAYS trusted from localhost
         assertEquals("192.168.1.24",
                      clientInfoService.getClientIp("127.0.0.1", xForwardedFor));
+    }
+
+    @Test
+    public void getClientIpReadsHeaderOnlyFromTrustedProxy() {
+        configurationService.setProperty("useProxies", true);
+        configurationService.setProperty("proxies.trusted.ipranges", "1.2.3");
+
+        clientInfoService = spy(new ClientInfoServiceImpl(configurationService));
+
+        // The X-Forwarded-For values of a client that is not a trusted proxy are not even looked at
+        assertEquals("198.51.100.7", clientInfoService.getClientIp("198.51.100.7", "192.0.2.10, 192.0.2.11"));
+        verify(clientInfoService, never()).isRequestFromTrustedProxy("192.0.2.10");
+        verify(clientInfoService, never()).isRequestFromTrustedProxy("192.0.2.11");
+    }
+
+    @Test
+    public void isRequestFromTrustedProxyOnlyForIpAddresses() {
+        configurationService.setProperty("useProxies", true);
+        configurationService.setProperty("proxies.trusted.ipranges", "1.2.3");
+
+        clientInfoService = new ClientInfoServiceImpl(configurationService);
+
+        assertTrue(clientInfoService.isRequestFromTrustedProxy("127.0.0.1"));
+        // A host name is not looked up, even one that resolves to a trusted address
+        assertFalse(clientInfoService.isRequestFromTrustedProxy("localhost"));
+        assertFalse(clientInfoService.isRequestFromTrustedProxy(null));
     }
 
 

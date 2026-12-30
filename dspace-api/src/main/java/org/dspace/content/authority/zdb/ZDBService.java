@@ -62,7 +62,7 @@ public class ZDBService {
                 throw new RuntimeException("WS call failed: " + statusCode);
             }
 
-            DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+            DocumentBuilderFactory factory = XMLUtils.getDocumentBuilderFactory();
             factory.setValidating(false);
             factory.setIgnoringComments(true);
             factory.setIgnoringElementContentWhitespace(true);

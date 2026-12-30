@@ -231,7 +231,7 @@
         <type>coarnotify</type>
     </step-definition>
     <step-definition id="opfPolicies" mandatory="false">
-      <heading>submit.progressbar.opfPolicies</heading>
+      <heading>submit.progressbar.opfpolicy</heading>
       <processing-class>org.dspace.app.rest.submit.step.OpenPolicyFinderPolicyStep</processing-class>
       <type>opfPolicy</type>
     </step-definition>

@@ -362,6 +362,7 @@
     <xsl:template match="//dspace:field[@mdschema='dc' and @element='contributor' and @qualifier='author']">
         <xsl:variable name="counter" select="position()"/>
         <xsl:variable name="authority" select="@authority"/>
+        <xsl:variable name="crisOrcid" select="string(//dspace:field[@mdschema='cris' and @element='virtual' and @qualifier='author-orcid'][number($counter)])"/>
         <creator>
             <creatorName>
                 <xsl:value-of select="." />
@@ -374,12 +375,17 @@
                     <xsl:value-of select="substring-before(., ',')"/>
                 </familyName>
             </xsl:if>
-            <xsl:if test="//dspace:field[@mdschema='cris' and @element='virtual' and @qualifier='author-orcid'][number($counter)]!=$placeholder and //dspace:field[@mdschema='cris' and @element='virtual' and @qualifier='author-orcid'][number($counter)]!=''">
+            <xsl:if test="$crisOrcid!=$placeholder and $crisOrcid!=''">
                 <nameIdentifier>
                     <xsl:attribute name="schemeURI">https://orcid.org/</xsl:attribute>
                     <xsl:attribute name="nameIdentifierScheme">ORCID</xsl:attribute>
-                    <xsl:value-of select="//dspace:field[@mdschema='cris' and @element='virtual' and @qualifier='author-orcid'][$counter]"/>
+                    <xsl:value-of select="$crisOrcid"/>
                 </nameIdentifier>
+            </xsl:if>
+            <xsl:if test="@authority and ($crisOrcid=$placeholder or $crisOrcid='')">
+                <xsl:call-template name="personOrcid">
+                    <xsl:with-param name="authority_value" select="$authority"/>
+                </xsl:call-template>
             </xsl:if>
         </creator>
     </xsl:template>

@@ -13,10 +13,8 @@ import java.io.PrintStream;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.util.Arrays;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
 import java.util.UUID;
 
 import jakarta.mail.MessagingException;
@@ -68,7 +66,7 @@ public class DOIOrganiser {
      * Functional interface for a DOI processing operation.
      */
     @FunctionalInterface
-    private interface DOIOperation {
+    interface DOIOperation {
         /**
          * Process a single DOI.
          *
@@ -344,10 +342,60 @@ public class DOIOrganiser {
     }
 
     /**
+     * Process all DOIs matching the given statuses in batches of {@link #BATCH_SIZE}.
+     *
+     * @param context     current DSpace session.
+     * @param doiService  the DOI service to query.
+     * @param statuses    the statuses to query for.
+     * @param operation   the operation to perform on each DOI.
+     * @param processName a human-readable name for the operation (for logging).
+     */
+    static void processBatched(Context context, DOIService doiService,
+                               List<Integer> statuses, DOIOperation operation,
+                               String processName) {
+        processBatched(context, doiService, statuses, operation, processName, BATCH_SIZE);
+    }
+
+    /**
+     * Process all DOIs matching the given statuses in batches of the given size.
+     *
+     * <p>A DOI that was processed successfully changes its status and drops out of the query on
+     * its own, so the paging window only has to move past the DOIs that did <em>not</em> make
+     * progress. A DOI whose status is still one of the queried statuses after the operation ran is
+     * counted as stuck and the offset of the next query is increased accordingly.
+     *
+     * <p>This guarantees that the loop terminates: the offset strictly increases for every stuck
+     * DOI, while every queued DOI is attempted exactly once per run. Note that an operation can
+     * fail without throwing: {@link #register(DOI)} and friends report an
+     * {@link org.dspace.identifier.IdentifierException} by log entry and alert mail and then return
+     * normally, leaving the status untouched. Such DOIs stay in the database and are queried again
+     * on the next run.
+     *
+     * <p>The batch size is a parameter to allow tests to exercise the paging across several
+     * batches; production code calls
+     * {@link #processBatched(Context, DOIService, List, DOIOperation, String)}, which uses
+     * {@link #BATCH_SIZE}.
+     *
+     * @param context     current DSpace session.
+     * @param doiService  the DOI service to query.
+     * @param statuses    the statuses to query for.
+     * @param operation   the operation to perform on each DOI.
+     * @param processName a human-readable name for the operation (for logging).
+     * @param batchSize   the number of DOIs to fetch per query.
+     */
+    static void processBatched(Context context, DOIService doiService,
+                               List<Integer> statuses, DOIOperation operation,
+                               String processName, int batchSize) {
+        processBatched(context, doiService, statuses, operation, processName,
+                       batchSize, -1, -1, false);
+    }
+
+    /**
      * Process all DOIs matching the given statuses in batches.
-     * Each batch queries from offset 0 because successfully processed DOIs change status and
-     * drop out of subsequent queries. Stops when a batch is empty, a totalLimit has been reached,
-     * or an entire batch fails without any progress (to prevent infinite loops).
+     * Each batch queries past the DOIs already attempted and stuck (including an optional initial
+     * offset), because successfully processed DOIs change status and drop out of subsequent
+     * queries. Stops when a batch is empty, a totalLimit has been reached, or an entire batch fails
+     * without any progress (to prevent infinite loops).
      *
      * @param context      current DSpace session.
      * @param doiService   the DOI service to query.
@@ -362,82 +410,91 @@ public class DOIOrganiser {
                                        List<Integer> statuses, DOIOperation operation,
                                        String processName, int totalLimit, int offset,
                                        boolean quiet) {
+        int batchSize = totalLimit > 0 ? Math.min(totalLimit, BATCH_SIZE) : BATCH_SIZE;
+        processBatched(context, doiService, statuses, operation, processName,
+                       batchSize, totalLimit, offset, quiet);
+    }
+
+    /**
+     * Core implementation shared by the DSpace batch API and the CRIS CLI options
+     * (totalLimit, offset and quiet).
+     */
+    private static void processBatched(Context context, DOIService doiService,
+                                       List<Integer> statuses, DOIOperation operation,
+                                       String processName, int batchSize, int totalLimit,
+                                       int offset, boolean quiet) {
         try {
-            int batchSize = totalLimit > 0 ? Math.min(totalLimit, BATCH_SIZE) : BATCH_SIZE;
-            // Offset is applied by skipping the first N DOIs. The first batch uses offset;
-            // subsequent batches use 0 because processed DOIs drop out due to status change.
-            int queryOffset = Math.max(offset, 0);
+            // Offset is applied by skipping the first N DOIs. Those DOIs stay in the query result,
+            // so they have to be included in the offset of every subsequent query as well.
+            int skippedPrefix = Math.max(offset, 0);
             int processed = 0;
-            // Track DOI IDs that have been processed but whose status did not change.
-            // This prevents infinite loops when an operation catches exceptions internally
-            // (e.g. IdentifierException from the DOI provider) and returns normally without
-            // altering the DOI status.
-            Set<Integer> skippedIds = new HashSet<>();
             boolean firstBatch = true;
+            // Number of DOIs that could not be processed and therefore remain in the query result.
+            int stuck = 0;
             List<DOI> batch;
             do {
-                batch = doiService.getDOIsByStatus(context, statuses, batchSize, queryOffset);
-                // After the first batch, always query from offset 0
-                queryOffset = 0;
+                batch = doiService.getDOIsByStatus(context, statuses, batchSize,
+                                                  skippedPrefix + stuck);
                 if (firstBatch && batch.isEmpty()) {
-                    System.err.println("There are no objects in the database "
+                    System.out.println("There are no objects in the database "
                                            + "that could be processed for " + processName + ".");
                 }
                 firstBatch = false;
 
-                int succeeded = 0;
-                int batchSkipped = 0;
+                int batchProcessed = 0;
+                int batchStuck = 0;
                 for (DOI doi : batch) {
                     if (totalLimit > 0 && processed >= totalLimit) {
                         break;
                     }
-                    if (skippedIds.contains(doi.getID())) {
+                    doi = context.reloadEntity(doi);
+                    if (null == doi) {
                         continue;
                     }
-                    doi = context.reloadEntity(doi);
                     // Snapshot the current status before processing
                     int oldStatus = doi.getStatus();
                     try {
                         operation.process(doi);
                         context.commit();
-                        // Reload to get the post-operation status
-                        doi = context.reloadEntity(doi);
-                        if (doi.getStatus() == oldStatus) {
-                            // Operation completed without exception but the DOI status did not change.
-                            // This means the operation caught an error internally (e.g., the DOI
-                            // provider threw IdentifierException) and returned normally. Track the
-                            // DOI so we skip it in subsequent batches.
-                            skippedIds.add(doi.getID());
-                            batchSkipped++;
-                            if (!quiet) {
-                                System.err.format(
-                                    "DOI %s %s did not change status, skipping.%n",
-                                    doi.getDoi(), processName);
-                            }
-                            // Ensure no stale transaction state remains
-                            context.rollback();
-                            continue;
-                        }
-                        processed++;
-                        succeeded++;
                     } catch (Exception e) {
                         System.err.format("DOI %s %s failed, skipping: %s%n",
                                           doi.getDoi(), processName, e.getMessage());
                         context.rollback();
                     }
+                    // The operation may have logged and mailed an error without rethrowing it,
+                    // leaving the status untouched. Reload the DOI and treat it as stuck if it is
+                    // still in one of the queried statuses, so it is skipped instead of being
+                    // queried again.
+                    DOI processedDoi = context.reloadEntity(doi);
+                    boolean statusChanged = null != processedDoi
+                        && processedDoi.getStatus() != oldStatus;
+                    if (statusChanged) {
+                        processed++;
+                    }
+                    if (null != processedDoi && statuses.contains(processedDoi.getStatus())) {
+                        stuck++;
+                        batchStuck++;
+                        if (!quiet && !statusChanged) {
+                            System.err.format(
+                                "DOI %s %s did not change status, skipping.%n",
+                                processedDoi.getDoi(), processName);
+                        }
+                    } else {
+                        batchProcessed++;
+                    }
                 }
                 // If we hit the total limit, stop.
                 if (totalLimit > 0 && processed >= totalLimit) {
-                    if (!quiet && batchSkipped > 0) {
+                    if (!quiet && batchStuck > 0) {
                         System.err.format(
                             "Reached processing limit of %d for %s.%n",
                             totalLimit, processName);
                     }
                     break;
                 }
-                // If no DOI in this batch succeeded and none were skipped, stop to prevent
+                // If no DOI in this batch succeeded and none were stuck, stop to prevent
                 // an infinite loop.
-                if (!batch.isEmpty() && succeeded == 0 && batchSkipped == 0) {
+                if (!batch.isEmpty() && batchProcessed == 0 && batchStuck == 0) {
                     System.err.println("Entire batch failed for " + processName
                                            + ", stopping to prevent infinite loop.");
                     break;

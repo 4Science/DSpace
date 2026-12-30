@@ -15,8 +15,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
-import org.apache.commons.collections.CollectionUtils;
-import org.dspace.app.openpolicyfinder.v2.OpenPolicyFinderFormat;
+import org.apache.commons.collections4.CollectionUtils;
 import org.dspace.app.openpolicyfinder.v2.OpenPolicyFinderPublisherResponse;
 import org.dspace.app.openpolicyfinder.v2.OpenPolicyFinderResponse;
 
@@ -69,7 +68,8 @@ public class MockOpenPolicyFinderService extends OpenPolicyFinderService {
                 }
 
                 // Parse JSON input stream and return response for later evaluation
-                OpenPolicyFinderResponse response = new OpenPolicyFinderResponse(content, OpenPolicyFinderFormat.JSON);
+                OpenPolicyFinderResponse response = new OpenPolicyFinderResponse(content,
+                    OpenPolicyFinderResponse.ResponseFormat.JSON);
                 if (response != null) {
                     applyStartAndLimit(response.getJournals(), start, limit);
                 }
