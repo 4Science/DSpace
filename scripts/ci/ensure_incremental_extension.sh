@@ -3,7 +3,7 @@ set -euo pipefail
 
 extension_version="1.0.0-SNAPSHOT"
 extension_jar="$HOME/.m2/repository/eu/munier/maven/extensions/incremental-compiler-maven-extension/${extension_version}/incremental-compiler-maven-extension-${extension_version}.jar"
-patch_marker="${extension_jar}.dspace-jvm-args-v1"
+patch_marker="${extension_jar}.dspace-jvm-args-v2"
 
 if [[ -f "$extension_jar" && -f "$patch_marker" ]]; then
   exit 0
@@ -22,6 +22,13 @@ sed -i '/^                if ("-sourcepath"\.equals(key)/i\
                     continue;\
                 }' "$compiler_file"
 grep -q 'key.startsWith("-J")' "$compiler_file"
+
+# CI caches/artifacts (and tar archives) do not preserve sub-second mtimes, so the
+# exact-mtime class fingerprint invalidates every restored output and forces a full rebuild.
+# Class outputs are already validated by existence and size; do not require identical mtimes.
+engine_file="$tmp_dir/src/main/java/eu/munier/maven/incremental/engine/IncrementalCompilationEngine.java"
+sed -i '/attrs\.lastModifiedTime()\.toMillis() != expected\.lastModifiedMillis()/d' "$engine_file"
+! grep -q 'attrs.lastModifiedTime().toMillis() != expected.lastModifiedMillis()' "$engine_file"
 
 (
   cd "$tmp_dir"
