@@ -29,7 +29,9 @@ import org.dspace.content.authority.service.MetadataAuthorityService;
 import org.dspace.content.factory.ContentServiceFactory;
 import org.dspace.content.service.ItemService;
 import org.dspace.core.Context;
+import org.dspace.discovery.IndexingService;
 import org.dspace.discovery.MockSolrSearchCore;
+import org.dspace.discovery.SearchServiceException;
 import org.dspace.event.ConsumerProfile;
 import org.dspace.event.Dispatcher;
 import org.dspace.event.factory.EventServiceFactory;
@@ -47,6 +49,8 @@ public class ReciprocalItemAuthorityConsumerIT extends AbstractIntegrationTestWi
 
     private MockSolrSearchCore searchService;
 
+    private IndexingService indexingService;
+
     private ConfigurationService configurationService;
 
     private MetadataAuthorityService metadataAuthorityService;
@@ -61,6 +65,7 @@ public class ReciprocalItemAuthorityConsumerIT extends AbstractIntegrationTestWi
 
         ServiceManager serviceManager = DSpaceServicesFactory.getInstance().getServiceManager();
         searchService = serviceManager.getServiceByName(null, MockSolrSearchCore.class);
+        indexingService = serviceManager.getServiceByName(IndexingService.class.getName(), IndexingService.class);
         configurationService = DSpaceServicesFactory.getInstance()
                 .getConfigurationService();
         metadataAuthorityService = ContentAuthorityServiceFactory.getInstance()
@@ -373,6 +378,11 @@ public class ReciprocalItemAuthorityConsumerIT extends AbstractIntegrationTestWi
     private SolrDocumentList getSolrDocumentList(Item item) throws Exception {
         SolrQuery solrQuery = new SolrQuery();
         solrQuery.setQuery("search.resourceid:" + item.getID());
+        try {
+            indexingService.flushBatch();
+        } catch (SearchServiceException e) {
+            throw new RuntimeException(e);
+        }
         QueryResponse queryResponse = searchService.getSolr().query(solrQuery);
         return queryResponse.getResults();
     }
