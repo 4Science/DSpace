@@ -52,7 +52,32 @@ if [ "$fork_count" -gt 1 ]; then
     echo "ERROR: testEnvironment.zip not found in target/local-repo or ~/.m2" >&2
     exit 1
   fi
-  unzip -q "$test_env_zip" -d "${testing_root}/base"
+  python3 - "$test_env_zip" "${testing_root}/base" <<'PY'
+import os
+import shutil
+import sys
+import zipfile
+
+zip_path, dest = sys.argv[1], sys.argv[2]
+os.makedirs(dest, exist_ok=True)
+dest_real = os.path.realpath(dest)
+with zipfile.ZipFile(zip_path) as zf:
+    for info in zf.infolist():
+        target = os.path.realpath(os.path.join(dest, info.filename))
+        if os.path.commonpath([dest_real, target]) != dest_real:
+            raise SystemExit(f"unsafe path in zip: {info.filename}")
+        mode = (info.external_attr >> 16) & 0o777
+        if info.is_dir():
+            os.makedirs(target, exist_ok=True)
+            if mode:
+                os.chmod(target, mode)
+            continue
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        with zf.open(info) as src, open(target, "wb") as dst:
+            shutil.copyfileobj(src, dst)
+        if mode:
+            os.chmod(target, mode)
+PY
   if [ ! -d "${testing_root}/base/dspace" ]; then
     echo "ERROR: ${test_env_zip} does not contain a dspace/ directory" >&2
     exit 1
