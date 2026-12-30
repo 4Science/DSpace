@@ -3497,6 +3497,14 @@ public class RelationshipRestRepositoryIT extends AbstractEntityIntegrationTest 
     public void createProjectHiddenRelationship() throws Exception {
         context.turnOffAuthorisationSystem();
 
+        Collection col4 = CollectionBuilder.createCollection(context, child1).withName("Projects")
+                        .withEntityType("Project").build();
+        Item project1 = ItemBuilder.createItem(context, col4)
+                        .withTitle("Project1")
+                        .withAuthor("Testy, TEst")
+                        .withIssueDate("2015-01-01")
+                        .build();
+
         Item userProfile = ItemBuilder.createItem(context, col1)
             .withTitle("User profile")
             .withDspaceObjectOwner(user1)
@@ -3606,6 +3614,14 @@ public class RelationshipRestRepositoryIT extends AbstractEntityIntegrationTest 
     @Test
     public void createProjectSelectedRelationship() throws Exception {
         context.turnOffAuthorisationSystem();
+
+        Collection col4 = CollectionBuilder.createCollection(context, child1).withName("Projects")
+                        .withEntityType("Project").build();
+        Item project1 = ItemBuilder.createItem(context, col4)
+                        .withTitle("Project1")
+                        .withAuthor("Testy, TEst")
+                        .withIssueDate("2015-01-01")
+                        .build();
 
         Item userProfile = ItemBuilder.createItem(context, col1)
             .withTitle("User profile")

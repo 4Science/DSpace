@@ -20,14 +20,14 @@ import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.FileTime;
 
-import org.dspace.discovery.MockSolrSearchCore;
-import org.dspace.services.factory.DSpaceServicesFactory;
 import org.apache.commons.configuration2.reloading.CombinedReloadingController;
 import org.apache.commons.configuration2.reloading.FileHandlerReloadingDetector;
 import org.apache.commons.configuration2.reloading.ReloadingController;
 import org.apache.commons.configuration2.reloading.ReloadingControllerSupport;
 import org.apache.commons.configuration2.reloading.ReloadingDetector;
+import org.dspace.discovery.MockSolrSearchCore;
 import org.dspace.servicemanager.config.DSpaceConfigurationService;
+import org.dspace.services.factory.DSpaceServicesFactory;
 import org.dspace.utils.DSpace;
 import org.junit.After;
 import org.junit.Before;

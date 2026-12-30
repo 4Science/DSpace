@@ -13,7 +13,6 @@ import org.dspace.AbstractIntegrationTest;
 import org.dspace.SlowTests;
 import org.dspace.example.impl.ExampleImpl;
 import org.dspace.utils.DSpace;
-import org.junit.Ignore;
 import org.junit.Test;
 import org.junit.experimental.categories.Category;
 
