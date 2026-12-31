@@ -454,8 +454,6 @@ public class StatisticsRestRepositoryIT extends AbstractControllerIntegrationTes
                                              .contentType(contentType))
                                 .andExpect(status().isCreated());
 
-        Thread.sleep(1000);
-
         this.statisticsEventListener.addConsumer(
             throwingConsumerWrapper((event) -> {
                 // And request that collection's TotalVisits stat report
@@ -504,8 +502,6 @@ public class StatisticsRestRepositoryIT extends AbstractControllerIntegrationTes
 
     @Test
     public void totalVisitsReport_Item_Visited() throws Exception {
-
-        Thread.sleep(1000);
 
         this.statisticsEventListener.addConsumer(
             throwingConsumerWrapper((event) -> {
@@ -617,7 +613,6 @@ public class StatisticsRestRepositoryIT extends AbstractControllerIntegrationTes
                                              .contentType(contentType))
                                 .andExpect(status().isCreated());
 
-        Thread.sleep(1000);
         List<UsageReportPointRest> expectedPoints = List.of(
             getExpectedDsoViews(bitstreamVisited, 1)
         );
@@ -856,8 +851,6 @@ public class StatisticsRestRepositoryIT extends AbstractControllerIntegrationTes
                                              .contentType(contentType))
                                 .andExpect(status().isCreated());
 
-        Thread.sleep(3000);
-
         this.statisticsEventListener.addConsumer(
             throwingConsumerWrapper((event) -> {
                 // And request that collection's TotalVisitsPerMonth stat report
@@ -962,8 +955,6 @@ public class StatisticsRestRepositoryIT extends AbstractControllerIntegrationTes
 
     @Test
     public void TotalDownloadsReport_Item() throws Exception {
-
-        Thread.sleep(1000);
 
         this.statisticsEventListener.addConsumer(
             throwingConsumerWrapper((event) -> {
@@ -1133,8 +1124,6 @@ public class StatisticsRestRepositoryIT extends AbstractControllerIntegrationTes
                                              .contentType(contentType))
                                 .andExpect(status().isCreated());
 
-        Thread.sleep(1000);
-
         UsageReportPointCountryRest expectedPoint = new UsageReportPointCountryRest();
         expectedPoint.addValue("views", 2);
         expectedPoint.setIdAndLabel(Locale.US.getCountry(),
@@ -1287,8 +1276,6 @@ public class StatisticsRestRepositoryIT extends AbstractControllerIntegrationTes
                                              .content(mapper.writeValueAsBytes(viewEventRest))
                                              .contentType(contentType))
                                 .andExpect(status().isCreated());
-
-        Thread.sleep(1000);
 
         this.statisticsEventListener.addConsumer(
             throwingConsumerWrapper((event) -> {
@@ -1682,8 +1669,6 @@ public class StatisticsRestRepositoryIT extends AbstractControllerIntegrationTes
                                                         projectCategory, productCategory, journalCategory,
                                                         personCategory, orgUnitCategory,
                                                         equipmentCategory, eventCategory);
-        Thread.sleep(1000);
-
         this.statisticsEventListener.addConsumer(
             throwingConsumerWrapper((event) -> {
                 // And request the sites global usage report (show top most popular items)
@@ -1798,8 +1783,6 @@ public class StatisticsRestRepositoryIT extends AbstractControllerIntegrationTes
 
         getClient().perform(get("/api/core/bitstreams/" + bitstream4.getID() + "/content"))
                    .andExpect(status().isOk());
-
-        Thread.sleep(1000);
 
         getClient(adminToken)
             .perform(get("/api/statistics/usagereports/search/object")
@@ -2070,8 +2053,6 @@ public class StatisticsRestRepositoryIT extends AbstractControllerIntegrationTes
                                 .content(mapper.writeValueAsBytes(viewEventRestBit2))
                                 .contentType(contentType))
                    .andExpect(status().isCreated());
-
-        Thread.sleep(3000);
 
 
         this.statisticsEventListener.addConsumer(
@@ -2589,8 +2570,6 @@ public class StatisticsRestRepositoryIT extends AbstractControllerIntegrationTes
                                 .contentType(contentType))
                    .andExpect(status().isCreated());
 
-        Thread.sleep(1000);
-
         this.statisticsEventListener.addConsumer(
             throwingConsumerWrapper((event) -> {
                 getClient(adminToken)
@@ -2723,8 +2702,6 @@ public class StatisticsRestRepositoryIT extends AbstractControllerIntegrationTes
                                 .content(mapper.writeValueAsBytes(viewEventRestFirstPublicationBitstream))
                                 .contentType(contentType))
                    .andExpect(status().isCreated());
-
-        Thread.sleep(1000);
 
         this.statisticsEventListener.addConsumer(
             throwingConsumerWrapper((event) -> {
@@ -2892,8 +2869,6 @@ public class StatisticsRestRepositoryIT extends AbstractControllerIntegrationTes
                                 .content(mapper.writeValueAsBytes(viewEventRest3))
                                 .contentType(contentType))
                    .andExpect(status().isCreated());
-
-        Thread.sleep(1000);
 
         ViewEventRest viewEventRest4 = new ViewEventRest();
         viewEventRest4.setTargetType("item");
@@ -3158,8 +3133,6 @@ public class StatisticsRestRepositoryIT extends AbstractControllerIntegrationTes
                                 .content(mapper.writeValueAsBytes(viewEventRest3))
                                 .contentType(contentType))
                    .andExpect(status().isCreated());
-
-        Thread.sleep(1000);
 
         this.statisticsEventListener.addConsumer(
             throwingConsumerWrapper((event) -> {
