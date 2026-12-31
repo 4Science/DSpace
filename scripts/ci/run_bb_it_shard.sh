@@ -87,6 +87,7 @@ PY
     exit 1
   fi
   IFS=',' read -r -a it_module_array <<< "$it_modules"
+  copy_pids=()
   echo "Preparing ${fork_count} isolated DSpace test environments per fork for modules: ${it_modules}"
   for module in "${it_module_array[@]}"; do
     module_dir="${repo_root}/${module}"
@@ -98,10 +99,21 @@ PY
     for ((fork = 1; fork <= fork_count; fork++)); do
       fork_dir="${module_dir}/target/it-forks/fork-${fork}"
       mkdir -p "$fork_dir"
-      cp -a "${testing_root}/base/dspace" "${fork_dir}/dspace"
-      find "${fork_dir}/dspace" -name 'write.lock' -delete 2>/dev/null || true
+      (
+        cp -a --reflink=auto "${testing_root}/base/dspace" "${fork_dir}/dspace"
+        find "${fork_dir}/dspace" -name 'write.lock' -delete 2>/dev/null || true
+      ) &
+      copy_pids+=("$!")
     done
   done
+  copy_failed=0
+  for pid in "${copy_pids[@]}"; do
+    wait "$pid" || copy_failed=1
+  done
+  if [ "$copy_failed" -ne 0 ]; then
+    echo "ERROR: failed to prepare isolated DSpace test environments" >&2
+    exit 1
+  fi
   rm -rf "$testing_root"
   it_dspace_dir='${project.build.directory}/it-forks/fork-${surefire.forkNumber}/dspace'
   maven_fork_args+=("-Dit.dspace.dir=${it_dspace_dir}")
