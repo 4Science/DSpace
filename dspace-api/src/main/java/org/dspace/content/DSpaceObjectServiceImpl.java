@@ -847,7 +847,7 @@ public abstract class DSpaceObjectServiceImpl<T extends DSpaceObject> implements
                     Relationship relationship = relationshipService.find(context, Integer.parseInt(relationshipId));
 
                     if (relationship != null) {
-                        if (relationship.getLeftItem() == (Item) dso) {
+                        if (relationship.getLeftItem().getID().equals(dso.getID())) {
                             relationship.setLeftPlace(mvPlace);
                         } else {
                             relationship.setRightPlace(mvPlace);

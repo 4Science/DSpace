@@ -168,7 +168,6 @@ public class WorkspaceItemRestRepositoryIT extends AbstractControllerIntegration
     @Autowired
     private AuthorizeService authorizeService;
 
-    private AccessConditionConfiguration accessConditionConfiguration;
 
     @Autowired
     private ItemConverter itemConverter;
@@ -180,15 +179,9 @@ public class WorkspaceItemRestRepositoryIT extends AbstractControllerIntegration
 
     private GroupService groupService;
 
-    private Group embargoedGroups;
-    private Group embargoedGroup1;
-    private Group embargoedGroup2;
     private Group anonymousGroup;
     private Group adminGroup;
 
-    private EntityType publicationType;
-    private EntityType journalType;
-    private EntityType orgUnitType;
 
     @Before
     @Override
@@ -197,45 +190,42 @@ public class WorkspaceItemRestRepositoryIT extends AbstractControllerIntegration
         context.turnOffAuthorisationSystem();
         this.groupService = EPersonServiceFactory.getInstance().getGroupService();
 
-        embargoedGroups = GroupBuilder.createGroup(context)
-                                      .withName("Embargoed Groups")
-                                      .build();
-
-        embargoedGroup1 = GroupBuilder.createGroup(context)
-                                      .withName("Embargoed Group 1")
-                                      .withParent(embargoedGroups)
-                                      .build();
-
-        embargoedGroup2 = GroupBuilder.createGroup(context)
-                                      .withName("Embargoed Group 2")
-                                      .withParent(embargoedGroups)
-                                      .build();
-
         anonymousGroup = EPersonServiceFactory.getInstance().getGroupService().findByName(context, Group.ANONYMOUS);
         adminGroup = EPersonServiceFactory.getInstance().getGroupService().findByName(context, Group.ADMIN);
 
-        publicationType = entityTypeService.findByEntityType(context, "Publication");
-        if (publicationType == null) {
-            publicationType = EntityTypeBuilder.createEntityTypeBuilder(context, "Publication").build();
-        }
-        journalType = entityTypeService.findByEntityType(context, "Journal");
-        if (journalType == null) {
-            journalType = EntityTypeBuilder.createEntityTypeBuilder(context, "Journal").build();
-        }
-        orgUnitType = entityTypeService.findByEntityType(context, "OrgUnit");
-        if (orgUnitType == null) {
-            orgUnitType = EntityTypeBuilder.createEntityTypeBuilder(context, "OrgUnit").build();
-        }
-
-        accessConditionConfiguration = DSpaceServicesFactory.getInstance().getServiceManager()
-                                                            .getServiceByName("accessConditionConfigurationDefault",
-                                                                              AccessConditionConfiguration.class);
-
-        accessConditionConfiguration = DSpaceServicesFactory.getInstance().getServiceManager()
-                                                            .getServiceByName("accessConditionConfigurationDefault",
-                                                                              AccessConditionConfiguration.class);
+        ensureEntityType("Publication");
+        ensureEntityType("Journal");
+        ensureEntityType("OrgUnit");
 
         context.restoreAuthSystemState();
+    }
+
+    private Group createEmbargoedGroup() throws Exception {
+        Group parent = GroupBuilder.createGroup(context)
+                                   .withName("Embargoed Groups")
+                                   .build();
+        return GroupBuilder.createGroup(context)
+                           .withName("Embargoed Group 1")
+                           .withParent(parent)
+                           .build();
+    }
+
+    private EntityType ensureEntityType(String entityTypeName) throws Exception {
+        EntityType entityType = entityTypeService.findByEntityType(context, entityTypeName);
+        if (entityType == null) {
+            entityType = EntityTypeBuilder.createEntityTypeBuilder(context, entityTypeName).build();
+        }
+        return entityType;
+    }
+
+    private EntityType getPublicationType() throws Exception {
+        return ensureEntityType("Publication");
+    }
+
+    private AccessConditionConfiguration getAccessConditionConfiguration() {
+        return DSpaceServicesFactory.getInstance().getServiceManager()
+                                    .getServiceByName("accessConditionConfigurationDefault",
+                                                      AccessConditionConfiguration.class);
     }
 
     @Test
@@ -9605,7 +9595,7 @@ public class WorkspaceItemRestRepositoryIT extends AbstractControllerIntegration
 
         LocalDate date = LocalDate.of(2020, 2, 1);
 
-        ResourcePolicyBuilder.createResourcePolicy(context, null, embargoedGroup1)
+        ResourcePolicyBuilder.createResourcePolicy(context, null, createEmbargoedGroup())
                              .withDspaceObject(witem.getItem())
                              .withPolicyType(TYPE_CUSTOM)
                              .withName("embargoed")
@@ -9938,7 +9928,7 @@ public class WorkspaceItemRestRepositoryIT extends AbstractControllerIntegration
 
         LocalDate date = LocalDate.of(2020, 2, 1);
 
-        ResourcePolicyBuilder.createResourcePolicy(context, null, embargoedGroup1)
+        ResourcePolicyBuilder.createResourcePolicy(context, null, createEmbargoedGroup())
                              .withDspaceObject(witem.getItem())
                              .withPolicyType(TYPE_CUSTOM)
                              .withName("embargo")
@@ -10229,12 +10219,15 @@ public class WorkspaceItemRestRepositoryIT extends AbstractControllerIntegration
      */
     @Test
     public void testAccessConditionRequirement() throws Exception {
+        AccessConditionConfiguration accessConditionConfiguration = getAccessConditionConfiguration();
         boolean isAccessConditionRequired = accessConditionConfiguration.isRequired();
         boolean isUploadRequired = configurationService.getBooleanProperty("webui.submit.upload.required", true);
         try {
             configurationService.setProperty("webui.submit.upload.required", false);
 
             context.turnOffAuthorisationSystem();
+
+            EntityType publicationType = getPublicationType();
 
             RelationshipTypeBuilder.createRelationshipTypeBuilder(context, publicationType, publicationType,
                                                                   "isCorrectionOfItem", "isCorrectedByItem", 0, 1, 0,
@@ -10505,6 +10498,8 @@ public class WorkspaceItemRestRepositoryIT extends AbstractControllerIntegration
 
         context.turnOffAuthorisationSystem();
 
+        EntityType publicationType = getPublicationType();
+
         RelationshipTypeBuilder.createRelationshipTypeBuilder(context, publicationType, publicationType,
                                                               "isCorrectionOfItem", "isCorrectedByItem", 0, 1, 0, 1);
 
@@ -10558,6 +10553,8 @@ public class WorkspaceItemRestRepositoryIT extends AbstractControllerIntegration
     public void testIgnoredMetadataFieldsWithCorrectionSubmissionDefinition() throws Exception {
 
         context.turnOffAuthorisationSystem();
+
+        EntityType publicationType = getPublicationType();
 
         RelationshipTypeBuilder.createRelationshipTypeBuilder(context, publicationType, publicationType,
                                                               "isCorrectionOfItem", "isCorrectedByItem", 0, 1, 0, 1);

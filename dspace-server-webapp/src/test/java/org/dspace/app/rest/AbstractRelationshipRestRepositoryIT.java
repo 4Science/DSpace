@@ -100,53 +100,6 @@ public abstract class AbstractRelationshipRestRepositoryIT extends AbstractEntit
                                 .withEntityType("Publication").build();
         col3 = CollectionBuilder.createCollection(context, child1).withName("OrgUnits")
                                 .withEntityType("OrgUnit").build();
-        author1 = ItemBuilder.createItem(context, col1)
-                             .withTitle("Author1")
-                             .withIssueDate("2017-10-17")
-                             .withAuthor("Smith, Donald")
-                             .withPersonIdentifierLastName("Smith")
-                             .withPersonIdentifierFirstName("Donald")
-                             .build();
-
-        author2 = ItemBuilder.createItem(context, col1)
-                             .withTitle("Author2")
-                             .withIssueDate("2016-02-13")
-                             .withAuthor("Smith, Maria")
-                             .withPersonIdentifierLastName("Smith")
-                             .withPersonIdentifierFirstName("Maria")
-                             .build();
-
-        author3 = ItemBuilder.createItem(context, col1)
-                             .withTitle("Author3")
-                             .withIssueDate("2016-02-13")
-                             .withPersonIdentifierFirstName("Maybe")
-                             .withPersonIdentifierLastName("Maybe")
-                             .build();
-
-        publication1 = ItemBuilder.createItem(context, col2)
-                                  .withTitle("Publication1")
-                                  .withAuthor("Testy, TEst")
-                                  .withIssueDate("2015-01-01")
-                                  .build();
-
-        publication2 = ItemBuilder.createItem(context, col2)
-                                  .withTitle("Publication2")
-                                  .withAuthor("Testy, TEst")
-                                  .withIssueDate("2015-01-01")
-                                  .build();
-
-        orgUnit1 = ItemBuilder.createItem(context, col3)
-                              .withTitle("OrgUnit1")
-                              .withAuthor("Testy, TEst")
-                              .withIssueDate("2015-01-01")
-                              .build();
-
-        orgUnit2 = ItemBuilder.createItem(context, col3)
-                .withTitle("OrgUnit2")
-                .withAuthor("Testy, TEst")
-                .withIssueDate("2015-01-01")
-                .build();
-
         isAuthorOfPublicationRelationshipType = relationshipTypeService
             .findbyTypesAndTypeName(context, entityTypeService.findByEntityType(context, "Publication"),
                                   entityTypeService.findByEntityType(context, "Person"),
@@ -164,6 +117,148 @@ public abstract class AbstractRelationshipRestRepositoryIT extends AbstractEntit
                               .withLanguage(I18nUtil.getDefaultLocale().getLanguage())
                               .build();
 
+        if (context.getEvents() != null) {
+            context.getEvents().clear();
+        }
+
         context.restoreAuthSystemState();
     }
+
+    protected Item getAuthor1() {
+        if (author1 == null) {
+            author1 = buildLazily(this::buildAuthor1);
+        }
+        return author1;
+    }
+
+    private Item buildAuthor1() {
+        return ItemBuilder.createItem(context, col1)
+                          .withTitle("Author1")
+                          .withIssueDate("2017-10-17")
+                          .withAuthor("Smith, Donald")
+                          .withPersonIdentifierLastName("Smith")
+                          .withPersonIdentifierFirstName("Donald")
+                          .withoutEvents().build();
+    }
+
+    protected Item getAuthor2() {
+        if (author2 == null) {
+            author2 = buildLazily(this::buildAuthor2);
+        }
+        return author2;
+    }
+
+    private Item buildAuthor2() {
+        return ItemBuilder.createItem(context, col1)
+                          .withTitle("Author2")
+                          .withIssueDate("2016-02-13")
+                          .withAuthor("Smith, Maria")
+                          .withPersonIdentifierLastName("Smith")
+                          .withPersonIdentifierFirstName("Maria")
+                          .withoutEvents().build();
+    }
+
+    protected Item getAuthor3() {
+        if (author3 == null) {
+            author3 = buildLazily(this::buildAuthor3);
+        }
+        return author3;
+    }
+
+    private Item buildAuthor3() {
+        return ItemBuilder.createItem(context, col1)
+                          .withTitle("Author3")
+                          .withIssueDate("2016-02-13")
+                          .withPersonIdentifierFirstName("Maybe")
+                          .withPersonIdentifierLastName("Maybe")
+                          .withoutEvents().build();
+    }
+
+    protected Item getPublication1() {
+        if (publication1 == null) {
+            publication1 = buildLazily(this::buildPublication1);
+        }
+        return publication1;
+    }
+
+    private Item buildPublication1() {
+        return ItemBuilder.createItem(context, col2)
+                          .withTitle("Publication1")
+                          .withAuthor("Testy, TEst")
+                          .withIssueDate("2015-01-01")
+                          .withoutEvents().build();
+    }
+
+    protected Item getPublication2() {
+        if (publication2 == null) {
+            publication2 = buildLazily(this::buildPublication2);
+        }
+        return publication2;
+    }
+
+    private Item buildPublication2() {
+        return ItemBuilder.createItem(context, col2)
+                          .withTitle("Publication2")
+                          .withAuthor("Testy, TEst")
+                          .withIssueDate("2015-01-01")
+                          .withoutEvents().build();
+    }
+
+    protected Item getOrgUnit1() {
+        if (orgUnit1 == null) {
+            orgUnit1 = buildLazily(this::buildOrgUnit1);
+        }
+        return orgUnit1;
+    }
+
+    private Item buildOrgUnit1() {
+        return ItemBuilder.createItem(context, col3)
+                          .withTitle("OrgUnit1")
+                          .withAuthor("Testy, TEst")
+                          .withIssueDate("2015-01-01")
+                          .withoutEvents().build();
+    }
+
+    protected Item getOrgUnit2() {
+        if (orgUnit2 == null) {
+            orgUnit2 = buildLazily(this::buildOrgUnit2);
+        }
+        return orgUnit2;
+    }
+
+    private Item buildOrgUnit2() {
+        return ItemBuilder.createItem(context, col3)
+                          .withTitle("OrgUnit2")
+                          .withAuthor("Testy, TEst")
+                          .withIssueDate("2015-01-01")
+                          .withoutEvents().build();
+    }
+    private Item buildLazily(java.util.function.Supplier<Item> supplier) {
+        boolean restore = !context.ignoreAuthorization();
+        if (restore) {
+            context.turnOffAuthorisationSystem();
+        }
+        int eventsBefore = context.getEvents() == null ? 0 : context.getEvents().size();
+        Item item;
+        try {
+            item = supplier.get();
+        } finally {
+            if (restore) {
+                context.restoreAuthSystemState();
+            }
+        }
+        java.util.LinkedList<org.dspace.event.Event> events = context.getEvents();
+        if (events != null) {
+            while (events.size() > eventsBefore) {
+                events.removeLast();
+            }
+        }
+        try {
+            context.commit();
+        } catch (java.sql.SQLException e) {
+            throw new RuntimeException(e);
+        }
+        return item;
+    }
+
 }

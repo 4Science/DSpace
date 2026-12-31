@@ -38,7 +38,7 @@ public class RightTiltedRelationshipRestRepositoryIT extends AbstractRelationshi
         context.turnOffAuthorisationSystem();
 
         RelationshipBuilder.createRelationshipBuilder(
-            context, author1, orgUnit1, isOrgUnitOfPersonRelationshipType
+            context, getAuthor1(), getOrgUnit1(), isOrgUnitOfPersonRelationshipType
         ).build();
 
         context.restoreAuthSystemState();
@@ -48,7 +48,7 @@ public class RightTiltedRelationshipRestRepositoryIT extends AbstractRelationshi
         // get author metadata using REST
         getClient(adminToken)
             .perform(
-                get("/api/core/items/{uuid}", author1.getID())
+                get("/api/core/items/{uuid}", getAuthor1().getID())
             )
             .andExpect(status().isOk())
             .andExpect(
@@ -60,12 +60,12 @@ public class RightTiltedRelationshipRestRepositoryIT extends AbstractRelationshi
         // get org unit metadata using REST
         getClient(adminToken)
             .perform(
-                get("/api/core/items/{uuid}", orgUnit1.getID())
+                get("/api/core/items/{uuid}", getOrgUnit1().getID())
             )
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.metadata", matchMetadata(
                 String.format("%s.isPersonOfOrgUnit", MetadataSchemaEnum.RELATION.getName()),
-                author1.getID().toString()
+                getAuthor1().getID().toString()
             )));
     }
 

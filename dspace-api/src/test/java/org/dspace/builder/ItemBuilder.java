@@ -50,6 +50,7 @@ public class ItemBuilder extends AbstractDSpaceObjectBuilder<Item> {
     private static final Logger log = LogManager.getLogger(ItemBuilder.class);
 
     private boolean withdrawn = false;
+    private boolean skipEvents = false;
     private boolean inArchive = false;
     private String handle = null;
     private WorkspaceItem workspaceItem;
@@ -77,6 +78,16 @@ public class ItemBuilder extends AbstractDSpaceObjectBuilder<Item> {
             return handleException(e);
         }
 
+        return this;
+    }
+
+    /**
+     * Skip event dispatch and index commit when building this item.
+     *
+     * @return this builder
+     */
+    public ItemBuilder withoutEvents() {
+        this.skipEvents = true;
         return this;
     }
 
@@ -1006,8 +1017,10 @@ public class ItemBuilder extends AbstractDSpaceObjectBuilder<Item> {
                     new DCDate(dateAccessioned).toString());
             }
 
-            dispatchEvents();
-            commitIndex();
+            if (!skipEvents) {
+                dispatchEvents();
+                commitIndex();
+            }
             return item;
         } catch (Exception e) {
             return handleException(e);

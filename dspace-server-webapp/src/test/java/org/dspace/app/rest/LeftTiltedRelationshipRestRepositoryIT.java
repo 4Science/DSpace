@@ -53,7 +53,7 @@ public class LeftTiltedRelationshipRestRepositoryIT extends AbstractRelationship
         context.turnOffAuthorisationSystem();
 
         RelationshipBuilder.createRelationshipBuilder(
-                context, publication1, author1, isAuthorOfPublicationRelationshipType
+                context, getPublication1(), getAuthor1(), isAuthorOfPublicationRelationshipType
         ).build();
 
         context.restoreAuthSystemState();
@@ -63,7 +63,7 @@ public class LeftTiltedRelationshipRestRepositoryIT extends AbstractRelationship
         // get author metadata using REST
         getClient(adminToken)
             .perform(
-                get("/api/core/items/{uuid}", author1.getID())
+                get("/api/core/items/{uuid}", getAuthor1().getID())
             )
             .andExpect(status().isOk())
             .andExpect(
@@ -75,12 +75,12 @@ public class LeftTiltedRelationshipRestRepositoryIT extends AbstractRelationship
         // get publication metadata using REST
         getClient(adminToken)
             .perform(
-                get("/api/core/items/{uuid}", publication1.getID())
+                get("/api/core/items/{uuid}", getPublication1().getID())
             )
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.metadata", matchMetadata(
                 String.format("%s.isAuthorOfPublication", MetadataSchemaEnum.RELATION.getName()),
-                author1.getID().toString()
+                getAuthor1().getID().toString()
             )));
     }
 
@@ -119,24 +119,24 @@ public class LeftTiltedRelationshipRestRepositoryIT extends AbstractRelationship
                             .TEXT_URI_LIST_VALUE))
                     .content(
                         "https://localhost:8080/spring-rest/api/core" +
-                            "/items/" + publication1
+                            "/items/" + getPublication1()
                             .getID() + "\n" +
                             "https://localhost:8080/spring-rest/api/core" +
-                            "/items/" + author1
+                            "/items/" + getAuthor1()
                             .getID()))
                 .andExpect(status().isCreated())
                 .andDo(result -> idRef1.set(read(result.getResponse().getContentAsString(), "$.id")));
 
             // This test checks that there's one relationship on the publication
             getClient(adminToken).perform(get("/api/core/items/" +
-                    publication1.getID() + "/relationships"))
+                    getPublication1().getID() + "/relationships"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("page.totalElements", is(1)));
 
             // This test checks that there's NO relationship on the first author
             // NOTE: relationship is excluded because of tilted left
             getClient(adminToken).perform(get("/api/core/items/" +
-                    author1.getID() + "/relationships"))
+                    getAuthor1().getID() + "/relationships"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("page.totalElements", is(0)));
 
@@ -155,7 +155,7 @@ public class LeftTiltedRelationshipRestRepositoryIT extends AbstractRelationship
                         (org.springframework.data.rest.webmvc.RestMediaTypes
                             .TEXT_URI_LIST_VALUE))
                     .content(
-                        "https://localhost:8080/spring-rest/api/core/items/" + publication1
+                        "https://localhost:8080/spring-rest/api/core/items/" + getPublication1()
                             .getID() + "\n" +
                             "https://localhost:8080/spring-rest/api/core/items/" + author2
                             .getID()))
@@ -164,14 +164,14 @@ public class LeftTiltedRelationshipRestRepositoryIT extends AbstractRelationship
 
             // This test checks that there are 2 relationships on the publication
             getClient(adminToken).perform(get("/api/core/items/" +
-                    publication1.getID() + "/relationships"))
+                    getPublication1().getID() + "/relationships"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("page.totalElements", is(2)));
 
             // This test checks that there's no relationship on the first author
             // NOTE: relationship is excluded because of tilted left
             getClient(adminToken).perform(get("/api/core/items/" +
-                    author1.getID() + "/relationships"))
+                    getAuthor1().getID() + "/relationships"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("page.totalElements", is(0)));
 
@@ -187,13 +187,13 @@ public class LeftTiltedRelationshipRestRepositoryIT extends AbstractRelationship
 
             // This test checks that there's one relationship on the publication
             getClient(adminToken).perform(get("/api/core/items/" +
-                    publication1.getID() + "/relationships"))
+                    getPublication1().getID() + "/relationships"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("page.totalElements", is(1)));
 
             // This test checks that there's no relationship on the first author
             getClient(adminToken).perform(get("/api/core/items/" +
-                    author1.getID() + "/relationships"))
+                    getAuthor1().getID() + "/relationships"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("page.totalElements", is(0)));
 
@@ -209,13 +209,13 @@ public class LeftTiltedRelationshipRestRepositoryIT extends AbstractRelationship
 
             // This test checks that there's no relationship on the publication
             getClient(adminToken).perform(get("/api/core/items/" +
-                    publication1.getID() + "/relationships"))
+                    getPublication1().getID() + "/relationships"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("page.totalElements", is(0)));
 
             // This test checks that there's no relationship on the first author
             getClient(adminToken).perform(get("/api/core/items/" +
-                    author1.getID() + "/relationships"))
+                    getAuthor1().getID() + "/relationships"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("page.totalElements", is(0)));
 

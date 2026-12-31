@@ -101,13 +101,15 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
                                   "isAuthorOfPublication", "isPublicationOfAuthor");
 
         Relationship relationship1 = RelationshipBuilder
-            .createRelationshipBuilder(context, author1, orgUnit1, isOrgUnitOfPersonRelationshipType).build();
+            .createRelationshipBuilder(context, getAuthor1(), getOrgUnit1(), isOrgUnitOfPersonRelationshipType).build();
 
         Relationship relationship2 = RelationshipBuilder
-            .createRelationshipBuilder(context, project1, orgUnit1, isOrgUnitOfProjectRelationshipType).build();
+            .createRelationshipBuilder(context, project1, getOrgUnit1(), isOrgUnitOfProjectRelationshipType).build();
 
         Relationship relationship3 = RelationshipBuilder
-            .createRelationshipBuilder(context, publication1, author1, isAuthorOfPublicationRelationshipType).build();
+            .createRelationshipBuilder(context, getPublication1(), getAuthor1(),
+                                       isAuthorOfPublicationRelationshipType)
+            .build();
 
         context.restoreAuthSystemState();
 
@@ -155,7 +157,7 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
 
         context.setCurrentUser(user1);
 
-        authorizeService.addPolicy(context, publication1, Constants.WRITE, user1);
+        authorizeService.addPolicy(context, getPublication1(), Constants.WRITE, user1);
 
         context.restoreAuthSystemState();
         AtomicReference<Integer> idRef = new AtomicReference<>();
@@ -170,9 +172,9 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
                                                                (org.springframework.data.rest.webmvc.RestMediaTypes
                                                                     .TEXT_URI_LIST_VALUE))
                                                            .content(
-                                                               "https://localhost:8080/server/api/core/items/" + publication1
+                                                               "https://localhost:8080/server/api/core/items/" + getPublication1()
                                                                    .getID() + "\n" +
-                                                                   "https://localhost:8080/server/api/core/items/" + author1
+                                                                   "https://localhost:8080/server/api/core/items/" + getAuthor1()
                                                                    .getID()))
                                               .andExpect(status().isCreated())
                                 .andDo(result -> idRef.set(read(result.getResponse().getContentAsString(), "$.id")));
@@ -180,9 +182,9 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
         getClient().perform(get("/api/core/relationships/" + idRef))
                    .andExpect(status().isOk())
                    .andExpect(jsonPath("$._links.leftItem.href",
-                                       containsString(publication1.getID().toString())))
+                                       containsString(getPublication1().getID().toString())))
                    .andExpect(jsonPath("$._links.rightItem.href",
-                                       containsString(author1.getID().toString())));
+                                       containsString(getAuthor1().getID().toString())));
         } finally {
             RelationshipBuilder.deleteRelationship(idRef.get());
         }
@@ -195,7 +197,7 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
 
         context.setCurrentUser(user1);
 
-        authorizeService.addPolicy(context, author1, Constants.WRITE, user1);
+        authorizeService.addPolicy(context, getAuthor1(), Constants.WRITE, user1);
         context.restoreAuthSystemState();
 
         AtomicReference<Integer> idRef = new AtomicReference<>();
@@ -210,17 +212,17 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
                                                                (org.springframework.data.rest.webmvc.RestMediaTypes
                                                                     .TEXT_URI_LIST_VALUE))
                                                            .content(
-                                                               "https://localhost:8080/server/api/core/items/" + publication1
+                                                               "https://localhost:8080/server/api/core/items/" + getPublication1()
                                                                    .getID() + "\n" +
-                                                                   "https://localhost:8080/server/api/core/items/" + author1
+                                                                   "https://localhost:8080/server/api/core/items/" + getAuthor1()
                                                                    .getID()))
                                               .andExpect(status().isCreated())
                          .andDo(result -> idRef.set(read(result.getResponse().getContentAsString(), "$.id")));
 
         getClient().perform(get("/api/core/relationships/" + idRef))
                    .andExpect(status().isOk())
-                   .andExpect(jsonPath("$._links.leftItem.href", containsString(publication1.getID().toString())))
-                   .andExpect(jsonPath("$._links.rightItem.href", containsString(author1.getID().toString())));
+                   .andExpect(jsonPath("$._links.leftItem.href", containsString(getPublication1().getID().toString())))
+                   .andExpect(jsonPath("$._links.rightItem.href", containsString(getAuthor1().getID().toString())));
 
         } finally {
             RelationshipBuilder.deleteRelationship(idRef.get());
@@ -245,9 +247,9 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
                                                                (org.springframework.data.rest.webmvc.RestMediaTypes
                                                                     .TEXT_URI_LIST_VALUE))
                                                            .content(
-                                                               "https://localhost:8080/server/api/core/items/" + publication1
+                                                               "https://localhost:8080/server/api/core/items/" + getPublication1()
                                                                    .getID() + "\n" +
-                                                                   "https://localhost:8080/server/api/core/items/" + author1
+                                                                   "https://localhost:8080/server/api/core/items/" + getAuthor1()
                                                                    .getID()))
                                               .andExpect(status().isForbidden());
     }
@@ -256,8 +258,8 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
     public void createRelationshipWithLeftWardValue() throws Exception {
         context.turnOffAuthorisationSystem();
 
-        authorizeService.addPolicy(context, publication1, Constants.WRITE, user1);
-        authorizeService.addPolicy(context, author1, Constants.WRITE, user1);
+        authorizeService.addPolicy(context, getPublication1(), Constants.WRITE, user1);
+        authorizeService.addPolicy(context, getAuthor1(), Constants.WRITE, user1);
 
         context.setCurrentUser(user1);
         context.restoreAuthSystemState();
@@ -276,9 +278,9 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
                                                                (org.springframework.data.rest.webmvc.RestMediaTypes
                                                                     .TEXT_URI_LIST_VALUE))
                                                            .content(
-                                                               "https://localhost:8080/server/api/core/items/" + publication1
+                                                               "https://localhost:8080/server/api/core/items/" + getPublication1()
                                                                    .getID() + "\n" +
-                                                                   "https://localhost:8080/server/api/core/items/" + author1
+                                                                   "https://localhost:8080/server/api/core/items/" + getAuthor1()
                                                                    .getID()))
                                               .andExpect(status().isCreated())
                                   .andDo(result -> idRef.set(read(result.getResponse().getContentAsString(), "$.id")));
@@ -297,8 +299,8 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
     public void createRelationshipWithRightwardValue() throws Exception {
         context.turnOffAuthorisationSystem();
 
-        authorizeService.addPolicy(context, publication1, Constants.WRITE, user1);
-        authorizeService.addPolicy(context, author1, Constants.WRITE, user1);
+        authorizeService.addPolicy(context, getPublication1(), Constants.WRITE, user1);
+        authorizeService.addPolicy(context, getAuthor1(), Constants.WRITE, user1);
 
         context.setCurrentUser(user1);
         context.restoreAuthSystemState();
@@ -316,9 +318,9 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
                                                                (org.springframework.data.rest.webmvc.RestMediaTypes
                                                                     .TEXT_URI_LIST_VALUE))
                                                            .content(
-                                                               "https://localhost:8080/server/api/core/items/" + publication1
+                                                               "https://localhost:8080/server/api/core/items/" + getPublication1()
                                                                    .getID() + "\n" +
-                                                                   "https://localhost:8080/server/api/core/items/" + author1
+                                                                   "https://localhost:8080/server/api/core/items/" + getAuthor1()
                                                                    .getID()))
                                               .andExpect(status().isCreated())
                               .andDo(result -> idRef.set(read(result.getResponse().getContentAsString(), "$.id")));
@@ -337,8 +339,8 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
     public void createRelationshipWithRightwardValueAndLeftWardValue() throws Exception {
         context.turnOffAuthorisationSystem();
 
-        authorizeService.addPolicy(context, publication1, Constants.WRITE, user1);
-        authorizeService.addPolicy(context, author1, Constants.WRITE, user1);
+        authorizeService.addPolicy(context, getPublication1(), Constants.WRITE, user1);
+        authorizeService.addPolicy(context, getAuthor1(), Constants.WRITE, user1);
 
         context.setCurrentUser(user1);
         context.restoreAuthSystemState();
@@ -359,9 +361,9 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
                                                                (org.springframework.data.rest.webmvc.RestMediaTypes
                                                                     .TEXT_URI_LIST_VALUE))
                                                            .content(
-                                                               "https://localhost:8080/server/api/core/items/" + publication1
+                                                               "https://localhost:8080/server/api/core/items/" + getPublication1()
                                                                    .getID() + "\n" +
-                                                                   "https://localhost:8080/server/api/core/items/" + author1
+                                                                   "https://localhost:8080/server/api/core/items/" + getAuthor1()
                                                                    .getID()))
                                               .andExpect(status().isCreated())
                            .andDo(result -> idRef.set(read(result.getResponse().getContentAsString(), "$.id")));
@@ -380,9 +382,9 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
     public void createMultipleRelationshipsAppendToEndTest() throws Exception {
         context.turnOffAuthorisationSystem();
 
-        authorizeService.addPolicy(context, publication1, Constants.WRITE, user1);
-        authorizeService.addPolicy(context, author1, Constants.WRITE, user1);
-        authorizeService.addPolicy(context, author2, Constants.WRITE, user1);
+        authorizeService.addPolicy(context, getPublication1(), Constants.WRITE, user1);
+        authorizeService.addPolicy(context, getAuthor1(), Constants.WRITE, user1);
+        authorizeService.addPolicy(context, getAuthor2(), Constants.WRITE, user1);
 
         context.setCurrentUser(user1);
         context.restoreAuthSystemState();
@@ -401,9 +403,9 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
                                                                    (org.springframework.data.rest.webmvc.RestMediaTypes
                                                                         .TEXT_URI_LIST_VALUE))
                                          .content(
-                                             "https://localhost:8080/server/api/core/items/" + publication1
+                                             "https://localhost:8080/server/api/core/items/" + getPublication1()
                                                  .getID() + "\n" +
-                                                 "https://localhost:8080/server/api/core/items/" + author1
+                                                 "https://localhost:8080/server/api/core/items/" + getAuthor1()
                                                  .getID()))
                             .andExpect(status().isCreated())
                             .andDo(result -> idRef.set(read(result.getResponse().getContentAsString(), "$.id")));
@@ -421,9 +423,9 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
                                                                    (org.springframework.data.rest.webmvc.RestMediaTypes
                                                                         .TEXT_URI_LIST_VALUE))
                                          .content(
-                                             "https://localhost:8080/server/api/core/items/" + publication1
+                                             "https://localhost:8080/server/api/core/items/" + getPublication1()
                                                  .getID() + "\n" +
-                                                 "https://localhost:8080/server/api/core/items/" + author2
+                                                 "https://localhost:8080/server/api/core/items/" + getAuthor2()
                                                  .getID()))
                             .andExpect(status().isCreated())
                             .andDo(result -> idRef2.set(read(result.getResponse().getContentAsString(), "$.id")));
@@ -434,7 +436,7 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
                        .andExpect(jsonPath("$.leftPlace", is(2)));
 
             // Check Item author order
-            getClient().perform(get("/api/core/items/" + publication1.getID()))
+            getClient().perform(get("/api/core/items/" + getPublication1().getID()))
                        .andExpect(status().isOk())
                        .andExpect(jsonPath("$.metadata", allOf(
                            matchMetadata("dc.contributor.author", "Testy, TEst", 0),
@@ -453,8 +455,8 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
     public void createRelationshipAndAddLeftWardValueAfterwards() throws Exception {
         context.turnOffAuthorisationSystem();
 
-        authorizeService.addPolicy(context, publication1, Constants.WRITE, user1);
-        authorizeService.addPolicy(context, author1, Constants.WRITE, user1);
+        authorizeService.addPolicy(context, getPublication1(), Constants.WRITE, user1);
+        authorizeService.addPolicy(context, getAuthor1(), Constants.WRITE, user1);
 
         context.setCurrentUser(user1);
         context.restoreAuthSystemState();
@@ -473,9 +475,9 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
                                                                (org.springframework.data.rest.webmvc.RestMediaTypes
                                                                     .TEXT_URI_LIST_VALUE))
                                                            .content(
-                                                               "https://localhost:8080/server/api/core/items/" + publication1
+                                                               "https://localhost:8080/server/api/core/items/" + getPublication1()
                                                                    .getID() + "\n" +
-                                                                   "https://localhost:8080/server/api/core/items/" + author1
+                                                                   "https://localhost:8080/server/api/core/items/" + getAuthor1()
                                                                    .getID()))
                                               .andExpect(status().isCreated())
                                               .andExpect(jsonPath("$", RelationshipMatcher.matchFullEmbeds()))
@@ -513,8 +515,8 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
     public void createRelationshipThenAddLabelsAndRemoveThem() throws Exception {
         context.turnOffAuthorisationSystem();
 
-        authorizeService.addPolicy(context, publication1, Constants.WRITE, user1);
-        authorizeService.addPolicy(context, author1, Constants.WRITE, user1);
+        authorizeService.addPolicy(context, getPublication1(), Constants.WRITE, user1);
+        authorizeService.addPolicy(context, getAuthor1(), Constants.WRITE, user1);
 
         context.setCurrentUser(user1);
         context.restoreAuthSystemState();
@@ -533,9 +535,9 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
                                                                (org.springframework.data.rest.webmvc.RestMediaTypes
                                                                     .TEXT_URI_LIST_VALUE))
                                                            .content(
-                                                               "https://localhost:8080/server/api/core/items/" + publication1
+                                                               "https://localhost:8080/server/api/core/items/" + getPublication1()
                                                                    .getID() + "\n" +
-                                                                   "https://localhost:8080/server/api/core/items/" + author1
+                                                                   "https://localhost:8080/server/api/core/items/" + getAuthor1()
                                                                    .getID()))
                                               .andExpect(status().isCreated())
                          .andDo(result -> idRef.set(read(result.getResponse().getContentAsString(), "$.id")));
@@ -936,7 +938,7 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
                                                                     "https://localhost:8080/server/api/core/items/" + publication1
                                                                         .getID() + "\n" +
                                                                         "https://localhost:8080/server/api/core/items" +
-                                                                        "/" + author1
+                                                                        "/" + getAuthor1()
                                                                         .getID()))
                                                    .andExpect(status().isCreated())
                            .andDo(result -> idRef1.set(read(result.getResponse().getContentAsString(), "$.id")));
@@ -1143,7 +1145,7 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
                                                                     "https://localhost:8080/server/api/core/items/" + publication1
                                                                         .getID() + "\n" +
                                                                         "https://localhost:8080/server/api/core/items" +
-                                                                        "/" + author1
+                                                                        "/" + getAuthor1()
                                                                         .getID()))
                                                    .andExpect(status().isCreated())
                               .andDo(result -> idRef1.set(read(result.getResponse().getContentAsString(), "$.id")));
@@ -1333,23 +1335,23 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
                                                                          .TEXT_URI_LIST_VALUE))
                                                                 .content(
                                                                     "https://localhost:8080/spring-rest/api/core" +
-                                                                        "/items/" + publication1
+                                                                        "/items/" + getPublication1()
                                                                         .getID() + "\n" +
                                                                         "https://localhost:8080/spring-rest/api/core" +
-                                                                        "/items/" + author1
+                                                                        "/items/" + getAuthor1()
                                                                         .getID()))
                                                    .andExpect(status().isCreated())
                              .andDo(result -> idRef1.set(read(result.getResponse().getContentAsString(), "$.id")));
 
         // This test checks that there's one relationship on the publication
         getClient(adminToken).perform(get("/api/core/items/" +
-                                              publication1.getID() + "/relationships"))
+                                              getPublication1().getID() + "/relationships"))
                              .andExpect(status().isOk())
                              .andExpect(jsonPath("page.totalElements", is(1)));
 
         // This test checks that there's one relationship on the first author
         getClient(adminToken).perform(get("/api/core/items/" +
-                                              author1.getID() + "/relationships"))
+                                              getAuthor1().getID() + "/relationships"))
                              .andExpect(status().isOk())
                              .andExpect(jsonPath("page.totalElements", is(1)));
 
@@ -1368,7 +1370,7 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
                                                           (org.springframework.data.rest.webmvc.RestMediaTypes
                                                                .TEXT_URI_LIST_VALUE))
                                                       .content(
-                                                          "https://localhost:8080/spring-rest/api/core/items/" + publication1
+                                                          "https://localhost:8080/spring-rest/api/core/items/" + getPublication1()
                                                               .getID() + "\n" +
                                                               "https://localhost:8080/spring-rest/api/core/items/" + author2
                                                               .getID()))
@@ -1377,13 +1379,13 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
 
         // This test checks that there are 2 relationships on the publication
         getClient(adminToken).perform(get("/api/core/items/" +
-                                              publication1.getID() + "/relationships"))
+                                              getPublication1().getID() + "/relationships"))
                              .andExpect(status().isOk())
                              .andExpect(jsonPath("page.totalElements", is(2)));
 
         // This test checks that there's one relationship on the first author
         getClient(adminToken).perform(get("/api/core/items/" +
-                                              author1.getID() + "/relationships"))
+                                              getAuthor1().getID() + "/relationships"))
                              .andExpect(status().isOk())
                              .andExpect(jsonPath("page.totalElements", is(1)));
 
@@ -1398,13 +1400,13 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
 
         // This test checks that there's one relationship on the publication
         getClient(adminToken).perform(get("/api/core/items/" +
-                                              publication1.getID() + "/relationships"))
+                                              getPublication1().getID() + "/relationships"))
                              .andExpect(status().isOk())
                              .andExpect(jsonPath("page.totalElements", is(1)));
 
         // This test checks that there's no relationship on the first author
         getClient(adminToken).perform(get("/api/core/items/" +
-                                              author1.getID() + "/relationships"))
+                                              getAuthor1().getID() + "/relationships"))
                              .andExpect(status().isOk())
                              .andExpect(jsonPath("page.totalElements", is(0)));
 
@@ -1419,13 +1421,13 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
 
         // This test checks that there's no relationship on the publication
         getClient(adminToken).perform(get("/api/core/items/" +
-                                              publication1.getID() + "/relationships"))
+                                              getPublication1().getID() + "/relationships"))
                              .andExpect(status().isOk())
                              .andExpect(jsonPath("page.totalElements", is(0)));
 
         // This test checks that there's no relationship on the first author
         getClient(adminToken).perform(get("/api/core/items/" +
-                                              author1.getID() + "/relationships"))
+                                              getAuthor1().getID() + "/relationships"))
                              .andExpect(status().isOk())
                              .andExpect(jsonPath("page.totalElements", is(0)));
 
@@ -1469,10 +1471,10 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
                                                                     (org.springframework.data.rest.webmvc.RestMediaTypes
                                                                          .TEXT_URI_LIST_VALUE))
                                                                 .content(
-                                                                    "https://localhost:8080/server/api/core/items/" + author1
+                                                                    "https://localhost:8080/server/api/core/items/" + getAuthor1()
                                                                         .getID() + "\n" +
                                                                         "https://localhost:8080/server/api/core/items" +
-                                                                        "/" + orgUnit1
+                                                                        "/" + getOrgUnit1()
                                                                         .getID()))
                                                    .andExpect(status().isCreated())
                              .andDo(result -> idRef1.set(read(result.getResponse().getContentAsString(), "$.id")));
@@ -1488,9 +1490,9 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
                                                           (org.springframework.data.rest.webmvc.RestMediaTypes
                                                                .TEXT_URI_LIST_VALUE))
                                                       .content(
-                                                          "https://localhost:8080/server/api/core/items/" + author2
+                                                          "https://localhost:8080/server/api/core/items/" + getAuthor2()
                                                               .getID() + "\n" +
-                                                              "https://localhost:8080/server/api/core/items/" + orgUnit1
+                                                              "https://localhost:8080/server/api/core/items/" + getOrgUnit1()
                                                               .getID()))
                                          .andExpect(status().isCreated())
                    .andDo(result -> idRef2.set(read(result.getResponse().getContentAsString(), "$.id")));
@@ -1506,9 +1508,9 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
                                                           (org.springframework.data.rest.webmvc.RestMediaTypes
                                                                .TEXT_URI_LIST_VALUE))
                                                       .content(
-                                                          "https://localhost:8080/server/api/core/items/" + author3
+                                                          "https://localhost:8080/server/api/core/items/" + getAuthor3()
                                                               .getID() + "\n" +
-                                                              "https://localhost:8080/server/api/core/items/" + orgUnit1
+                                                              "https://localhost:8080/server/api/core/items/" + getOrgUnit1()
                                                               .getID()))
                                          .andExpect(status().isCreated())
                    .andDo(result -> idRef3.set(read(result.getResponse().getContentAsString(), "$.id")));
@@ -1549,10 +1551,10 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
                                                                     (org.springframework.data.rest.webmvc.RestMediaTypes
                                                                          .TEXT_URI_LIST_VALUE))
                                                                 .content(
-                                                                    "https://localhost:8080/server/api/core/items/" + author1
+                                                                    "https://localhost:8080/server/api/core/items/" + getAuthor1()
                                                                         .getID() + "\n" +
                                                                         "https://localhost:8080/server/api/core/items" +
-                                                                        "/" + orgUnit1
+                                                                        "/" + getOrgUnit1()
                                                                         .getID()))
                                                    .andExpect(status().isCreated())
                              .andDo(result -> idRef1.set(read(result.getResponse().getContentAsString(), "$.id")));
@@ -1568,9 +1570,9 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
                                                           (org.springframework.data.rest.webmvc.RestMediaTypes
                                                                .TEXT_URI_LIST_VALUE))
                                                       .content(
-                                                          "https://localhost:8080/server/api/core/items/" + author2
+                                                          "https://localhost:8080/server/api/core/items/" + getAuthor2()
                                                               .getID() + "\n" +
-                                                              "https://localhost:8080/server/api/core/items/" + orgUnit1
+                                                              "https://localhost:8080/server/api/core/items/" + getOrgUnit1()
                                                               .getID()))
                                          .andExpect(status().isCreated())
                    .andDo(result -> idRef2.set(read(result.getResponse().getContentAsString(), "$.id")));
@@ -1586,9 +1588,9 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
                                                           (org.springframework.data.rest.webmvc.RestMediaTypes
                                                                .TEXT_URI_LIST_VALUE))
                                                       .content(
-                                                          "https://localhost:8080/server/api/core/items/" + author3
+                                                          "https://localhost:8080/server/api/core/items/" + getAuthor3()
                                                               .getID() + "\n" +
-                                                              "https://localhost:8080/server/api/core/items/" + orgUnit1
+                                                              "https://localhost:8080/server/api/core/items/" + getOrgUnit1()
                                                               .getID()))
                                          .andExpect(status().isCreated())
                    .andDo(result -> idRef3.set(read(result.getResponse().getContentAsString(), "$.id")));
@@ -1637,9 +1639,9 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
                                                                (org.springframework.data.rest.webmvc.RestMediaTypes
                                                                     .TEXT_URI_LIST_VALUE))
                                                            .content(
-                                                               "https://localhost:8080/server/api/core/items/" + publication1
+                                                               "https://localhost:8080/server/api/core/items/" + getPublication1()
                                                                    .getID() + "\n" +
-                                                                   "https://localhost:8080/server/api/core/items/" + author1
+                                                                   "https://localhost:8080/server/api/core/items/" + getAuthor1()
                                                                    .getID()))
                                               .andExpect(status().isCreated())
                         .andDo(result -> idRef1.set(read(result.getResponse().getContentAsString(), "$.id")));
@@ -1650,7 +1652,7 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
                                                                 (org.springframework.data.rest.webmvc.RestMediaTypes
                                                                      .TEXT_URI_LIST_VALUE))
                                                             .content(
-                                                                "https://localhost:8080/server/api/core/items/" + publication2
+                                                                "https://localhost:8080/server/api/core/items/" + getPublication2()
                                                                     .getID()))
                                                .andExpect(status().isOk());
 
@@ -1658,9 +1660,9 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
         getClient(token).perform(get("/api/core/relationships/" + idRef1))
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$._links.leftItem.href",
-                                            containsString(publication2.getID().toString())))
+                                            containsString(getPublication2().getID().toString())))
                         .andExpect(jsonPath("$._links.rightItem.href",
-                                            containsString(author1.getID().toString())));
+                                            containsString(getAuthor1().getID().toString())));
 
         //Modify the right item in the relationship publication > publication 2
        getClient(token).perform(put("/api/core/relationships/" + idRef1 + "/rightItem")
@@ -1668,7 +1670,7 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
                                                                 (org.springframework.data.rest.webmvc.RestMediaTypes
                                                                      .TEXT_URI_LIST_VALUE))
                                                             .content(
-                                                                "https://localhost:8080/server/api/core/items/" + author2
+                                                                "https://localhost:8080/server/api/core/items/" + getAuthor2()
                                                                     .getID()))
                                                .andExpect(status().isOk());
 
@@ -1676,9 +1678,9 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
         getClient(token).perform(get("/api/core/relationships/" + idRef1))
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$._links.rightItem.href",
-                                            containsString(author2.getID().toString())))
+                                            containsString(getAuthor2().getID().toString())))
                         .andExpect(jsonPath("$._links.leftItem.href",
-                                            containsString(publication2.getID().toString())));
+                                            containsString(getPublication2().getID().toString())));
         } finally {
             RelationshipBuilder.deleteRelationship(idRef1.get());
         }
@@ -1696,8 +1698,8 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
 
         context.setCurrentUser(user1);
 
-        authorizeService.addPolicy(context, author1, Constants.WRITE, user1);
-        authorizeService.addPolicy(context, author2, Constants.WRITE, user1);
+        authorizeService.addPolicy(context, getAuthor1(), Constants.WRITE, user1);
+        authorizeService.addPolicy(context, getAuthor2(), Constants.WRITE, user1);
 
         context.restoreAuthSystemState();
         AtomicReference<Integer> idRef = new AtomicReference<>();
@@ -1711,9 +1713,9 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
                                                                                                        .toString())
                                                            .contentType(MediaType.parseMediaType("text/uri-list"))
                                                            .content(
-                                                               "https://localhost:8080/server/api/core/items/" + publication1
+                                                               "https://localhost:8080/server/api/core/items/" + getPublication1()
                                                                    .getID() + "\n" +
-                                                                   "https://localhost:8080/server/api/core/items/" + author1
+                                                                   "https://localhost:8080/server/api/core/items/" + getAuthor1()
                                                                    .getID()))
                                               .andExpect(status().isCreated())
                         .andDo(result -> idRef.set(read(result.getResponse().getContentAsString(), "$.id")));
@@ -1722,7 +1724,7 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
         getClient(token).perform(put("/api/core/relationships/" + idRef + "/rightItem")
                                                             .contentType(MediaType.parseMediaType("text/uri-list"))
                                                             .content(
-                                                                "https://localhost:8080/server/api/core/items/" + author2
+                                                                "https://localhost:8080/server/api/core/items/" + getAuthor2()
                                                                     .getID()))
                                                .andExpect(status().isOk());
 
@@ -1730,9 +1732,9 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
         getClient(token).perform(get("/api/core/relationships/" + idRef))
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$._links.rightItem.href",
-                                            containsString(author2.getID().toString())))
+                                            containsString(getAuthor2().getID().toString())))
                         .andExpect(jsonPath("$._links.leftItem.href",
-                                            containsString(publication1.getID().toString())));
+                                            containsString(getPublication1().getID().toString())));
         } finally {
             RelationshipBuilder.deleteRelationship(idRef.get());
         }
@@ -1751,7 +1753,7 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
 
         context.setCurrentUser(user1);
 
-        authorizeService.addPolicy(context, publication1, Constants.WRITE, user1);
+        authorizeService.addPolicy(context, getPublication1(), Constants.WRITE, user1);
 
         context.restoreAuthSystemState();
         AtomicReference<Integer> idRef = new AtomicReference<>();
@@ -1765,18 +1767,18 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
                                                                                                        .toString())
                                                            .contentType(MediaType.parseMediaType("text/uri-list"))
                                                            .content(
-                                                               "https://localhost:8080/server/api/core/items/" + publication1
+                                                               "https://localhost:8080/server/api/core/items/" + getPublication1()
                                                                    .getID() + "\n" +
-                                                                   "https://localhost:8080/server/api/core/items/" + author1
+                                                                   "https://localhost:8080/server/api/core/items/" + getAuthor1()
                                                                    .getID()))
                                               .andExpect(status().isCreated())
                         .andDo(result -> idRef.set(read(result.getResponse().getContentAsString(), "$.id")));
 
-        //change rightItem from author1 > author2
+        //change rightItem from getAuthor1() > getAuthor2()
         getClient(token).perform(put("/api/core/relationships/" + idRef + "/rightItem")
                                                             .contentType(MediaType.parseMediaType("text/uri-list"))
                                                             .content(
-                                                                "https://localhost:8080/server/api/core/items/" + author2
+                                                                "https://localhost:8080/server/api/core/items/" + getAuthor2()
                                                                     .getID()))
                                                .andExpect(status().isOk());
 
@@ -1784,9 +1786,9 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
         getClient(token).perform(get("/api/core/relationships/" + idRef))
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$._links.rightItem.href",
-                                            containsString(author2.getID().toString())))
+                                            containsString(getAuthor2().getID().toString())))
                         .andExpect(jsonPath("$._links.leftItem.href",
-                                            containsString(publication1.getID().toString())));
+                                            containsString(getPublication1().getID().toString())));
 
         } finally {
             RelationshipBuilder.deleteRelationship(idRef.get());
@@ -1806,8 +1808,8 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
 
         context.setCurrentUser(user1);
 
-        authorizeService.addPolicy(context, publication1, Constants.WRITE, user1);
-        authorizeService.addPolicy(context, publication2, Constants.WRITE, user1);
+        authorizeService.addPolicy(context, getPublication1(), Constants.WRITE, user1);
+        authorizeService.addPolicy(context, getPublication2(), Constants.WRITE, user1);
 
         context.restoreAuthSystemState();
         AtomicReference<Integer> idRef = new AtomicReference<>();
@@ -1821,9 +1823,9 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
                                                                                                        .toString())
                                                            .contentType(MediaType.parseMediaType("text/uri-list"))
                                                            .content(
-                                                               "https://localhost:8080/server/api/core/items/" + publication1
+                                                               "https://localhost:8080/server/api/core/items/" + getPublication1()
                                                                    .getID() + "\n" +
-                                                                   "https://localhost:8080/server/api/core/items/" + author1
+                                                                   "https://localhost:8080/server/api/core/items/" + getAuthor1()
                                                                    .getID()))
                                               .andExpect(status().isCreated())
                         .andDo(result -> idRef.set(read(result.getResponse().getContentAsString(), "$.id")));
@@ -1832,7 +1834,7 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
         getClient(token).perform(put("/api/core/relationships/" + idRef + "/leftItem")
                                                             .contentType(MediaType.parseMediaType("text/uri-list"))
                                                             .content(
-                                                                "https://localhost:8080/server/api/core/items/" + publication2
+                                                                "https://localhost:8080/server/api/core/items/" + getPublication2()
                                                                     .getID()))
                                                .andExpect(status().isOk());
 
@@ -1840,9 +1842,9 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
         getClient(token).perform(get("/api/core/relationships/" + idRef))
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$._links.leftItem.href",
-                                            containsString(publication2.getID().toString())))
+                                            containsString(getPublication2().getID().toString())))
                         .andExpect(jsonPath("$._links.rightItem.href",
-                                            containsString(author1.getID().toString())));
+                                            containsString(getAuthor1().getID().toString())));
         } finally {
             RelationshipBuilder.deleteRelationship(idRef.get());
         }
@@ -1861,7 +1863,7 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
 
         context.setCurrentUser(user1);
 
-        authorizeService.addPolicy(context, author1, Constants.WRITE, user1);
+        authorizeService.addPolicy(context, getAuthor1(), Constants.WRITE, user1);
 
         context.restoreAuthSystemState();
         AtomicReference<Integer> idRef = new AtomicReference<>();
@@ -1876,8 +1878,8 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
                                                                      .toString())
                          .contentType(MediaType.parseMediaType("text/uri-list"))
                          .content(
-                             "https://localhost:8080/server/api/core/items/" + publication1.getID() + "\n" +
-                                 "https://localhost:8080/server/api/core/items/" + author1.getID()))
+                             "https://localhost:8080/server/api/core/items/" + getPublication1().getID() + "\n" +
+                                 "https://localhost:8080/server/api/core/items/" + getAuthor1().getID()))
             .andExpect(status().isCreated())
             .andDo(result -> idRef.set(read(result.getResponse().getContentAsString(), "$.id")));
 
@@ -1885,7 +1887,7 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
         getClient(token).perform(put("/api/core/relationships/" + idRef + "/leftItem")
                                                             .contentType(MediaType.parseMediaType("text/uri-list"))
                                                             .content(
-                                                                "https://localhost:8080/server/api/core/items/" + publication2
+                                                                "https://localhost:8080/server/api/core/items/" + getPublication2()
                                                                     .getID()))
                                                .andExpect(status().isOk());
 
@@ -1893,9 +1895,9 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
         getClient(token).perform(get("/api/core/relationships/" + idRef))
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$._links.leftItem.href",
-                                            containsString(publication2.getID().toString())))
+                                            containsString(getPublication2().getID().toString())))
                         .andExpect(jsonPath("$._links.rightItem.href",
-                                            containsString(author1.getID().toString())));
+                                            containsString(getAuthor1().getID().toString())));
         } finally {
             RelationshipBuilder.deleteRelationship(idRef.get());
         }
@@ -1927,9 +1929,9 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
                                                                                                        .toString())
                                                            .contentType(MediaType.parseMediaType("text/uri-list"))
                                                            .content(
-                                                               "https://localhost:8080/server/api/core/items/" + publication1
+                                                               "https://localhost:8080/server/api/core/items/" + getPublication1()
                                                                    .getID() + "\n" +
-                                                                   "https://localhost:8080/server/api/core/items/" + author1
+                                                                   "https://localhost:8080/server/api/core/items/" + getAuthor1()
                                                                    .getID()))
                        .andDo(result -> idRef.set(read(result.getResponse().getContentAsString(), "$.id")));
 
@@ -1938,16 +1940,16 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
         getClient(token).perform(put("/api/core/relationships/" + idRef + "/rightItem")
                                                             .contentType(MediaType.parseMediaType("text/uri-list"))
                                                             .content(
-                                                                "https://localhost:8080/server/api/core/items/" + author2
+                                                                "https://localhost:8080/server/api/core/items/" + getAuthor2()
                                                                     .getID()))
                                                .andExpect(status().isForbidden());
         //verify nothing changed
         getClient(token).perform(get("/api/core/relationships/" + idRef))
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$._links.leftItem.href",
-                                            containsString(publication1.getID().toString())))
+                                            containsString(getPublication1().getID().toString())))
                         .andExpect(jsonPath("$._links.rightItem.href",
-                                            containsString(author1.getID().toString())));
+                                            containsString(getAuthor1().getID().toString())));
         } finally {
             RelationshipBuilder.deleteRelationship(idRef.get());
         }
@@ -1966,7 +1968,7 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
 
         context.setCurrentUser(user1);
 
-        authorizeService.addPolicy(context, author1, Constants.WRITE, user1);
+        authorizeService.addPolicy(context, getAuthor1(), Constants.WRITE, user1);
 
         context.restoreAuthSystemState();
 
@@ -1981,9 +1983,9 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
                                                                                                        .toString())
                                                            .contentType(MediaType.parseMediaType("text/uri-list"))
                                                            .content(
-                                                               "https://localhost:8080/server/api/core/items/" + publication1
+                                                               "https://localhost:8080/server/api/core/items/" + getPublication1()
                                                                    .getID() + "\n" +
-                                                                   "https://localhost:8080/server/api/core/items/" + author1
+                                                                   "https://localhost:8080/server/api/core/items/" + getAuthor1()
                                                                    .getID()))
                                               .andExpect(status().isCreated())
                         .andDo(result -> idRef.set(read(result.getResponse().getContentAsString(), "$.id")));
@@ -1993,7 +1995,7 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
         getClient(token).perform(put("/api/core/relationships/" + idRef + "/rightItem")
                                                             .contentType(MediaType.parseMediaType("text/uri-list"))
                                                             .content(
-                                                                "https://localhost:8080/server/api/core/items/" + author2
+                                                                "https://localhost:8080/server/api/core/items/" + getAuthor2()
                                                                     .getID()))
                                                .andExpect(status().isForbidden());
 
@@ -2001,9 +2003,9 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
         getClient(token).perform(get("/api/core/relationships/" + idRef))
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$._links.leftItem.href",
-                                            containsString(publication1.getID().toString())))
+                                            containsString(getPublication1().getID().toString())))
                         .andExpect(jsonPath("$._links.rightItem.href",
-                                            containsString(author1.getID().toString())));
+                                            containsString(getAuthor1().getID().toString())));
         } finally {
             RelationshipBuilder.deleteRelationship(idRef.get());
         }
@@ -2022,7 +2024,7 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
 
         context.setCurrentUser(user1);
 
-        authorizeService.addPolicy(context, publication1, Constants.WRITE, user1);
+        authorizeService.addPolicy(context, getPublication1(), Constants.WRITE, user1);
 
         String token = getAuthToken(user1.getEmail(), password);
 
@@ -2037,9 +2039,9 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
                                                                                                        .toString())
                                                            .contentType(MediaType.parseMediaType("text/uri-list"))
                                                            .content(
-                                                               "https://localhost:8080/server/api/core/items/" + publication1
+                                                               "https://localhost:8080/server/api/core/items/" + getPublication1()
                                                                    .getID() + "\n" +
-                                                                   "https://localhost:8080/server/api/core/items/" + author1
+                                                                   "https://localhost:8080/server/api/core/items/" + getAuthor1()
                                                                    .getID()))
                                               .andExpect(status().isCreated())
                         .andDo(result -> idRef.set(read(result.getResponse().getContentAsString(), "$.id")));
@@ -2048,16 +2050,16 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
         getClient(token).perform(put("/api/core/relationships/" + idRef + "/leftItem")
                                                             .contentType(MediaType.parseMediaType("text/uri-list"))
                                                             .content(
-                                                                "https://localhost:8080/server/api/core/items/" + publication2
+                                                                "https://localhost:8080/server/api/core/items/" + getPublication2()
                                                                     .getID()))
                                                .andExpect(status().isForbidden());
         //verify not changed
         getClient(token).perform(get("/api/core/relationships/" + idRef))
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$._links.leftItem.href",
-                                            containsString(publication1.getID().toString())))
+                                            containsString(getPublication1().getID().toString())))
                         .andExpect(jsonPath("$._links.rightItem.href",
-                                            containsString(author1.getID().toString())));
+                                            containsString(getAuthor1().getID().toString())));
         } finally {
             RelationshipBuilder.deleteRelationship(idRef.get());
         }
@@ -2092,24 +2094,26 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
 
         // We're creating a Relationship of type isOrgUnitOfPerson between an author and an orgunit
         Relationship relationship1 = RelationshipBuilder
-            .createRelationshipBuilder(context, author1, orgUnit1, isOrgUnitOfPersonRelationshipType, -1, -1).build();
+            .createRelationshipBuilder(context, getAuthor1(), getOrgUnit1(), isOrgUnitOfPersonRelationshipType, -1, -1)
+            .build();
 
         Relationship relationshipOrgunitExtra = RelationshipBuilder
-                .createRelationshipBuilder(context, author1, orgUnit2,
+                .createRelationshipBuilder(context, getAuthor1(), getOrgUnit2(),
                                            isOrgUnitOfPersonRelationshipType, -1, -1).build();
 
         // We're creating a Relationship of type isOrgUnitOfPerson between a different author and the same orgunit
         Relationship relationshipAuthorExtra = RelationshipBuilder
-            .createRelationshipBuilder(context, author2, orgUnit1, isOrgUnitOfPersonRelationshipType, -1, -1).build();
+            .createRelationshipBuilder(context, getAuthor2(), getOrgUnit1(), isOrgUnitOfPersonRelationshipType, -1, -1)
+            .build();
 
         // We're creating a Relationship of type isOrgUnitOfProject between a project and an orgunit
         Relationship relationship2 = RelationshipBuilder
-            .createRelationshipBuilder(context, project1, orgUnit1, isOrgUnitOfProjectRelationshipType,
+            .createRelationshipBuilder(context, project1, getOrgUnit1(), isOrgUnitOfProjectRelationshipType,
                                        -1, -1).build();
 
         // We're creating a Relationship of type isAuthorOfPublication between a publication and an author
         Relationship relationship3 = RelationshipBuilder
-            .createRelationshipBuilder(context, publication1, author1,
+            .createRelationshipBuilder(context, getPublication1(), getAuthor1(),
                                        isAuthorOfPublicationRelationshipType, -1, -1).build();
 
         context.restoreAuthSystemState();
@@ -2121,7 +2125,7 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
         // This is what we're checking for
         getClient().perform(get("/api/core/relationships/search/byLabel")
                                 .param("label", "isOrgUnitOfPerson")
-                                .param("dso", author1.getID().toString())
+                                .param("dso", getAuthor1().getID().toString())
                                 .param("projection", "full"))
 
                    .andExpect(status().isOk())
@@ -2131,10 +2135,10 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
                        RelationshipMatcher.matchRelationship(relationship1)
                    ))) //check ordering
                    .andExpect(jsonPath("$._embedded.relationships[0]._links.rightItem.href",
-                       containsString(orgUnit1.getID().toString())
+                       containsString(getOrgUnit1().getID().toString())
                    ))
                    .andExpect(jsonPath("$._embedded.relationships[1]._links.rightItem.href",
-                       containsString(orgUnit2.getID().toString())
+                       containsString(getOrgUnit2().getID().toString())
                    ))
         ;
 
@@ -2171,12 +2175,14 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
 
         // We're creating a Relationship of type isAuthorOfPublication between a Publication and a Person
         Relationship relationship1 = RelationshipBuilder
-            .createRelationshipBuilder(context, publication1, author1, isAuthorOfPublicationRelationshipTypePublication)
+            .createRelationshipBuilder(context, getPublication1(), getAuthor1(),
+                                       isAuthorOfPublicationRelationshipTypePublication)
             .build();
 
         // We're creating a Relationship of type isAuthorOfPublication between a Publication and an OrgUnit
         Relationship relationship2 = RelationshipBuilder
-            .createRelationshipBuilder(context, publication1, orgUnit1, isAuthorOfPublicationRelationshipTypeOrgUnit)
+            .createRelationshipBuilder(context, getPublication1(), getOrgUnit1(),
+                                       isAuthorOfPublicationRelationshipTypeOrgUnit)
             .build();
         context.restoreAuthSystemState();
 
@@ -2185,7 +2191,7 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
         // Both relationships should be returned if we don't specify the DSO's related entity type
         getClient().perform(get("/api/core/relationships/search/byLabel")
                                 .param("label", "isAuthorOfPublication")
-                                .param("dso", publication1.getID().toString())
+                                .param("dso", getPublication1().getID().toString())
                                 .param("projection", "full"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.page", is(PageMatcher.pageEntryWithTotalPagesAndElements(0, 20, 1, 2))))
@@ -2200,7 +2206,7 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
         // Only the Person relationship should be returned if we specify the DSO's related entity type
         getClient().perform(get("/api/core/relationships/search/byLabel")
                                 .param("label", "isAuthorOfPublication")
-                                .param("dso", publication1.getID().toString())
+                                .param("dso", getPublication1().getID().toString())
                                 .param("relatedEntityType", "Person")
                                 .param("projection", "full"))
 
@@ -2216,7 +2222,7 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
         // Only the OrgUnit relationship should be returned if we specify the DSO's related entity type
         getClient().perform(get("/api/core/relationships/search/byLabel")
                                 .param("label", "isAuthorOfPublication")
-                                .param("dso", publication1.getID().toString())
+                                .param("dso", getPublication1().getID().toString())
                                 .param("relatedEntityType", "OrgUnit")
                                 .param("projection", "full"))
 
@@ -2240,7 +2246,7 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
         //attempt left item change on non-existent relationship
         getClient(token).perform(put("/api/core/relationships/" + nonexistentRelationshipID + "/leftItem")
                 .contentType(MediaType.parseMediaType("text/uri-list"))
-                .content("https://localhost:8080/server/api/core/items/" + publication1.getID()))
+                .content("https://localhost:8080/server/api/core/items/" + getPublication1().getID()))
                 .andExpect(status().isNotFound());
 
     }
@@ -2261,9 +2267,9 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
                                                                                                        .toString())
                                                            .contentType(MediaType.parseMediaType("text/uri-list"))
                                                            .content(
-                                                               "https://localhost:8080/server/api/core/items/" + publication1
+                                                               "https://localhost:8080/server/api/core/items/" + getPublication1()
                                                                    .getID() + "\n" +
-                                                                   "https://localhost:8080/server/api/core/items/" + author1
+                                                                   "https://localhost:8080/server/api/core/items/" + getAuthor1()
                                                                    .getID()))
                                               .andExpect(status().isCreated())
                         .andDo(result -> idRef.set(read(result.getResponse().getContentAsString(), "$.id")));
@@ -2296,7 +2302,7 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
                                   "isAuthorOfPublication", "isPublicationOfAuthor");
 
         Relationship relationship3 = RelationshipBuilder
-            .createRelationshipBuilder(context, publication1, author1, isAuthorOfPublicationRelationshipType)
+            .createRelationshipBuilder(context, getPublication1(), getAuthor1(), isAuthorOfPublicationRelationshipType)
             .withRightwardValue("RightwardValueTest").build();
 
         context.restoreAuthSystemState();
@@ -2312,7 +2318,7 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
                    )))
         ;
 
-        getClient().perform(get("/api/core/items/" + publication1.getID()))
+        getClient().perform(get("/api/core/items/" + getPublication1().getID()))
                    .andExpect(status().isOk())
                    .andExpect(jsonPath("$.metadata", allOf(
                        matchMetadata("dc.contributor.author", "RightwardValueTest"),
@@ -2334,7 +2340,7 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
                                   "isAuthorOfPublication", "isPublicationOfAuthor");
 
         Relationship relationship3 = RelationshipBuilder
-            .createRelationshipBuilder(context, publication1, author3, isAuthorOfPublicationRelationshipType)
+            .createRelationshipBuilder(context, getPublication1(), getAuthor3(), isAuthorOfPublicationRelationshipType)
             .withLeftPlace(1).build();
 
         context.restoreAuthSystemState();
@@ -2350,7 +2356,7 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
                    )))
         ;
 
-        getClient().perform(get("/api/core/items/" + publication1.getID()))
+        getClient().perform(get("/api/core/items/" + getPublication1().getID()))
                    .andExpect(status().isOk())
                    .andExpect(jsonPath("$.metadata", allOf(
                        matchMetadata("dc.contributor.author", "Maybe, Maybe"),
@@ -2383,11 +2389,11 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
                                   .build();
 
         Relationship relationship3 = RelationshipBuilder
-            .createRelationshipBuilder(context, publication1, author3, isAuthorOfPublicationRelationshipType)
+            .createRelationshipBuilder(context, getPublication1(), getAuthor3(), isAuthorOfPublicationRelationshipType)
             .withLeftPlace(1).build();
 
         Relationship relationship2 = RelationshipBuilder
-            .createRelationshipBuilder(context, publication1, author1, isAuthorOfPublicationRelationshipType)
+            .createRelationshipBuilder(context, getPublication1(), author1, isAuthorOfPublicationRelationshipType)
             .withRightwardValue("TestingRightwardValue").build();
 
         context.restoreAuthSystemState();
@@ -2404,7 +2410,7 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
                    )))
         ;
 
-        getClient().perform(get("/api/core/items/" + publication1.getID()))
+        getClient().perform(get("/api/core/items/" + getPublication1().getID()))
                    .andExpect(status().isOk())
                    .andExpect(jsonPath("$.metadata", allOf(
                        matchMetadata("dc.contributor.author", "Maybe, Maybe"),
@@ -2430,7 +2436,7 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
                                   "isAuthorOfPublication", "isPublicationOfAuthor");
 
         Relationship relationship3 = RelationshipBuilder
-            .createRelationshipBuilder(context, publication1, author3, isAuthorOfPublicationRelationshipType)
+            .createRelationshipBuilder(context, getPublication1(), getAuthor3(), isAuthorOfPublicationRelationshipType)
             .withLeftwardValue("leftwardValue").withLeftPlace(1).build();
 
         context.restoreAuthSystemState();
@@ -2446,7 +2452,7 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
                    )))
         ;
 
-        getClient().perform(get("/api/core/items/" + publication1.getID()))
+        getClient().perform(get("/api/core/items/" + getPublication1().getID()))
                    .andExpect(status().isOk())
                    .andExpect(jsonPath("$.metadata", allOf(
                        matchMetadata("dc.contributor.author", "Maybe, Maybe"),
@@ -2469,9 +2475,9 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
                                                                (org.springframework.data.rest.webmvc.RestMediaTypes
                                                                     .TEXT_URI_LIST_VALUE))
                                                            .content(
-                                                               "https://localhost:8080/server/api/core/items/" + publication1
+                                                               "https://localhost:8080/server/api/core/items/" + getPublication1()
                                                                    .getID() + "\n" +
-                                                                   "https://localhost:8080/server/api/core/items/" + author1
+                                                                   "https://localhost:8080/server/api/core/items/" + getAuthor1()
                                                                    .getID()))
                                               .andExpect(status().isCreated())
                                               .andReturn();
@@ -2518,8 +2524,8 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
                              .contentType(MediaType.parseMediaType(
                                  org.springframework.data.rest.webmvc.RestMediaTypes.TEXT_URI_LIST_VALUE))
                              .content(
-                                 "https://localhost:8080/server/api/core/items/" + publication1.getID() + "\n" +
-                                     "https://localhost:8080/server/api/core/items/" + author1.getID()))
+                                 "https://localhost:8080/server/api/core/items/" + getPublication1().getID() + "\n" +
+                                     "https://localhost:8080/server/api/core/items/" + getAuthor1().getID()))
                 .andExpect(status().isCreated())
                 .andReturn();
 
@@ -2533,7 +2539,7 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
             ops.add(new AddOperation("/metadata/dc.contributor.author/-", "Metadata, First"));
             ops.add(new AddOperation("/metadata/dc.contributor.author/-", "Metadata, Second"));
 
-            getClient(token).perform(patch("/api/core/items/" + publication1.getID())
+            getClient(token).perform(patch("/api/core/items/" + getPublication1().getID())
                                          .content(getPatchContent(ops))
                                          .contentType(jakarta.ws.rs.core.MediaType.APPLICATION_JSON_PATCH_JSON));
 
@@ -2544,8 +2550,8 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
                              .contentType(MediaType.parseMediaType(
                                  org.springframework.data.rest.webmvc.RestMediaTypes.TEXT_URI_LIST_VALUE))
                              .content(
-                                 "https://localhost:8080/server/api/core/items/" + publication1.getID() + "\n" +
-                                     "https://localhost:8080/server/api/core/items/" + author2.getID()))
+                                 "https://localhost:8080/server/api/core/items/" + getPublication1().getID() + "\n" +
+                                     "https://localhost:8080/server/api/core/items/" + getAuthor2().getID()))
                 .andExpect(status().isCreated())
                 .andReturn();
 
@@ -2555,7 +2561,7 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
             idRef2 = Integer.parseInt(id);
 
             // Check Item author order
-            getClient().perform(get("/api/core/items/" + publication1.getID()))
+            getClient().perform(get("/api/core/items/" + getPublication1().getID()))
                        .andExpect(status().isOk())
                        .andExpect(jsonPath("$.metadata", allOf(
                            matchMetadata("dc.contributor.author", "Testy, TEst", 0),
@@ -2584,7 +2590,7 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
                             .andExpect(jsonPath("$.rightPlace", is(1)));
 
             // Verify the other metadata have moved back
-            getClient().perform(get("/api/core/items/" + publication1.getID()))
+            getClient().perform(get("/api/core/items/" + getPublication1().getID()))
                        .andExpect(status().isOk())
                        .andExpect(jsonPath("$.metadata", allOf(
                            matchMetadata("dc.contributor.author", "Smith, Maria", 0),       // second relationship
@@ -2626,25 +2632,25 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
                     (org.springframework.data.rest.webmvc.RestMediaTypes
                         .TEXT_URI_LIST_VALUE))
                 .content(
-                    "https://localhost:8080/server/api/core/items/" + orgUnit1
+                    "https://localhost:8080/server/api/core/items/" + getOrgUnit1()
                         .getID() + "\n" +
                     "https://localhost:8080/server/api/core/items" +
-                    "/" + orgUnit2
+                    "/" + getOrgUnit2()
                         .getID()))
                                  .andExpect(status().isCreated())
                                  .andDo(result -> idRef
                                      .set(read(result.getResponse().getContentAsString(), "$.id")));
 
-            itemService.getMetadata(orgUnit1, "*", "*", "*", "*", true);
+            itemService.getMetadata(getOrgUnit1(), "*", "*", "*", "*", true);
 
-            getClient(adminToken).perform(get("/api/core/items/" + orgUnit1.getID()))
+            getClient(adminToken).perform(get("/api/core/items/" + getOrgUnit1().getID()))
                                  .andExpect(status().isOk())
                                  .andExpect(jsonPath("$.metadata['relation.isParentOrgUnitOf'][0].value",
-                                     is(String.valueOf(orgUnit2.getID()))));
-            getClient(adminToken).perform(get("/api/core/items/" + orgUnit2.getID()))
+                                     is(String.valueOf(getOrgUnit2().getID()))));
+            getClient(adminToken).perform(get("/api/core/items/" + getOrgUnit2().getID()))
                                  .andExpect(status().isOk())
                                  .andExpect(jsonPath("$.metadata['relation.isChildOrgUnitOf'][0].value",
-                                     is(String.valueOf(orgUnit1.getID()))));
+                                     is(String.valueOf(getOrgUnit1().getID()))));
         } finally {
             RelationshipBuilder.deleteRelationship(idRef.get());
         }
@@ -2681,10 +2687,10 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
                     (org.springframework.data.rest.webmvc.RestMediaTypes
                         .TEXT_URI_LIST_VALUE))
                 .content(
-                    "https://localhost:8080/server/api/core/items/" + orgUnit1
+                    "https://localhost:8080/server/api/core/items/" + getOrgUnit1()
                         .getID() + "\n" +
                     "https://localhost:8080/server/api/core/items" +
-                    "/" + orgUnit2
+                    "/" + getOrgUnit2()
                         .getID()))
                                  .andExpect(status().isCreated())
                                  .andDo(result -> idRef
@@ -2697,7 +2703,7 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
                     (org.springframework.data.rest.webmvc.RestMediaTypes
                         .TEXT_URI_LIST_VALUE))
                 .content(
-                    "https://localhost:8080/server/api/core/items/" + orgUnit2
+                    "https://localhost:8080/server/api/core/items/" + getOrgUnit2()
                         .getID() + "\n" +
                     "https://localhost:8080/server/api/core/items" +
                     "/" + orgUnit3
@@ -2708,7 +2714,7 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
 
             getClient().perform(get("/api/core/relationships/search/byLabel")
                 .param("label", "isChildOrgUnitOf")
-                .param("dso", String.valueOf(orgUnit2.getID()))
+                .param("dso", String.valueOf(getOrgUnit2().getID()))
                 .param("page", "0")
                 .param("size", "1"))
                        .andExpect(status().isOk())
@@ -2749,10 +2755,10 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
                     (org.springframework.data.rest.webmvc.RestMediaTypes
                         .TEXT_URI_LIST_VALUE))
                 .content(
-                    "https://localhost:8080/server/api/core/items/" + orgUnit1
+                    "https://localhost:8080/server/api/core/items/" + getOrgUnit1()
                         .getID() + "\n" +
                     "https://localhost:8080/server/api/core/items" +
-                    "/" + orgUnit2
+                    "/" + getOrgUnit2()
                         .getID()))
                                  .andExpect(status().isCreated())
                                  .andDo(result -> idRef
@@ -2765,7 +2771,7 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
                     (org.springframework.data.rest.webmvc.RestMediaTypes
                         .TEXT_URI_LIST_VALUE))
                 .content(
-                    "https://localhost:8080/server/api/core/items/" + orgUnit1
+                    "https://localhost:8080/server/api/core/items/" + getOrgUnit1()
                         .getID() + "\n" +
                     "https://localhost:8080/server/api/core/items" +
                     "/" + orgUnit3
@@ -2774,7 +2780,7 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
 
             getClient().perform(get("/api/core/relationships/search/byLabel")
                 .param("label", "isParentOrgUnitOf")
-                .param("dso", String.valueOf(orgUnit1.getID()))
+                .param("dso", String.valueOf(getOrgUnit1().getID()))
                 .param("page", "0"))
                        .andExpect(status().isOk())
                        .andExpect(jsonPath("$.page", PageMatcher.pageEntryWithTotalPagesAndElements(0, 20, 1, 1)));
@@ -2947,7 +2953,7 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
         context.turnOffAuthorisationSystem();
 
         RelationshipBuilder.createRelationshipBuilder(
-                context, publication1, author1, isAuthorOfPublicationRelationshipType
+                context, getPublication1(), getAuthor1(), isAuthorOfPublicationRelationshipType
         ).build();
 
         context.restoreAuthSystemState();
@@ -2957,23 +2963,23 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
         // get author metadata using REST
         getClient(adminToken)
             .perform(
-                get("/api/core/items/{uuid}", author1.getID())
+                get("/api/core/items/{uuid}", getAuthor1().getID())
             )
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.metadata", matchMetadata(
                 String.format("%s.isPublicationOfAuthor", MetadataSchemaEnum.RELATION.getName()),
-                publication1.getID().toString()
+                getPublication1().getID().toString()
             )));
 
         // get publication metadata using REST
         getClient(adminToken)
             .perform(
-                get("/api/core/items/{uuid}", publication1.getID())
+                get("/api/core/items/{uuid}", getPublication1().getID())
             )
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.metadata", matchMetadata(
                 String.format("%s.isAuthorOfPublication", MetadataSchemaEnum.RELATION.getName()),
-                author1.getID().toString()
+                getAuthor1().getID().toString()
             )));
     }
 
@@ -2987,7 +2993,7 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
         context.turnOffAuthorisationSystem();
 
         RelationshipBuilder.createRelationshipBuilder(
-            context, author1, orgUnit1, isOrgUnitOfPersonRelationshipType
+            context, getAuthor1(), getOrgUnit1(), isOrgUnitOfPersonRelationshipType
         ).build();
 
         context.restoreAuthSystemState();
@@ -2997,23 +3003,23 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
         // get author metadata using REST
         getClient(adminToken)
             .perform(
-                get("/api/core/items/{uuid}", author1.getID())
+                get("/api/core/items/{uuid}", getAuthor1().getID())
             )
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.metadata", matchMetadata(
                 String.format("%s.isOrgUnitOfPerson", MetadataSchemaEnum.RELATION.getName()),
-                orgUnit1.getID().toString()
+                getOrgUnit1().getID().toString()
             )));
 
         // get org unit metadata using REST
         getClient(adminToken)
             .perform(
-                get("/api/core/items/{uuid}", orgUnit1.getID())
+                get("/api/core/items/{uuid}", getOrgUnit1().getID())
             )
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.metadata", matchMetadata(
                 String.format("%s.isPersonOfOrgUnit", MetadataSchemaEnum.RELATION.getName()),
-                author1.getID().toString()
+                getAuthor1().getID().toString()
             )));
     }
 
@@ -3027,14 +3033,16 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
                                   entityTypeService.findByEntityType(context, "Person"),
                                   "isAuthorOfPublication", "isPublicationOfAuthor");
 
-        Relationship relationship1 = RelationshipBuilder.createRelationshipBuilder(context, publication1, author3,
-                                                         isAuthorOfPublicationRelationshipType)
-                                                        .withLeftPlace(1)
-                                                        .build();
-        Relationship relationship2 = RelationshipBuilder.createRelationshipBuilder(context, publication1, author1,
-                                                         isAuthorOfPublicationRelationshipType)
-                                                        .withLeftPlace(1)
-                                                        .build();
+        Relationship relationship1 = RelationshipBuilder
+            .createRelationshipBuilder(context, getPublication1(), getAuthor3(),
+                                       isAuthorOfPublicationRelationshipType)
+            .withLeftPlace(1)
+            .build();
+        Relationship relationship2 = RelationshipBuilder
+            .createRelationshipBuilder(context, getPublication1(), getAuthor1(),
+                                       isAuthorOfPublicationRelationshipType)
+            .withLeftPlace(1)
+            .build();
 
         context.restoreAuthSystemState();
 
@@ -3042,10 +3050,10 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
         getClient().perform(get("/api/core/relationships/search/byItemsAndType")
                    .param("typeId", isAuthorOfPublicationRelationshipType.getID().toString())
                    .param("relationshipLabel", "isAuthorOfPublication")
-                   .param("focusItem", publication1.getID().toString())
-                   .param("relatedItem", author1.getID().toString(),
-                                         author2.getID().toString(),
-                                         author3.getID().toString()))
+                   .param("focusItem", getPublication1().getID().toString())
+                   .param("relatedItem", getAuthor1().getID().toString(),
+                                         getAuthor2().getID().toString(),
+                                         getAuthor3().getID().toString()))
                    .andExpect(status().isOk())
                    .andExpect(jsonPath("$._embedded.relationships", containsInAnyOrder(
                               RelationshipMatcher.matchRelationshipValues(relationship1),
@@ -3058,8 +3066,8 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
         getClient().perform(get("/api/core/relationships/search/byItemsAndType")
                    .param("typeId", isAuthorOfPublicationRelationshipType.getID().toString())
                    .param("relationshipLabel", "isPublicationOfAuthor")
-                   .param("focusItem", author1.getID().toString())
-                   .param("relatedItem", publication1.getID().toString()))
+                   .param("focusItem", getAuthor1().getID().toString())
+                   .param("relatedItem", getPublication1().getID().toString()))
                    .andExpect(status().isOk())
                    .andExpect(jsonPath("$._embedded.relationships", contains(
                               RelationshipMatcher.matchRelationshipValues(relationship2)
@@ -3078,12 +3086,12 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
                                              entityTypeService.findByEntityType(context, "Person"),
                                              "isAuthorOfPublication", "isPublicationOfAuthor");
 
-        RelationshipBuilder.createRelationshipBuilder(context, publication1, author3,
+        RelationshipBuilder.createRelationshipBuilder(context, getPublication1(), getAuthor3(),
                             isAuthorOfPublicationRelationshipType)
                            .withLeftPlace(1)
                            .build();
 
-        RelationshipBuilder.createRelationshipBuilder(context, publication1, author1,
+        RelationshipBuilder.createRelationshipBuilder(context, getPublication1(), getAuthor1(),
                             isAuthorOfPublicationRelationshipType)
                            .withLeftPlace(1)
                            .build();
@@ -3093,35 +3101,35 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
         // missing relationshipLabel
         getClient().perform(get("/api/core/relationships/search/byItemsAndType")
                    .param("typeId", "1")
-                   .param("focusItem", publication1.getID().toString())
-                   .param("relatedItem", author1.getID().toString(),
-                                         author2.getID().toString(),
-                                         author3.getID().toString()))
+                   .param("focusItem", getPublication1().getID().toString())
+                   .param("relatedItem", getAuthor1().getID().toString(),
+                                         getAuthor2().getID().toString(),
+                                         getAuthor3().getID().toString()))
                    .andExpect(status().isBadRequest());
 
         // missing typeId
         getClient().perform(get("/api/core/relationships/search/byItemsAndType")
                    .param("relationshipLabel", "isAuthorOfPublication")
-                   .param("focusItem", publication1.getID().toString())
-                   .param("relatedItem", author1.getID().toString(),
-                                         author2.getID().toString(),
-                                         author3.getID().toString()))
+                   .param("focusItem", getPublication1().getID().toString())
+                   .param("relatedItem", getAuthor1().getID().toString(),
+                                         getAuthor2().getID().toString(),
+                                         getAuthor3().getID().toString()))
                    .andExpect(status().isBadRequest());
 
         // missing focusItem
         getClient().perform(get("/api/core/relationships/search/byItemsAndType")
                    .param("typeId", "1")
                    .param("relationshipLabel", "isAuthorOfPublication")
-                   .param("relatedItem", author1.getID().toString(),
-                                         author2.getID().toString(),
-                                         author3.getID().toString()))
+                   .param("relatedItem", getAuthor1().getID().toString(),
+                                         getAuthor2().getID().toString(),
+                                         getAuthor3().getID().toString()))
                    .andExpect(status().isBadRequest());
 
         // missing relatedItem
         getClient().perform(get("/api/core/relationships/search/byItemsAndType")
                    .param("typeId", "1")
                    .param("relationshipLabel", "isAuthorOfPublication")
-                   .param("focusItem", publication1.getID().toString()))
+                   .param("focusItem", getPublication1().getID().toString()))
                    .andExpect(status().isBadRequest());
     }
 
@@ -3134,11 +3142,11 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
                                   entityTypeService.findByEntityType(context, "Person"),
                                   "isAuthorOfPublication", "isPublicationOfAuthor");
 
-        RelationshipBuilder.createRelationshipBuilder(context, publication1, author3,
+        RelationshipBuilder.createRelationshipBuilder(context, getPublication1(), getAuthor3(),
                             isAuthorOfPublicationRelationshipType)
                            .withLeftPlace(1)
                            .build();
-        RelationshipBuilder.createRelationshipBuilder(context, publication1, author1,
+        RelationshipBuilder.createRelationshipBuilder(context, getPublication1(), getAuthor1(),
                             isAuthorOfPublicationRelationshipType)
                            .withLeftPlace(1)
                            .build();
@@ -3148,10 +3156,10 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
         getClient().perform(get("/api/core/relationships/search/byItemsAndType")
                    .param("typeId", isAuthorOfPublicationRelationshipType.getID().toString())
                    .param("relationshipLabel", "wrongLabel")
-                   .param("focusItem", orgUnit1.getID().toString())
-                   .param("relatedItem", author1.getID().toString(),
-                                         author2.getID().toString(),
-                                         author3.getID().toString()))
+                   .param("focusItem", getOrgUnit1().getID().toString())
+                   .param("relatedItem", getAuthor1().getID().toString(),
+                                         getAuthor2().getID().toString(),
+                                         getAuthor3().getID().toString()))
                    .andExpect(status().isUnprocessableEntity());
     }
 
@@ -3165,11 +3173,11 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
                                              entityTypeService.findByEntityType(context, "Person"),
                                              "isAuthorOfPublication", "isPublicationOfAuthor");
 
-        RelationshipBuilder.createRelationshipBuilder(context, publication1, author3,
+        RelationshipBuilder.createRelationshipBuilder(context, getPublication1(), getAuthor3(),
                             isAuthorOfPublicationRelationshipType)
                            .withLeftPlace(1)
                            .build();
-        RelationshipBuilder.createRelationshipBuilder(context, publication1, author1,
+        RelationshipBuilder.createRelationshipBuilder(context, getPublication1(), getAuthor1(),
                             isAuthorOfPublicationRelationshipType)
                            .withLeftPlace(1)
                            .build();
@@ -3182,10 +3190,10 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
         getClient().perform(get("/api/core/relationships/search/byItemsAndType")
                    .param("typeId", typeId.toString())
                    .param("relationshipLabel", "isAuthorOfPublication")
-                   .param("focusItem", publication1.getID().toString())
-                   .param("relatedItem", author1.getID().toString(),
-                                         author2.getID().toString(),
-                                         author3.getID().toString()))
+                   .param("focusItem", getPublication1().getID().toString())
+                   .param("relatedItem", getAuthor1().getID().toString(),
+                                         getAuthor2().getID().toString(),
+                                         getAuthor3().getID().toString()))
                    .andExpect(status().isOk())
                    .andExpect(jsonPath("$._embedded.relationships").doesNotExist());
 
@@ -3194,9 +3202,9 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
                 .param("typeId", isAuthorOfPublicationRelationshipType.getID().toString())
                 .param("relationshipLabel", "isAuthorOfPublication")
                 .param("focusItem", UUID.randomUUID().toString())
-                .param("relatedItem", author1.getID().toString(),
-                                      author2.getID().toString(),
-                                      author3.getID().toString()))
+                .param("relatedItem", getAuthor1().getID().toString(),
+                                      getAuthor2().getID().toString(),
+                                      getAuthor3().getID().toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$._embedded.relationships").doesNotExist());
     }
@@ -3204,30 +3212,36 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
     @Test
     public void findByItemsAndTypePaginationTest() throws Exception {
         context.turnOffAuthorisationSystem();
+        getPublication1();
+        getAuthor1();
+        getAuthor2();
+        getAuthor3();
 
         RelationshipType isAuthorOfPublicationRelationshipType = relationshipTypeService
             .findbyTypesAndTypeName(context, entityTypeService.findByEntityType(context, "Publication"),
                                              entityTypeService.findByEntityType(context, "Person"),
                                              "isAuthorOfPublication", "isPublicationOfAuthor");
 
-        Relationship relationship1 = RelationshipBuilder.createRelationshipBuilder(context, publication1, author3,
-                                                         isAuthorOfPublicationRelationshipType)
-                                                        .withLeftPlace(2)
-                                                        .build();
-        Relationship relationship2 = RelationshipBuilder.createRelationshipBuilder(context, publication1, author1,
-                                                         isAuthorOfPublicationRelationshipType)
-                                                        .withLeftPlace(2)
-                                                        .build();
+        Relationship relationship1 = RelationshipBuilder
+            .createRelationshipBuilder(context, getPublication1(), getAuthor3(),
+                                       isAuthorOfPublicationRelationshipType)
+            .withLeftPlace(2)
+            .build();
+        Relationship relationship2 = RelationshipBuilder
+            .createRelationshipBuilder(context, getPublication1(), getAuthor1(),
+                                       isAuthorOfPublicationRelationshipType)
+            .withLeftPlace(2)
+            .build();
         context.restoreAuthSystemState();
 
         getClient().perform(get("/api/core/relationships/search/byItemsAndType")
                    .param("typeId", isAuthorOfPublicationRelationshipType.getID().toString())
                    .param("relationshipLabel", "isAuthorOfPublication")
-                   .param("focusItem", publication1.getID().toString())
+                   .param("focusItem", getPublication1().getID().toString())
                    .param("size", "1")
-                   .param("relatedItem", author1.getID().toString(),
-                                         author2.getID().toString(),
-                                         author3.getID().toString()))
+                   .param("relatedItem", getAuthor1().getID().toString(),
+                                         getAuthor2().getID().toString(),
+                                         getAuthor3().getID().toString()))
                    .andExpect(status().isOk())
                    .andExpect(jsonPath("$._embedded.relationships", contains(
                               RelationshipMatcher.matchRelationshipValues(relationship1)
@@ -3239,12 +3253,12 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
         getClient().perform(get("/api/core/relationships/search/byItemsAndType")
                    .param("typeId", isAuthorOfPublicationRelationshipType.getID().toString())
                    .param("relationshipLabel", "isAuthorOfPublication")
-                   .param("focusItem", publication1.getID().toString())
+                   .param("focusItem", getPublication1().getID().toString())
                    .param("page", "1")
                    .param("size", "1")
-                   .param("relatedItem", author1.getID().toString(),
-                                         author2.getID().toString(),
-                                         author3.getID().toString()))
+                   .param("relatedItem", getAuthor1().getID().toString(),
+                                         getAuthor2().getID().toString(),
+                                         getAuthor3().getID().toString()))
                    .andExpect(status().isOk())
                    .andExpect(jsonPath("$._embedded.relationships", contains(
                               RelationshipMatcher.matchRelationshipValues(relationship2)
@@ -3256,11 +3270,11 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
         getClient().perform(get("/api/core/relationships/search/byItemsAndType")
                    .param("typeId", isAuthorOfPublicationRelationshipType.getID().toString())
                    .param("relationshipLabel", "isAuthorOfPublication")
-                   .param("focusItem", publication1.getID().toString())
+                   .param("focusItem", getPublication1().getID().toString())
                    .param("page", "5")
-                   .param("relatedItem", author1.getID().toString(),
-                                         author2.getID().toString(),
-                                         author3.getID().toString()))
+                   .param("relatedItem", getAuthor1().getID().toString(),
+                                         getAuthor2().getID().toString(),
+                                         getAuthor3().getID().toString()))
                    .andExpect(status().isOk())
                    .andExpect(jsonPath("$._embedded.relationships").doesNotExist())
                    .andExpect(jsonPath("$.page.size", is(20)))
@@ -3296,7 +3310,7 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
                     .param("leftwardValue", leftwardValue)
                     .param("rightwardValue", rightwardValue)
                     .contentType(MediaType.parseMediaType(RestMediaTypes.TEXT_URI_LIST_VALUE))
-                    .content("https://localhost:8080/server/api/core/items/" + publication1.getID() + "\n" +
+                    .content("https://localhost:8080/server/api/core/items/" + getPublication1().getID() + "\n" +
                         "https://localhost:8080/server/api/core/items/" + userProfile.getID()))
                 .andExpect(status().isForbidden());
 
@@ -3306,7 +3320,7 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
                 .param("leftwardValue", leftwardValue)
                 .param("rightwardValue", rightwardValue)
                 .contentType(MediaType.parseMediaType(RestMediaTypes.TEXT_URI_LIST_VALUE))
-                .content("https://localhost:8080/server/api/core/items/" + publication1.getID() + "\n" +
+                .content("https://localhost:8080/server/api/core/items/" + getPublication1().getID() + "\n" +
                     "https://localhost:8080/server/api/core/items/" + userProfile.getID()))
                 .andExpect(status().isCreated())
                 .andDo(result -> idRef.set(read(result.getResponse().getContentAsString(), "$.id")));
@@ -3414,7 +3428,7 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
                     .param("leftwardValue", leftwardValue)
                     .param("rightwardValue", rightwardValue)
                     .contentType(MediaType.parseMediaType(RestMediaTypes.TEXT_URI_LIST_VALUE))
-                    .content("https://localhost:8080/server/api/core/items/" + publication1.getID() + "\n" +
+                    .content("https://localhost:8080/server/api/core/items/" + getPublication1().getID() + "\n" +
                         "https://localhost:8080/server/api/core/items/" + userProfile.getID()))
                 .andExpect(status().isForbidden());
 
@@ -3424,7 +3438,7 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
                 .param("leftwardValue", leftwardValue)
                 .param("rightwardValue", rightwardValue)
                 .contentType(MediaType.parseMediaType(RestMediaTypes.TEXT_URI_LIST_VALUE))
-                .content("https://localhost:8080/server/api/core/items/" + publication1.getID() + "\n" +
+                .content("https://localhost:8080/server/api/core/items/" + getPublication1().getID() + "\n" +
                     "https://localhost:8080/server/api/core/items/" + userProfile.getID()))
                 .andExpect(status().isCreated())
                 .andDo(result -> idRef.set(read(result.getResponse().getContentAsString(), "$.id")));
@@ -3519,7 +3533,7 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
             entityTypeService.findByEntityType(context, "Person"), "isResearchoutputsSelectedFor",
             "hasSelectedResearchoutputs", 0, null, 0, null).build();
 
-        Relationship relationship = createRelationshipBuilder(context, publication1,
+        Relationship relationship = createRelationshipBuilder(context, getPublication1(),
             userProfile, selectedResearchOutput).build();
 
         context.restoreAuthSystemState();
@@ -3554,7 +3568,7 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
             entityTypeService.findByEntityType(context, "Person"), "isResearchoutputsSelectedFor",
             "hasSelectedResearchoutputs", 0, null, 0, null).build();
 
-        Relationship relationship = createRelationshipBuilder(context, publication1,
+        Relationship relationship = createRelationshipBuilder(context, getPublication1(),
             userProfile, selectedResearchOutput).build();
 
         context.restoreAuthSystemState();
@@ -3562,20 +3576,20 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
         getClient(getAuthToken(eperson.getEmail(), password))
             .perform(put("/api/core/relationships/" + relationship.getID() + "/leftItem")
             .contentType(MediaType.parseMediaType("text/uri-list"))
-                .content("https://localhost:8080/server/api/core/items/" + publication2.getID()))
+                .content("https://localhost:8080/server/api/core/items/" + getPublication2().getID()))
             .andExpect(status().isForbidden());
 
         relationship = context.reloadEntity(relationship);
-        assertThat(relationship.getLeftItem(), is(publication1));
+        assertThat(relationship.getLeftItem(), is(getPublication1()));
 
         getClient(getAuthToken(user1.getEmail(), password))
             .perform(put("/api/core/relationships/" + relationship.getID() + "/leftItem")
                 .contentType(MediaType.parseMediaType("text/uri-list"))
-                .content("https://localhost:8080/server/api/core/items/" + publication2.getID()))
+                .content("https://localhost:8080/server/api/core/items/" + getPublication2().getID()))
             .andExpect(status().isOk());
 
         relationship = context.reloadEntity(relationship);
-        assertThat(relationship.getLeftItem(), is(publication2));
+        assertThat(relationship.getLeftItem(), is(getPublication2()));
 
     }
 
@@ -3585,7 +3599,7 @@ public class RelationshipRestRepositoryIT extends AbstractRelationshipRestReposi
         context.turnOffAuthorisationSystem();
 
         Relationship relationship = RelationshipBuilder
-            .createRelationshipBuilder(context, author1, orgUnit1, isOrgUnitOfPersonRelationshipType).build();
+            .createRelationshipBuilder(context, getAuthor1(), getOrgUnit1(), isOrgUnitOfPersonRelationshipType).build();
 
         context.restoreAuthSystemState();
 
