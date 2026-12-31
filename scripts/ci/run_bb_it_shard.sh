@@ -23,7 +23,11 @@ echo "Shard ${shard_index} estimated duration: ${estimated_seconds}s (tests ${es
 echo "Shard ${shard_index} test classes: ${it_test}"
 
 repo_root="$(pwd)"
-fork_count="${IT_FORK_COUNT:-4}"
+# Bitbucket runners expose a 7 GiB cgroup (memory.max=7516192768). With the
+# per-fork JVM (Xms1g + up to 1g metaspace) 4 forks push the shard including
+# Maven over that limit and the kernel OOM-kills forked JVMs (exit 137).
+# 3 forks stay within the memory budget while still parallelising the shard.
+fork_count="${IT_FORK_COUNT:-3}"
 if ! [[ "$fork_count" =~ ^[1-9][0-9]*$ ]]; then
   echo "ERROR: IT_FORK_COUNT must be a positive integer, got '${fork_count}'" >&2
   exit 2
