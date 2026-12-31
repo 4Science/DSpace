@@ -23,7 +23,7 @@ echo "Shard ${shard_index} estimated duration: ${estimated_seconds}s (tests ${es
 echo "Shard ${shard_index} test classes: ${it_test}"
 
 repo_root="$(pwd)"
-fork_count="${IT_FORK_COUNT:-2}"
+fork_count="${IT_FORK_COUNT:-4}"
 if ! [[ "$fork_count" =~ ^[1-9][0-9]*$ ]]; then
   echo "ERROR: IT_FORK_COUNT must be a positive integer, got '${fork_count}'" >&2
   exit 2
