@@ -28,11 +28,12 @@ import org.junit.Test;
 import org.springframework.http.MediaType;
 
 /**
- * This class carries out the same test cases as {@link RelationshipRestRepositoryIT}.
- * The only difference being that a RelationshipType is set on
- * {@link RelationshipRestRepositoryIT#isAuthorOfPublicationRelationshipType}.
+ * This class tests the tilt-specific behavior when
+ * {@code isAuthorOfPublicationRelationshipType} is tilted left.
+ * The general relationship test cases are covered by
+ * {@link RelationshipRestRepositoryIT}.
  */
-public class LeftTiltedRelationshipRestRepositoryIT extends RelationshipRestRepositoryIT {
+public class LeftTiltedRelationshipRestRepositoryIT extends AbstractRelationshipRestRepositoryIT {
 
     @Override
     @Before
@@ -47,7 +48,6 @@ public class LeftTiltedRelationshipRestRepositoryIT extends RelationshipRestRepo
         context.restoreAuthSystemState();
     }
 
-    @Override
     @Test
     public void testIsAuthorOfPublicationRelationshipMetadataViaREST() throws Exception {
         context.turnOffAuthorisationSystem();
@@ -89,7 +89,6 @@ public class LeftTiltedRelationshipRestRepositoryIT extends RelationshipRestRepo
      * verify that the relation is removed
      * @throws Exception
      */
-    @Override
     @Test
     public void deleteRelationship() throws Exception {
         context.turnOffAuthorisationSystem();
@@ -183,10 +182,8 @@ public class LeftTiltedRelationshipRestRepositoryIT extends RelationshipRestRepo
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("page.totalElements", is(0)));
 
-
             // Now we delete the first relationship
             getClient(adminToken).perform(delete("/api/core/relationships/" + idRef1));
-
 
             // This test checks that there's one relationship on the publication
             getClient(adminToken).perform(get("/api/core/items/" +
@@ -207,10 +204,8 @@ public class LeftTiltedRelationshipRestRepositoryIT extends RelationshipRestRepo
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("page.totalElements", is(0)));
 
-
             // Now we delete the second relationship
             getClient(adminToken).perform(delete("/api/core/relationships/" + idRef2));
-
 
             // This test checks that there's no relationship on the publication
             getClient(adminToken).perform(get("/api/core/items/" +

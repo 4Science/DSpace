@@ -40,7 +40,6 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.solr.client.solrj.SolrQuery;
 import org.apache.solr.client.solrj.response.QueryResponse;
@@ -50,18 +49,13 @@ import org.dspace.app.rest.matcher.RelationshipMatcher;
 import org.dspace.app.rest.model.RelationshipRest;
 import org.dspace.app.rest.model.patch.AddOperation;
 import org.dspace.app.rest.model.patch.Operation;
-import org.dspace.app.rest.test.AbstractEntityIntegrationTest;
-import org.dspace.authorize.service.AuthorizeService;
 import org.dspace.builder.CollectionBuilder;
-import org.dspace.builder.CommunityBuilder;
-import org.dspace.builder.EPersonBuilder;
 import org.dspace.builder.EntityTypeBuilder;
 import org.dspace.builder.ItemBuilder;
 import org.dspace.builder.MetadataFieldBuilder;
 import org.dspace.builder.RelationshipBuilder;
 import org.dspace.builder.RelationshipTypeBuilder;
 import org.dspace.content.Collection;
-import org.dspace.content.Community;
 import org.dspace.content.EntityType;
 import org.dspace.content.Item;
 import org.dspace.content.MetadataField;
@@ -70,157 +64,15 @@ import org.dspace.content.MetadataSchemaEnum;
 import org.dspace.content.MetadataValue;
 import org.dspace.content.Relationship;
 import org.dspace.content.RelationshipType;
-import org.dspace.content.service.EntityTypeService;
-import org.dspace.content.service.ItemService;
-import org.dspace.content.service.MetadataFieldService;
-import org.dspace.content.service.MetadataSchemaService;
-import org.dspace.content.service.RelationshipTypeService;
 import org.dspace.core.Constants;
-import org.dspace.core.I18nUtil;
-import org.dspace.discovery.MockSolrSearchCore;
-import org.dspace.eperson.EPerson;
-import org.junit.Before;
 import org.junit.Test;
 import org.junit.experimental.categories.Category;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.rest.webmvc.RestMediaTypes;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MvcResult;
 
 @Category(SlowTests.class)
-public class RelationshipRestRepositoryIT extends AbstractEntityIntegrationTest {
-
-    @Autowired
-    protected RelationshipTypeService relationshipTypeService;
-
-    @Autowired
-    protected EntityTypeService entityTypeService;
-
-    @Autowired
-    protected AuthorizeService authorizeService;
-
-    @Autowired
-    protected ItemService itemService;
-
-    @Autowired
-    protected MetadataFieldService metadataFieldService;
-
-    @Autowired
-    protected MetadataSchemaService metadataSchemaService;
-
-    @Autowired
-    MockSolrSearchCore mockSolrSearchCore;
-
-    @Autowired
-    private ObjectMapper mapper;
-
-    protected Community parentCommunity;
-    protected Community child1;
-
-    protected Collection col1;
-    protected Collection col2;
-    protected Collection col3;
-
-    protected Item author1;
-    protected Item author2;
-    protected Item author3;
-
-    protected Item orgUnit1;
-    protected Item orgUnit2;
-
-    protected Item publication1;
-    protected Item publication2;
-
-    protected RelationshipType isAuthorOfPublicationRelationshipType;
-    protected RelationshipType isOrgUnitOfPersonRelationshipType;
-    protected EPerson user1;
-
-    @Before
-    public void setUp() throws Exception {
-        super.setUp();
-
-        context.turnOffAuthorisationSystem();
-
-        parentCommunity = CommunityBuilder.createCommunity(context)
-                                          .withName("Parent Community")
-                                          .build();
-        child1 = CommunityBuilder.createSubCommunity(context, parentCommunity)
-                                 .withName("Sub Community")
-                                 .build();
-
-        col1 = CollectionBuilder.createCollection(context, child1).withName("Collection 1")
-                                .withEntityType("Person").build();
-        col2 = CollectionBuilder.createCollection(context, child1).withName("Collection 2")
-                                .withEntityType("Publication").build();
-        col3 = CollectionBuilder.createCollection(context, child1).withName("OrgUnits")
-                                .withEntityType("OrgUnit").build();
-        author1 = ItemBuilder.createItem(context, col1)
-                             .withTitle("Author1")
-                             .withIssueDate("2017-10-17")
-                             .withAuthor("Smith, Donald")
-                             .withPersonIdentifierLastName("Smith")
-                             .withPersonIdentifierFirstName("Donald")
-                             .build();
-
-        author2 = ItemBuilder.createItem(context, col1)
-                             .withTitle("Author2")
-                             .withIssueDate("2016-02-13")
-                             .withAuthor("Smith, Maria")
-                             .withPersonIdentifierLastName("Smith")
-                             .withPersonIdentifierFirstName("Maria")
-                             .build();
-
-        author3 = ItemBuilder.createItem(context, col1)
-                             .withTitle("Author3")
-                             .withIssueDate("2016-02-13")
-                             .withPersonIdentifierFirstName("Maybe")
-                             .withPersonIdentifierLastName("Maybe")
-                             .build();
-
-        publication1 = ItemBuilder.createItem(context, col2)
-                                  .withTitle("Publication1")
-                                  .withAuthor("Testy, TEst")
-                                  .withIssueDate("2015-01-01")
-                                  .build();
-
-        publication2 = ItemBuilder.createItem(context, col2)
-                                  .withTitle("Publication2")
-                                  .withAuthor("Testy, TEst")
-                                  .withIssueDate("2015-01-01")
-                                  .build();
-
-        orgUnit1 = ItemBuilder.createItem(context, col3)
-                              .withTitle("OrgUnit1")
-                              .withAuthor("Testy, TEst")
-                              .withIssueDate("2015-01-01")
-                              .build();
-
-        orgUnit2 = ItemBuilder.createItem(context, col3)
-                .withTitle("OrgUnit2")
-                .withAuthor("Testy, TEst")
-                .withIssueDate("2015-01-01")
-                .build();
-
-        isAuthorOfPublicationRelationshipType = relationshipTypeService
-            .findbyTypesAndTypeName(context, entityTypeService.findByEntityType(context, "Publication"),
-                                  entityTypeService.findByEntityType(context, "Person"),
-                                  "isAuthorOfPublication", "isPublicationOfAuthor");
-
-        isOrgUnitOfPersonRelationshipType = relationshipTypeService
-            .findbyTypesAndTypeName(context, entityTypeService.findByEntityType(context, "Person"),
-                                  entityTypeService.findByEntityType(context, "OrgUnit"),
-                                  "isOrgUnitOfPerson", "isPersonOfOrgUnit");
-
-        user1 = EPersonBuilder.createEPerson(context)
-                              .withNameInMetadata("first", "last")
-                              .withEmail("testaze@gmail.com")
-                              .withPassword(password)
-                              .withLanguage(I18nUtil.getDefaultLocale().getLanguage())
-                              .build();
-
-        context.restoreAuthSystemState();
-    }
-
+public class RelationshipRestRepositoryIT extends AbstractRelationshipRestRepositoryIT {
 
     @Test
     public void findAllRelationshipTest() throws Exception {
@@ -374,7 +226,6 @@ public class RelationshipRestRepositoryIT extends AbstractEntityIntegrationTest 
             RelationshipBuilder.deleteRelationship(idRef.get());
         }
     }
-
 
     @Test
     public void createRelationshipNoWriteAccess() throws Exception {
@@ -535,7 +386,6 @@ public class RelationshipRestRepositoryIT extends AbstractEntityIntegrationTest 
 
         context.setCurrentUser(user1);
         context.restoreAuthSystemState();
-
 
         AtomicReference<Integer> idRef = new AtomicReference<>();
         AtomicReference<Integer> idRef2 = new AtomicReference<>();
@@ -773,7 +623,6 @@ public class RelationshipRestRepositoryIT extends AbstractEntityIntegrationTest 
                                   entityTypeService.findByEntityType(context, "Person"),
                                   "isAuthorOfPublication", "isPublicationOfAuthor");
 
-
         String adminToken = getAuthToken(admin.getEmail(), password);
 
         context.restoreAuthSystemState();
@@ -829,7 +678,6 @@ public class RelationshipRestRepositoryIT extends AbstractEntityIntegrationTest 
         assertEquals("Smith, Donald", author0MD.getValue());
         MetadataValue author1MD = list.get(1);
         assertEquals("plain text", author1MD.getValue());
-
 
         context.restoreAuthSystemState();
         // Verify the leftPlace of our relationship is still 0.
@@ -900,7 +748,6 @@ public class RelationshipRestRepositoryIT extends AbstractEntityIntegrationTest 
         assertEquals("Smith, Maria", author2MD.getValue());
         MetadataValue author3MD = list.get(3);
         assertEquals("plain text two", author3MD.getValue());
-
 
         // Create the third Relationship thus adding a fifth dc.contributor.author mdv
         getClient(adminToken).perform(post("/api/core/relationships")
@@ -1001,7 +848,6 @@ public class RelationshipRestRepositoryIT extends AbstractEntityIntegrationTest 
             }
         }
 
-
         author0MD = list.get(0);
         assertEquals("Smith, Donald", author0MD.getValue());
         author1MD = list.get(1);
@@ -1099,7 +945,6 @@ public class RelationshipRestRepositoryIT extends AbstractEntityIntegrationTest 
         getClient(adminToken).perform(get("/api/core/relationships/" + idRef1))
                              .andExpect(status().isOk())
                              .andExpect(jsonPath("leftPlace", is(0)));
-
 
         context.turnOffAuthorisationSystem();
         // We retrieve the publication again to ensure that we have the latest DB object of it
@@ -1256,7 +1101,6 @@ public class RelationshipRestRepositoryIT extends AbstractEntityIntegrationTest 
     @Test
     public void deleteRelationshipsAndValidatePlace() throws Exception {
 
-
         context.turnOffAuthorisationSystem();
 
         Item publication1 = ItemBuilder.createItem(context, col2)
@@ -1309,7 +1153,6 @@ public class RelationshipRestRepositoryIT extends AbstractEntityIntegrationTest 
                              .andExpect(status().isOk())
                              .andExpect(jsonPath("leftPlace", is(0)));
 
-
         context.turnOffAuthorisationSystem();
         // We retrieve the publication again to ensure that we have the latest DB object of it
         publication1 = itemService.find(context, publication1.getID());
@@ -1348,7 +1191,6 @@ public class RelationshipRestRepositoryIT extends AbstractEntityIntegrationTest 
                                                               .getID()))
                                          .andExpect(status().isCreated())
                    .andDo(result -> idRef2.set(read(result.getResponse().getContentAsString(), "$.id")));
-
 
         // This test verifies that the newly created Relationship is on leftPlace 2, because the first relationship
         // is on leftPlace 0 and the plain text metadataValue occupies the place 1
@@ -1412,7 +1254,6 @@ public class RelationshipRestRepositoryIT extends AbstractEntityIntegrationTest 
         // Now we will have a dc.contributor.author metadatavalue list of size 6 in the following order:
         // "Smith, Donald", "plain text", "Smith, Maria", "plain text two", "Maybe, Maybe", "plain text three"
 
-
         // Now we delete the second relationship, the one that made "Smith, Maria" metadatavalue
         // Ensure that all metadatavalues before this one in the list still hold the same place
         // Ensure that all the metadatavalues after this one have their place lowered by one
@@ -1438,7 +1279,6 @@ public class RelationshipRestRepositoryIT extends AbstractEntityIntegrationTest 
             }
         }
 
-
         list = itemService.getMetadata(publication1, "dc", "contributor", "author", Item.ANY);
 
         for (MetadataValue mdv : list) {
@@ -1446,7 +1286,6 @@ public class RelationshipRestRepositoryIT extends AbstractEntityIntegrationTest 
                 assertEquals(4, mdv.getPlace());
             }
         }
-
 
         getClient(adminToken).perform(get("/api/core/relationships/" + idRef3))
                              .andExpect(status().isOk())
@@ -1554,10 +1393,8 @@ public class RelationshipRestRepositoryIT extends AbstractEntityIntegrationTest 
                              .andExpect(status().isOk())
                              .andExpect(jsonPath("page.totalElements", is(1)));
 
-
         // Now we delete the first relationship
         getClient(adminToken).perform(delete("/api/core/relationships/" + idRef1));
-
 
         // This test checks that there's one relationship on the publication
         getClient(adminToken).perform(get("/api/core/items/" +
@@ -1577,10 +1414,8 @@ public class RelationshipRestRepositoryIT extends AbstractEntityIntegrationTest 
                              .andExpect(status().isOk())
                              .andExpect(jsonPath("page.totalElements", is(1)));
 
-
         // Now we delete the second relationship
         getClient(adminToken).perform(delete("/api/core/relationships/" + idRef2));
-
 
         // This test checks that there's no relationship on the publication
         getClient(adminToken).perform(get("/api/core/items/" +
@@ -1959,7 +1794,6 @@ public class RelationshipRestRepositoryIT extends AbstractEntityIntegrationTest 
 
     }
 
-
     /**
      * Create a relationship between publication 1 and author 1
      * Change it to a relationship between publication 2 and author 1
@@ -2015,7 +1849,6 @@ public class RelationshipRestRepositoryIT extends AbstractEntityIntegrationTest 
 
     }
 
-
     /**
      * Create a relationship between publication 1 and author 1
      * Change it to a relationship between publication 2 and author 1
@@ -2068,7 +1901,6 @@ public class RelationshipRestRepositoryIT extends AbstractEntityIntegrationTest 
         }
 
     }
-
 
     /**
      * Create a relationship between publication 1 and author 1
@@ -2886,7 +2718,6 @@ public class RelationshipRestRepositoryIT extends AbstractEntityIntegrationTest 
             RelationshipBuilder.deleteRelationship(idRef2.get());
         }
     }
-
 
     @Test
     public void orgUnitLeftMaxCardinalityTest() throws Exception {

@@ -18,7 +18,7 @@ import org.dspace.content.RelationshipType;
 import org.junit.Before;
 import org.junit.Test;
 
-public class RightTiltedRelationshipRestRepositoryIT extends RelationshipRestRepositoryIT {
+public class RightTiltedRelationshipRestRepositoryIT extends AbstractRelationshipRestRepositoryIT {
 
     @Override
     @Before
@@ -33,7 +33,6 @@ public class RightTiltedRelationshipRestRepositoryIT extends RelationshipRestRep
         context.restoreAuthSystemState();
     }
 
-    @Override
     @Test
     public void testIsOrgUnitOfPersonRelationshipMetadataViaREST() throws Exception {
         context.turnOffAuthorisationSystem();
